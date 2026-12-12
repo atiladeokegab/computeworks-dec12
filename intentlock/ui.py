@@ -272,6 +272,24 @@ class DemoHandler(BaseHTTPRequestHandler):
         if path == "/verify.html":
             return self._serve_file(self.web_dir / "verify.html", "text/html; charset=utf-8")
 
+        if path in ("/arena", "/arena.html"):
+            return self._serve_file(self.web_dir / "arena.html", "text/html; charset=utf-8")
+
+        if path == "/api/passport":   # the owner-signed model passport (intentlock-passport build), if this checkout has one
+            p = Path(os.environ.get("PAIDMODEL_PASSPORT", self.cwd / "passport.json"))
+            return self._serve_file(p, "application/json; charset=utf-8") if p.is_file() else self._send_json(HTTPStatus.NOT_FOUND, {"status": "pending"})
+
+        if path == "/arena-trace.js":
+            return self._serve_file(self.web_dir / "arena-trace.js", "text/javascript; charset=utf-8")
+
+        if path == "/village-records.js" or path.startswith(("/assets/", "/traces/")):   # the village's art, map and recorded runs
+            f = (self.web_dir / path.lstrip("/")).resolve()
+            ctype = {".js": "text/javascript; charset=utf-8", ".png": "image/png", ".json": "application/json; charset=utf-8",
+                     ".jsonl": "application/x-ndjson; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8"}.get(f.suffix)
+            if not ctype or not f.is_relative_to(self.web_dir.resolve()) or not f.is_file():
+                return self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+            return self._serve_file(f, ctype)
+
         if path.startswith("/records/"):
             rel = path[len("/records/"):]
             if not rel or "/" in rel or "\\" in rel or ".." in rel or not rel.endswith(".jsonl"):
