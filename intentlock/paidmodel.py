@@ -203,7 +203,7 @@ class Harness:
                 v["probes_asked"], v["mismatched"] = evidence_counts(full)
                 complete = v["probes_asked"] >= PROBES and v["mismatched"] == 0   # fail closed, whatever the verdict says
                 passed = v["exit_code"] == 0 and v["verdict"] == "same" and v["fingerprint_match"] and complete
-                if not v["fingerprint_match"]:
+                if not v["fingerprint_match"] and v["verdict"] != "error":   # an error says so, not "measured against None"
                     override = Decision(False, f"provider {bound['name']} was not checked against the passport's fingerprint "
                                         f"(measured against {measured_against(full)})")
                 elif v["exit_code"] == 0 and v["verdict"] == "same" and not complete:
