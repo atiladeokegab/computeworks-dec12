@@ -4,7 +4,7 @@ Generated from the deck's speaker notes (press N in the deck). Each [click] is o
 
 ### 1. Same model name. Not the same model.
 
-Open-weight models are sold by many hosts under one name. Moonshot tested Kimi K2: its official API scored 100 percent on tool calls; some resellers scored about 86. **[click]** That is in a market of 106 billion dollars in 2025, heading for 255 billion by 2030, more and more of it spent by agents that never check which model answered.
+Open-weight models are sold by many hosts under one name. Moonshot tested Kimi K2: its official API scored 100 percent on tool calls; some resellers scored about 86. **[click]** That is in a market of 106 billion dollars in 2025, heading for 255 billion by 2030, more of it spent by agents that never check the model.
 
 _Source: Moonshot K2 Vendor Verifier, results of 2025-11-15 (github.com/MoonshotAI/K2-Vendor-Verifier): official API 100% tool-call schema accuracy, several OpenRouter providers 85.8%–87.1%. Substitution is hard to catch from outputs alone: arXiv 2504.04715, "Are You Getting What You Pay For? Auditing Model Substitution in LLM APIs". Market: MarketsandMarkets, Feb 2025, USD 106.15B (2025) to 254.98B (2030). Via COMMERCIAL.md (devin2/commercial 49d1bf3)._
 
@@ -28,7 +28,7 @@ _Source: modelproof/ (fingerprint, fail-closed), intentlock/ (gate), kit/ (one-t
 
 ### 5. Verified gets paid. A fake walks out.
 
-[Live demo here: open the village, press Play story.] The real shop passes and is paid 0.01 SOL. **[click]** The fake is running Qwen3-0.6B: refused, zero SOL. **[click]** On chain: one transaction, split three ways, with a memo of the signed record.
+[Live demo here: open the village, press Play story.] Allowed call completes: the real shop passes and is paid 0.01 SOL. **[click]** The fake is running Qwen3-0.6B: refused, zero SOL. **[click]** One transaction, split three ways: a record anyone can check.
 
 _Source: Village v7 cutaways (inside the shop: model running Qwen3-1.7B vs Qwen3-0.6B); receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet_
 
@@ -58,7 +58,7 @@ _Source: Village market scene, end state (village v7 screenshot): one VERIFIED s
 
 ### 10. Try to trick it yourself.
 
-Try it yourself: scan this and press Try to trick it; the verify page re-checks every signature in your browser. We're looking for one GPU host and one agent builder for a shadow-mode pilot. Thank you.
+Try it yourself: scan this and press Try to trick it. A note that pays a stranger is outside the harness: blocked, zero SOL. We're looking for one GPU host and one agent builder for a shadow-mode pilot. Thank you.
 
 _Source: github.com/atiladeokegab/computeworks-dec12 · QR encodes http://136.71.64.250:8080/ (made locally with segno)_
 
@@ -68,32 +68,38 @@ Built open: the repo, and the open pieces it stands on.
 
 _Source: github.com/atiladeokegab/computeworks-dec12 (README at b018d26)_
 
-### 12. Hosts already sell a different model.
+### 12. What the track asked for, shown.
+
+The track asked for three things. Allowed call completes: the paid receipt, 0.01 SOL split three ways. Outside the harness: blocked: the stranger gets 0 SOL. A record anyone can check: the verify page, 179 of 179 checks.
+
+_Source: Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator. Blocked: run try-attack, dry run (not submitted), local demo key. Verify page: run 704707, 15 records, 179/179 checks. Track 3 brief: show the allowed tool call completing, an attempted action outside the harness being blocked, and a record anyone can check._
+
+### 13. Hosts already sell a different model.
 
 Real-world importance: model owners measure substitution today, and our own run shows what an unchecked agent pays for.
 
 _Source: Moonshot K2 Vendor Verifier 2025-11-15; arXiv 2504.04715; run 20261212T135256Z-paidmodel-849fb8 (dry run, payments recorded, no SOL sent)._
 
-### 13. A live village, on real runs.
+### 14. A live village, on real runs.
 
 Prototype quality: the village runs live on real decisions; the verify page re-checks every record.
 
 _Source: Village market scene end state (v7); verify page: all 15 records of run 20261212T140608Z-paidmodel-704707 verified, 179 of 179 checks._
 
-### 14. Same sign. The payment checks inside.
+### 15. Same sign. The payment checks inside.
 
 Originality: not an allowlist of hosts. Both shops have the same sign; hidden probes find the model inside, and the payment itself waits for that proof.
 
 _Source: modelproof/ (behavioural fingerprint, fail-closed), intentlock/ (payment gate), village v7 cutaways (inside the shop: model running)._
 
-### 15. One transaction carries the split and the proof.
+### 16. One transaction carries the split and the proof.
 
 Technical depth: Solana does the paying, the splitting and the record-keeping in one transaction.
 
 _Source: Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator; devnet: issue_tdx_challenge success, slot 532299025, on the official verifier EKfH…ZZZh._
 
-### 16. Paid inside the payment, from day one.
+### 17. Paid inside the payment, from day one.
 
-Commercial potential: the fee is one more leg in a transaction that already happens.
+Commercial potential: the fee is one more leg in a transaction that already happens. One router's run-rate went from 10 million to over 100 million dollars a year in seven months; 1 percent of that is a million a year.
 
-_Source: COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal. Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator._
+_Source: OpenRouter run-rate: about $10M in Oct 2024, over $100M by May 2025 (OpenRouter press release, GlobeNewswire, 2025-06-25, globenewswire.com/news-release/2025/06/25/3105125). 1% is arithmetic, not a forecast. Prices are our proposal (COMMERCIAL.md, devin2/commercial 49d1bf3). Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator._
