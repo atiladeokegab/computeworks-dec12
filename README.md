@@ -74,7 +74,7 @@ In a separate measurement over 64 trials each, the check caught the sibling and 
 - **On any laptop with [uv](https://docs.astral.sh/uv/)**, one command (exit 0 means every check passed; about 30 s):
 
 ```sh
-uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@devin2/chain intentlock-chain verify https://raw.githubusercontent.com/atiladeokegab/computeworks-dec12/devin2/chain/records/20261212T140608Z-paidmodel-704707.jsonl --rpc http://136.71.64.250:8080/rpc --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707
+uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@main intentlock-chain verify https://raw.githubusercontent.com/atiladeokegab/computeworks-dec12/main/records/20261212T140608Z-paidmodel-704707.jsonl --rpc http://136.71.64.250:8080/rpc --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707
 ```
 
 It checks each record's hash, signature and link to the record before it, the sealed key's on-chain registration, and that each transaction moved exactly the amounts the record names.
