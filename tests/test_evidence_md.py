@@ -19,6 +19,7 @@ def test_local_validator_log_is_labelled_and_leaves_the_devnet_slot(tmp_path):
     assert "--expect-signer 7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA --expect-run 20261212T133900Z-paidmodel-dd0a8f" in md
     assert "SnZ4rFjwPaLb7LyjqGSUSogGZJZeAMMobpheCHgnKFFZdmDSxQn5oEsGSBzmbTzyCTFx2HrujrirVjeJnApYbmV" in md
     assert "INTENTLOCK_RPC=http://136.71.64.250:8080/rpc uv run intentlock-chain verify" in md
+    assert "http://136.71.64.250:8080/verify.html?record=/records/" in md
     page = (tmp_path / "solana.html").read_text()
     assert "<table>" in page and page.count("<tr>") == 12 and "<th>tx signature</th>" in page
     for raw in ("**", "```", "](", "\\|"):   # no markdown left as literal text
@@ -26,6 +27,11 @@ def test_local_validator_log_is_labelled_and_leaves_the_devnet_slot(tmp_path):
     assert "<strong>Chain: own Solana validator" in page
     assert "<pre><code>uv sync &amp;&amp; (cd kit &amp;&amp; npm ci)\n" in page and "<code>7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA</code>" in page
     assert '<a href="20261212T133900Z-paidmodel-dd0a8f.jsonl">' in page and "<blockquote><strong>DEVNET SLOT (pending):</strong>" in page
+
+
+def test_a_payment_without_legs_still_renders():
+    r = {"decision": "blocked", "payment": {"lamports": 10000000, "to": "7pdz"}}
+    assert ev.legs(r) == "refused, not transferred: 10,000,000 lamports to 7pdz"
 
 
 def test_a_note_goes_under_the_label(tmp_path):
