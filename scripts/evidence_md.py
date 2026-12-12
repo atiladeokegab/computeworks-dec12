@@ -18,7 +18,7 @@ LOCAL_RPC = "http://127.0.0.1:8899"
 LIVE = "http://136.71.64.250:8080"             # the demo host: serves verify.html, /records/ and a read-only /rpc of our validator
 PUBLIC_RPC = f"{LIVE}/rpc"
 LOCAL_LABEL = ("own Solana validator (solana-test-validator 4.4.2), not devnet: devnet faucets were closed on event day; "
-               "devnet run added if SOL arrives")
+               "run on our own validator; the run hash is anchored on public devnet (see below)")
 DEVNET_LABEL = "Solana devnet"
 EXPLORER = "https://explorer.solana.com/tx/{}?cluster=devnet"
 
@@ -56,7 +56,7 @@ def table(rows: list[dict], devnet: bool) -> list[list[str]]:
     for r in rows:
         s = r["_rec"].get("solana") or {}
         tx = s.get("tx") or f"not posted: {s.get('why', 'unknown')}"
-        link = EXPLORER.format(s["tx"]) if devnet and s.get("tx") else ""
+        link = (EXPLORER.format(s["tx"]) if devnet else f"../tx.html?sig={s['tx']}") if s.get("tx") else ""   # ../ works on the box and on Pages
         out.append([str(r["seq"]), r["tool"], r["decision"], (r.get("reason") or "")[:140], tx, link, legs(r),
                     s.get("memo") or f"intentlock:v1:{r['_rec']['sha256']}"])
     return out
