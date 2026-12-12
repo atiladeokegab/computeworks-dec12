@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import hmac
+import html
 import json
 import os
 import re
@@ -115,6 +116,51 @@ def public_links(payload: dict) -> dict:
             run["records"]["verify_url"] += "&" + urlencode({"signer": rec.get("signer", ""), "run": run_id, "rpc": "/rpc"})
         out.append(run)
     return {**payload, "runs": out}
+SNAPSHOT: dict | None = None   # --rpc-snapshot: /rpc answers come from this file only, never from a chain
+RECORD: Path | None = None     # --rpc-record: every answer /rpc relays from the chain is saved to this file
+REC_LOCK = threading.Lock()
+
+
+def rpc_key(body: dict) -> str:
+    """One request, minus its id: the method and its params, canonical."""
+    return json.dumps([body.get("method"), body.get("params", [])], sort_keys=True, separators=(",", ":"))
+
+
+def snapshot_answer(body: dict) -> bytes:
+    """The recorded answer to this request, or a JSON-RPC error: a miss is never answered with a made-up result."""
+    hit = SNAPSHOT["answers"].get(rpc_key(body))
+    ans = {"result": hit["result"]} if hit is not None else {"error": {"code": -32001, "message": "not in snapshot"}}
+    return json.dumps({"jsonrpc": "2.0", "id": body.get("id"), **ans}).encode()
+
+
+def record_answer(body: dict, raw: bytes) -> None:
+    """Save the chain's answer under its request (only real results; an error is not frozen)."""
+    try:
+        reply = json.loads(raw)
+    except json.JSONDecodeError:
+        return
+    if not isinstance(reply, dict) or "result" not in reply:
+        return
+    with REC_LOCK:
+        snap = json.loads(RECORD.read_text()) if RECORD.exists() else {"answers": {}}
+        snap["answers"][rpc_key(body)] = {"result": reply["result"]}
+        snap["recorded_at"] = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+        tmp = RECORD.with_suffix(".tmp")
+        tmp.write_text(json.dumps(snap, sort_keys=True))
+        tmp.replace(RECORD)
+
+
+def snapshot_note() -> bytes:
+    at = html.escape(SNAPSHOT.get("recorded_at", "an unknown time"))
+    return (f'<p role="note" id="rpc-snapshot-note" style="margin:0;padding:6px 12px;font:13px/1.4 system-ui,sans-serif;'
+            f'background:#fff8e1;color:#3a2f00;border-bottom:1px solid #e6d58a">Answers recorded from our own validator at {at}; '
+            f'the validator is stopped to save disk; every signature is still checked in your browser.</p>'
+            # the arena is a fixed full-window stage: there the note becomes a small badge just under its top bar
+            '<script>(function(){function p(){var h=document.getElementById("hud"),n=document.getElementById("rpc-snapshot-note");'
+            'if(h&&n)n.style.cssText+=";position:fixed;left:8px;max-width:300px;z-index:1;border:1px solid #e6d58a;border-radius:6px;font-size:12px;top:"'
+            '+(h.getBoundingClientRect().bottom+6)+"px"}addEventListener("load",p);addEventListener("resize",p)})()</script>').encode()
+
+
 CTYPE = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8"}
 
 
@@ -125,8 +171,6 @@ class PublicHandler(ui.DemoHandler):
             return self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "slow down"})
         if urlparse(self.path).path != "/rpc":
             return super().do_POST()   # /api/try-attack (zeus/play) keeps its own limits
-        if not RPC_URL:
-            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "no chain configured"})
         n = int(self.headers.get("Content-Length") or 0)
         if n > 8192:
             return self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "body over 8 KB"})
@@ -136,12 +180,25 @@ class PublicHandler(ui.DemoHandler):
             return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "bad json"})
         if not isinstance(body, dict) or body.get("method") not in RPC_READS:
             return self._send_json(HTTPStatus.FORBIDDEN, {"error": "read-only methods only"})
+        if SNAPSHOT is not None:
+            return self._send_bytes(HTTPStatus.OK, "application/json", snapshot_answer(body))
+        if not RPC_URL:
+            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "no chain configured"})
         req = urllib.request.Request(RPC_URL, json.dumps(body).encode(), {"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
-                return self._send_bytes(HTTPStatus.OK, "application/json", r.read())
+                raw = r.read()
         except OSError:
             return self._send_json(HTTPStatus.BAD_GATEWAY, {"error": "chain unreachable"})
+        if RECORD is not None:
+            record_answer(body, raw)
+        return self._send_bytes(HTTPStatus.OK, "application/json", raw)
+
+    def _send_bytes(self, status, content_type, body):
+        """In snapshot mode every page that reads our validator says its answers are recorded, and when."""
+        if SNAPSHOT is not None and content_type.startswith("text/html") and b"/rpc" in body:
+            body = re.sub(rb"<body[^>]*>|</style>", lambda m: m.group(0) + snapshot_note(), body, count=1)   # most pages omit <body>
+        return super()._send_bytes(status, content_type, body)
 
     def do_OPTIONS(self):  # noqa: N802  a cross-origin verify page preflights its JSON POST to /rpc
         if not allowed(self.client_address[0]):
@@ -230,9 +287,14 @@ def main() -> int:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--trace", type=Path, help="recorded run to replay (default: newest web/traces/*.json)")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--rpc-snapshot", type=Path, help="answer /rpc only from this recorded file (the validator may be stopped)")
+    mode.add_argument("--rpc-record", type=Path, help="save every answer /rpc relays from the chain to this file")
     args = ap.parse_args()
-    global PINNED
+    global PINNED, SNAPSHOT, RECORD
     PINNED = args.trace is not None
+    SNAPSHOT = json.loads(args.rpc_snapshot.read_text()) if args.rpc_snapshot else None
+    RECORD = args.rpc_record
     traces = ui.ROOT / "web" / "traces"   # prefer this box's own live runs: git pull also brings newer-mtime traces from other hosts
     trace = args.trace or max(list(traces.glob("live-*.json")) or list(traces.glob("*.json")), key=lambda p: p.stat().st_mtime, default=None)
     srv = ui.make_server(args.host, args.port, bench_path=Path(os.environ["INTENTLOCK_BENCH"]) if os.environ.get("INTENTLOCK_BENCH") else None,
