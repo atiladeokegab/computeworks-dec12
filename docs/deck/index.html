@@ -202,7 +202,7 @@
       <p class="abs mono" style="left:1180px;top:700px;width:620px;color:var(--ink)">179 of 179 checks · tamper one byte and it fails</p>
       <p class="abs t-lead" style="left:1180px;top:820px;width:620px;color:var(--ours)">→ nothing taken on trust</p>
     </div>
-    <p class="src">Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet. IntentLock: intentlock/ gate, decisions signed and chained; memo intentlock:v1:&lt;sha256&gt;. ModelProof: 16-probe private pool, probe_set_sha256 d1657dc2…, hashed inside the TD for the v2 quote (offline/SECURITY.md; not sealed from our own root); 64/64 from Hermes run 791bdd. Spot checks: intentlock/spotcheck.py, q = 0.25, probation 2 calls; 95.8% within 11 calls is modelled (0.75^11 = 4.2%). Sealed signer: AttestedSignerAccount 9arXR… on our own validator; official devnet verifier tx 51Hc8NEqXAK4…qo7tr issue_tdx_challenge success; the official consumer refuses it until the organisers add a TDX policy. Verify: verifyjs 99ce5d3 (deploy/tests/test_verify_html.py: a tampered record fails).</p>
+    <p class="src">Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet. IntentLock: intentlock/ gate, decisions signed and chained; memo intentlock:v1:&lt;sha256&gt;. ModelProof: 16-probe private pool, probe_set_sha256 d1657dc2…, hashed inside the TD for the v2 quote (offline/SECURITY.md; not sealed from our own root); 64/64 from Hermes run 791bdd. Spot checks: intentlock/spotcheck.py, q = 0.25, probation 2 calls; 95.8% within 11 calls is modelled (0.75^11 = 4.2%). Sealed signer: AttestedSignerAccount 9arXR… on our own validator; official devnet verifier tx 51Hc8NEqXAK4…qo7tr issue_tdx_challenge success; the official consumer fails closed, because the official verifier has no TDX policy yet. Verify: verifyjs 99ce5d3 (deploy/tests/test_verify_html.py: a tampered record fails).</p>
   </section>
 
   <!-- 4 · LOGOS · Happy path, real -->
@@ -227,7 +227,7 @@
 
   <!-- 5 · LOGOS · Sealed key -->
   <section class="slide" data-cues="l3_key,l3_ours,l3_verifier,l3_consumer"
-    data-notes="The key that pays was born inside an Intel TDX confidential VM; the agent holds no key. [click] Our own validator holds its attestation. [click] Our sealed key transacts with the official devnet verifier; [click] the official consumer refuses it until the organisers add a TDX policy.">
+    data-notes="The key that pays was born inside an Intel TDX confidential VM; the agent holds no key. [click] Our own validator holds its attestation. [click] Our sealed key transacts with the official devnet verifier; [click] the official consumer fails closed, because the official verifier has no TDX policy yet.">
     <p class="kicker">Logos · The sealed signer</p>
     <h2 class="title">The key that pays was born sealed.</h2>
     <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
@@ -258,7 +258,7 @@
       <p class="mono" style="margin-top:8px">A5cS…cUZZ</p>
       <p class="mono" style="color:var(--risk)">refused: no TDX policy yet</p>
     </div>
-    <p class="abs t-body reveal" data-step="3" style="left:120px;top:870px;width:1680px;color:var(--ink)">Our sealed key transacts with the official devnet verifier; the official consumer refuses it until the organisers add a TDX policy.</p>
+    <p class="abs t-body reveal" data-step="3" style="left:120px;top:870px;width:1680px;color:var(--ink)">Our sealed key transacts with the official devnet verifier; the official consumer fails closed, because the official verifier has no TDX policy yet.</p>
     <p class="src">Devnet tx 51Hc8NEqXAK4…qo7tr (issue_tdx_challenge, EKfH, slot 532299025) and DDpLvr1Ron3N…7LnQe (A5cS, IncorrectProgramId): evidence/devnet-official-route.json. Own validator AttestedSignerAccount 9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R: /attest.html</p>
   </section>
 
@@ -400,7 +400,9 @@
     <h2 class="title">One transaction carries the split and the proof.</h2>
     <div class="shot" style="width:1400px;height:538px;position:absolute;left:120px;top:260px"><img src="img/receipt.png" alt="" style="width:3446px;transform:translate(-1256px,-1113px)"></div>
     <p class="abs t-body" style="left:120px;top:830px;width:1680px;color:var(--ink)">Three transfers and a Memo of the record hash, signed by the TDX-born key.</p>
-    <p class="src">Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator; devnet: issue_tdx_challenge success, slot 532299025, on the official verifier EKfH…ZZZh.</p>
+    <p class="abs mono" style="left:120px;top:900px;width:1680px;color:var(--body)">Anchored on public devnet: run hash in tx 4QvNaM17…; one paid call with the same split, 24pWRJTM… (demo payer key)</p>
+    <p class="abs mono" style="left:120px;top:945px;width:1680px;color:var(--body)">paygate program on our validator: pays only with an attested signature, allowlisted payees, within the cap (demo test signer)</p>
+    <p class="src">Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator; devnet: issue_tdx_challenge success, slot 532299025, on the official verifier EKfH…ZZZh. Devnet anchor: Memo tx 4QvNaM17HhfZgSiAWGpHYBat2RXcDu5CmEBbdg16h4EyxH7ghYBMRbCa4SvcXWhASY1aHmKVpUYXRwFaZFLV8Kc carries the 704707 run hash; paid call 24pWRJTM4uPe3xJbtB5qBCLwYjCHUesr7jN2cixfpviQk9GKrc4JF1hKo35SGcgwJ1gqrFdVRiUH3K6xHrfcr2vC, shop 0.008 + model owner 0.001 + data owner 0.001 SOL, signed by a demo payer key, not the sealed key (evidence/devnet-anchor.json, records/20261212T164538Z-paidmodel-devnet-7dd841.jsonl, scripts/devnet_anchor.py). Paygate: native program paygate/ on our own validator; pay() moves lamports only with the attested signer's allow, listed payees and amounts within the cap, otherwise a named error and 0 lamports; enforcement demo with a test signer (evidence/paygate.json, paygate/test_paygate.py, docs/evidence/paygate.html).</p>
   </section>
 
 
@@ -412,11 +414,12 @@
       <p class="mono" style="color:var(--muted)">One router's yearly run-rate, and 1% of it</p>
       <div class="bar-row"><span class="t-body bar-name">Oct 2024</span><div class="bar" style="width:100px;background:var(--body);opacity:.55"></div><span class="t-lead bar-val" style="color:var(--ink)">$10M</span></div>
       <div class="bar-row"><span class="t-body bar-name">May 2025</span><div class="bar" style="width:1000px;background:var(--body);opacity:.55"></div><span class="t-lead bar-val" style="color:var(--ink)">over $100M</span></div>
-      <div class="bar-row"><span class="t-body bar-name">1% of it</span><div class="bar" style="width:10px;background:var(--ours)"></div><span class="t-lead bar-val" style="color:var(--ours)">$1M a year</span></div>
+      <div class="bar-row"><span class="t-body bar-name">1% of it</span><div class="bar" style="width:10px;background:var(--ink)"></div><span class="t-lead bar-val" style="color:var(--ink)">$1M a year</span></div>
+      <p class="mono" style="color:var(--muted);margin-top:8px">OpenRouter run-rate, Oct 2024 / May 2025 · for scale, not a forecast</p>
     </div>
     <div class="shot" style="width:880px;height:338px;position:absolute;left:120px;top:600px"><img src="img/receipt.png" alt="" style="width:2166px;transform:translate(-790px,-699px)"></div>
     <p class="abs t-lead" style="left:1060px;top:620px;width:740px;color:var(--ink)">The fee is one more transfer in this same transaction.</p>
-    <p class="src">OpenRouter run-rate: about $10M in Oct 2024, over $100M by May 2025 (OpenRouter press release, GlobeNewswire, 2025-06-25, globenewswire.com/news-release/2025/06/25/3105125). 1% is arithmetic, not a forecast. Prices are our proposal (COMMERCIAL.md, devin2/commercial 49d1bf3). Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator.</p>
+    <p class="src">OpenRouter run-rate: about $10M in Oct 2024, over $100M by May 2025 (OpenRouter press release, GlobeNewswire, 2025-06-25, globenewswire.com/news-release/2025/06/25/3105125). 1% is arithmetic for scale, not a forecast (COMMERCIAL.md line 36). Prices are our proposal (COMMERCIAL.md, devin2/commercial 49d1bf3). Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator.</p>
   </section>
 
 
