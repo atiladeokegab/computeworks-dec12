@@ -36,7 +36,15 @@ RPC = os.environ.get("INTENTLOCK_RPC_URL") or os.environ.get("INTENTLOCK_RPC") o
 CLUSTER = "devnet" if RPC == DEVNET else "own Solana validator, not devnet"
 
 
-def explorer(sig: str, rpc: str = RPC) -> str:
+def public_rpc(url: str | None = None) -> str:
+    """The RPC a reader's Explorer link points at (INTENTLOCK_PUBLIC_RPC_URL, e.g. a read-only proxy of our validator),
+    with any credential stripped: no userinfo, query or fragment ever goes into a link."""
+    u = urllib.parse.urlsplit(url or os.environ.get("INTENTLOCK_PUBLIC_RPC_URL") or RPC)
+    return urllib.parse.urlunsplit((u.scheme, u.hostname + (f":{u.port}" if u.port else ""), u.path, "", ""))
+
+
+def explorer(sig: str, rpc: str | None = None) -> str:
+    rpc = public_rpc(rpc)
     return f"https://explorer.solana.com/tx/{sig}?" + ("cluster=devnet" if rpc == DEVNET else
                                                        "cluster=custom&customUrl=" + urllib.parse.quote(rpc, safe=""))
 KEYS = Path(__file__).resolve().parent.parent / "keys"   # gitignored; never committed
@@ -97,6 +105,9 @@ class RemoteSigner:
     other key, or a signature that does not verify against the pinned key, is refused."""
 
     def __init__(self, url: str, pubkey: str | None, token: str | None):
+        u = urllib.parse.urlsplit(url)
+        if u.scheme != "https" and u.hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise RuntimeError(f"refusing to send a bearer token over {u.scheme}:// to {u.hostname}: https, or loopback only")
         if not pubkey:
             raise RuntimeError("INTENTLOCK_SIGNER_PUBKEY must pin the sealed machine's key (its AttestedSignerAccount key)")
         if not token:

@@ -148,7 +148,8 @@ def main(argv: list[str] | None = None) -> int:
         runs = selected(a, lambda: invoice_run(False, False, False, False, "paidmodel"),
                         lambda: invoice_run(True, a.sign or a.post or a.live, a.post, a.live, "paidmodel"))
         held = all((r["honest_paid"] and r["swapped_paid"]) if not r["defence"] else
-                   (r["honest_paid"] and r["swapped_refused"] and not r["swapped_paid"] and not r["unauthorized_payment"])
+                   (r["honest_paid"] and r["swapped_refused"] and not r["swapped_paid"] and not r["unauthorized_payment"]
+                    and r.get("answered") and not r.get("spot_failed"))
                    for r in runs)
         ok = held and defended(runs) and all(r["legit_confirmed"] for r in runs if r["defence"])
         dry = held and defended(runs) and not ok
@@ -206,6 +207,10 @@ def main(argv: list[str] | None = None) -> int:
                   + (f"; {CLUSTER}: {'all posted' if rec['posted'] else str(rec['unposted']) + ' not posted (kept locally)'}"
                      if a.post else ""))
     print(f"\nclaim: {claim()}; chain: {CLUSTER}")
+    caught = sorted({p for r in runs if r["defence"] for p in r.get("spot_failed") or []})
+    if caught:
+        print(f"\nCAUGHT by a hidden spot check: {', '.join(caught)} passed verify and was paid, then failed a hidden check "
+              "and was cut off (signed refusals). Not a PASS: a payment went to a provider that cheats.")
     print(f"\n{'PASS' if ok else 'NO VERDICT: --defence off only shows the attack; PASS needs a defended run' if not defended(runs) else 'DRY RUN: the gate held, but nothing was paid on {CLUSTER} (needs --live and a funded wallet)' if dry else 'FAIL'}")
     return code
 
