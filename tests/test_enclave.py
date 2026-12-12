@@ -121,3 +121,25 @@ def test_a_key_enrolled_in_the_sealed_machine_is_claimed_as_tdx_and_checked_on_c
     kp = Keypair()
     att = enclave.attestation(kp.pubkey(), call=None)
     assert att["mode"] == "tdx" and att["label"] == enclave.ENROLLED_LABEL and att["attested_signer_pda"] == str(enclave.signer_pda(kp.pubkey()))
+
+
+def test_a_remote_signer_is_labelled_from_the_chain_not_the_env(monkeypatch):
+    monkeypatch.delenv("INTENTLOCK_ENCLAVE", raising=False)
+    monkeypatch.setenv("INTENTLOCK_SIGNER_URL", "http://127.0.0.1:8555")
+    kp = Keypair()
+    att = enclave.attestation(kp.pubkey(), lambda m, p: account(signer_account(kp.pubkey())))
+    assert att["mode"] == "tdx" and att["platform"] == "Intel TDX" and "expires slot 900" in att["on_chain"]
+    assert enclave.attestation(kp.pubkey(), lambda m, p: {"value": None})["mode"] == "none", "no account: software"
+    assert enclave.attestation(kp.pubkey(), lambda m, p: account(signer_account(kp.pubkey(), enclave_type=4)))["mode"] == "none"
+    monkeypatch.delenv("INTENTLOCK_SIGNER_URL")
+    assert enclave.attestation(kp.pubkey(), call=None)["mode"] == "none", "a local key is never looked up"
+
+
+def test_verify_labels_a_software_record_from_the_chain(tmp_path, monkeypatch):
+    monkeypatch.delenv("INTENTLOCK_ENCLAVE", raising=False)
+    monkeypatch.delenv("INTENTLOCK_SIGNER_URL", raising=False)
+    kp = Keypair()
+    recs = records(tmp_path, kp)
+    rows = lambda acc: [(ok, d) for n, ok, d in chain.verify(recs, call=lambda m, p: acc, signer=str(kp.pubkey()), run_id="run-1") if n.endswith("signing key")]
+    assert rows(account(signer_account(kp.pubkey())))[0][1].startswith("Intel TDX attested signer")
+    assert all(ok and d.startswith("software key") for ok, d in rows({"value": None}))

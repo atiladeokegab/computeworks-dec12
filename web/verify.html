@@ -124,12 +124,18 @@ async function verify(rec) {
     see("on chain", "checked on the live demo (own validator): open this run there", liveUrl(rec.signer, body0.run_id));
     return all;
   }
-  if (att && att.mode === "tdx") {
+  // The key's label comes from the chain, not the record: look up its AttestedSignerAccount whatever the record says.
+  if (att && att.attested_signer_pda) {
     const acc = (await rpc("getAccountInfo", [att.attested_signer_pda, { encoding: "base64", commitment: "confirmed" }]) || {}).value;
     const d = acc ? Uint8Array.from(atob(acc.data[0]), c => c.charCodeAt(0)) : new Uint8Array();
     const ok = !!acc && acc.owner === VERIFIER && d.length === 154 && hex(d.slice(8, 40)) === hex(b58(rec.signer)) && d[40] === 5
       && new DataView(d.buffer).getBigUint64(137, true) !== 0n;
-    all &= row("attested signer", ok, (ok ? "Intel TDX AttestedSignerAccount " : "no live TDX AttestedSignerAccount for this key at ") + att.attested_signer_pda);
+    const slots = ok ? `, registered slot ${new DataView(d.buffer).getBigUint64(129, true)}, expires slot ${new DataView(d.buffer).getBigUint64(137, true)}` : "";
+    if (ok || att.mode === "tdx")   // a TDX claim with no live account fails; an enrolled key passes whatever the record said
+      all &= row("attested signer", ok, (ok ? `Intel TDX AttestedSignerAccount ${att.attested_signer_pda} (program ${VERIFIER}${slots})` : "no live TDX AttestedSignerAccount for this key at " + att.attested_signer_pda));
+    const p = document.createElement("p");
+    p.textContent = "Signing key: " + (ok ? "Intel TDX: key born in the sealed machine and enrolled (read from its on-chain AttestedSignerAccount)" : att.mode === "tdx" ? "claimed Intel TDX, not found on chain" : "no enclave: a software key on the host, not hardware-attested (no AttestedSignerAccount on chain)");
+    document.getElementById("checks").append(p);
   } else {
     const p = document.createElement("p"); p.textContent = "Signing key: " + (att ? att.label : "no attestation claimed");
     document.getElementById("checks").append(p);

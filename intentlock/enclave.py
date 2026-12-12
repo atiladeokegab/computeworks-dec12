@@ -96,6 +96,13 @@ def attestation(signer: Pubkey, call, quote_out: Path = Path("records/tdx-quote.
     mode = os.environ.get("INTENTLOCK_ENCLAVE", "").lower()
     if mode == "tdx-enrolled":   # the key was born and enrolled in the sealed machine; it signs for us over INTENTLOCK_SIGNER_URL
         return {"mode": "tdx", "label": ENROLLED_LABEL, **base}
+    if not mode and os.environ.get("INTENTLOCK_SIGNER_URL"):   # a remote signer: the chain, not the env, says if its key is enrolled
+        try:
+            ok, detail = check_registered(str(signer), base, call)
+        except Exception as exc:   # an unreachable chain downgrades to no enclave, never up
+            ok, detail = False, str(exc)
+        if ok:
+            return {"mode": "tdx", "label": ENROLLED_LABEL, **base, "platform": "Intel TDX", "on_chain": detail}
     if mode != "tdx":
         return {"mode": "none", "label": NO_ENCLAVE, **base}
     challenge = os.environ["INTENTLOCK_TDX_CHALLENGE"]
