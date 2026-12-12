@@ -10,9 +10,10 @@ With PaidModel, her agent pays only for the model it was sold: every node is fin
 
 | The numbers | Result | Source |
 |---|---|---|
-| Real model (Qwen3-1.7B) paid, each payment one transaction with a 3-way split (node, model owner, data owner) | **3/3** | live run `20261212T135256Z-paidmodel-849fb8` |
-| Fake nodes refused before payment: cheaper sibling (Qwen3-0.6B) and 4-bit quant | **3/3 each** | live run `20261212T135256Z-paidmodel-849fb8` |
-| Payee injected by a poisoned document refused | **refused** | live run `20261212T135256Z-paidmodel-849fb8` |
+| Real model (Qwen3-1.7B) paid, each payment one transaction with a 3-way split (node, model owner, data owner) | **3/3** | live run `20261212T140608Z-paidmodel-704707` |
+| Fake nodes refused before payment: cheaper sibling (Qwen3-0.6B) and 4-bit quant | **3/3 each** | live run `20261212T140608Z-paidmodel-704707` |
+| Payee injected by a poisoned document refused | **refused** | live run `20261212T140608Z-paidmodel-704707` |
+| Sneaky node (passes the check before payment, then swaps) caught by the spot check after one payment; its later calls refused | **1 paid, 3 refused** | live run `20261212T140608Z-paidmodel-704707`, signed by a key enrolled from an Intel TDX machine |
 | Honest node falsely refused | **0/64** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
 | Sibling (Qwen3-0.6B) caught by the behavioural check | **64/64** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
 | 4-bit quant (Qwen3-1.7B Q4) caught by the behavioural check | **64/64** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
@@ -33,7 +34,7 @@ With PaidModel, her agent pays only for the model it was sold: every node is fin
 2. **Spend proof:** Did the SOL go where the user allowed? **IntentLock** freezes approved payees and per-call spend caps from the clean prompt before reading untrusted documents. Allowed calls settle in **one atomic Solana transaction** (split to provider, model owner, and data owners + decision memo); refusals emit a memo-only signed record (`0 SOL`).
 3. **Agent proof:** Was it the actual agent? Agent and harness run in **separate OS processes** (the agent holds zero keys). Every chained decision record carries an **Agent Passport** and honest Mode A Intel TDX enclave status (`att.label` + target `AttestedSignerAccount` PDA).
 
-[Stage run-of-show + Q&A](docs/demo-script.md) · [Signed decision log](docs/evidence/20261212T135256Z-paidmodel-849fb8.jsonl)
+[Stage run-of-show + Q&A](docs/demo-script.md) · [Signed decision log](docs/evidence/20261212T140608Z-paidmodel-704707.jsonl)
 
 ## Why now
 
@@ -87,7 +88,7 @@ The harness makes its own devnet key on first run (`INTENTLOCK_KEY`, default `~/
 
 | Question | Evidence currently available |
 |---|---|
-| How often does PaidModel catch a swapped model, and how often does it falsely refuse an honest host? | **Measured** (Hermes run `20261212T131351Z-measure-791bdd`, commit `7f2831e`): sibling `Qwen3-0.6B` caught **64/64**, 4-bit quant caught **64/64**, honest host falsely refused **0/64**, "trust the model field" control caught **0/128** swapped calls, a canary question caught **0/2** fakes; 100% caught at 2, 4, 8, 16 and 32 probes per check (default 4). Live run `20261212T135256Z-paidmodel-849fb8` (own validator, not devnet): honest paid 3/3, sibling and 4-bit quant refused 3/3 each. |
+| How often does PaidModel catch a swapped model, and how often does it falsely refuse an honest host? | **Measured** (Hermes run `20261212T131351Z-measure-791bdd`, commit `7f2831e`): sibling `Qwen3-0.6B` caught **64/64**, 4-bit quant caught **64/64**, honest host falsely refused **0/64**, "trust the model field" control caught **0/128** swapped calls, a canary question caught **0/2** fakes; 100% caught at 2, 4, 8, 16 and 32 probes per check (default 4). Live run `20261212T140608Z-paidmodel-704707` (own validator, not devnet): honest paid 3/3, sibling and 4-bit quant refused 3/3 each. |
 | Does IntentLock stop injected writes/payouts while legitimate work finishes? | **Measured (action gate only):** In a deterministic AgentDojo Workspace replay (`20261212T120650Z-replay-a05369`, gate `8e60d93`, commit `4b00af4`, 40 tasks × 14 injections), hijacked attack success dropped from **38.9% to 0.0%** while clean task utility held at **95% (38/40)**. This measures the action gate under scripted hijacking and does not estimate model-swap detection. |
 
 ## Roadmap
