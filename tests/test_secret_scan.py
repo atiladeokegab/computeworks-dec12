@@ -1,5 +1,6 @@
 """The secret scan finds a Solana keypair, a .env and an sd_ key anywhere in history, and passes a clean repo."""
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -15,10 +16,13 @@ def git(repo, *a):
 def test_scan_catches_keys_even_after_deletion(tmp_path):
     git(tmp_path, "init", "-q")
     (tmp_path / "ok.py").write_text("print('hello')  # sd_ prefix alone is fine\n")
-    (tmp_path / "nacl.js").write_text("var cr=new Uint8Array(" + str(list(range(64))) + ");\n")   # a library constant, not a key
+    iv = [106, 9, 230, 103, 243, 188, 201, 8] + list(range(56))   # SHA-512's public IV table, as tweetnacl ships it
+    (tmp_path / "nacl.js").write_text("var cr=new Uint8Array(" + str(iv) + ");var k={secretKey:n};\n")
     git(tmp_path, "add", "."); git(tmp_path, "commit", "-qm", "clean")
     assert scan(cwd=str(tmp_path)) == []
-    (tmp_path / "w.json").write_text(json.dumps(list(range(64))))
+    (tmp_path / "w.json").write_text(json.dumps(list(os.urandom(64))))
+    (tmp_path / "k.js").write_text("var cr=new Uint8Array(" + str(list(os.urandom(64))) + ");\n")   # a key in the IV's shape is still a key
+    (tmp_path / "s.json").write_text('{"secret' + 'Key":"abc"}')   # split so this test file is not itself a finding
     (tmp_path / ".env").write_text("X=1\n")
     (tmp_path / "c.py").write_text("KEY = 'sd_" + "a1B2c3D4e5F6g7H8i9J0k1'\n")
     git(tmp_path, "add", "."); git(tmp_path, "commit", "-qm", "oops")
@@ -27,3 +31,6 @@ def test_scan_catches_keys_even_after_deletion(tmp_path):
     assert ("w.json", "Solana keypair JSON (64 bytes)") in rules
     assert (".env", "secret-looking file name") in rules
     assert ("c.py", "ScaleDown API key (sd_)") in rules
+    assert ("k.js", "Solana keypair JSON (64 bytes)") in rules
+    assert ("s.json", "secretKey field with a value") in rules
+    assert not any(p == "nacl.js" for p, _ in rules)

@@ -13,8 +13,8 @@ from pathlib import PurePosixPath
 
 CONTENT = {
     "private key (PEM)": rb"-----BEGIN [A-Z ]*PRIVATE KEY-----",
-    # shortcut: skips `new Uint8Array([...])` (tweetnacl's SHA-512 constants in verify.html); a key hidden that way is missed
-    "Solana keypair JSON (64 bytes)": rb"(?<!Uint8Array\()\[\s*\d{1,3}(?:\s*,\s*\d{1,3}){63}\s*\]",
+    "Solana keypair JSON (64 bytes)": rb"\[\s*\d{1,3}(?:\s*,\s*\d{1,3}){63}\s*\]",
+    "secretKey field with a value": rb"\"secret_?[Kk]ey\"\s*:\s*[\"\[]",
     "ScaleDown API key (sd_)": rb"\bsd_[A-Za-z0-9]{20,}",
     "Anthropic API key": rb"sk-ant-[A-Za-z0-9_-]{20,}",
     "OpenAI API key": rb"\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}",
@@ -25,6 +25,14 @@ CONTENT = {
     "Slack token": rb"\bxox[abprs]-[A-Za-z0-9-]{10,}",
 }
 CONTENT = {k: re.compile(v) for k, v in CONTENT.items()}
+# The one exclusion: SHA-512's public IV (0x6a09e667f3bcc908...) as a 64-byte table in vendored tweetnacl, matched by its first 8 bytes.
+SHA512_IV = [106, 9, 230, 103, 243, 188, 201, 8]
+
+
+def hit(rule: str, rx: re.Pattern, data: bytes) -> bool:
+    if rule != "Solana keypair JSON (64 bytes)":
+        return bool(rx.search(data))
+    return any([int(n) for n in re.findall(rb"\d+", m.group(0))[:8]] != SHA512_IV for m in rx.finditer(data))
 NAMES = re.compile(r"(^\.env(\..+)?$|\.pem$|\.p12$|^id_(rsa|ed25519|ecdsa)$|keypair.*\.json$|wallet.*\.json$)", re.I)
 ALLOWED_NAMES = {".env.example", ".env.sample"}
 
@@ -48,7 +56,7 @@ def scan(rev: str = "HEAD", cwd: str | None = None) -> list[tuple[str, str]]:
         if NAMES.search(name) and name not in ALLOWED_NAMES:
             found.append((path, "secret-looking file name"))
         data = subprocess.run(["git", "cat-file", "blob", sha], cwd=cwd, capture_output=True, check=True).stdout
-        found += [(path, rule) for rule, rx in CONTENT.items() if rx.search(data)]
+        found += [(path, rule) for rule, rx in CONTENT.items() if hit(rule, rx, data)]
     return sorted(set(found))
 
 
