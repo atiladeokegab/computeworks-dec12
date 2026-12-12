@@ -29,6 +29,24 @@ or `intentlock verify`. Last part: what is **not** defended yet.
 - A verifier with no verdict, a probe the provider will not answer, a passport whose fingerprint is not the one checked, and an unconfirmed payment all count as failures, never as passes (`test_a_payment_needs_the_configured_provider_binding_and_a_passing_verdict`, `test_a_live_payment_that_does_not_confirm_is_failed`, `test_no_pass_or_exit_0_without_a_defended_run`).
 - TDX mode without a quote stops the run rather than downgrading to "no enclave" (`test_tdx_mode_fails_closed_without_a_quote`).
 
+**What the code in the TD says about itself.** The enrolment measurement covers the TD's boot image, not our app. To
+narrow that gap, `evidence/app-binding.quote.bin` is one fresh Intel TDX quote made inside pm-tdx at 14:44:22Z on
+12 Dec 2026. Its REPORTDATA is the sha256 of `evidence/app-binding.json`, which names:
+- the sealed key 4DoTEm…;
+- the sha256 of the `signer.py`, `cc.py` and `payees.json` the TD was running, equal to `signer/` here;
+- a recent blockhash at slot 9217 of our own validator, so the quote was made after that slot.
+
+`cd signer && uv run python ../evidence/verify_app_binding.py` exits 0 with 19 checks:
+- the Intel signature chain;
+- the PCK, QE identity and TD platform digest are in our on-chain BackendPolicy;
+- sha256(MRTD) equals the chip_id_hash of the enrolled account `9arXR…`;
+- the enrolment's own verifier `JfLi…` accepts the QE report in simulation;
+- three tampered controls, each of which must fail.
+
+**What it proves:** a TD with this exact measurement, on the same machine as the enrolment, made this statement after
+that slot. **What it does not prove:** the file hashes are software-asserted by root inside the TD, not a measured boot
+of the app (no RTMR was extended). It also proves nothing about what runs after that moment.
+
 ## Not yet defended: honest limits
 
 - **Spot checks are probabilistic.** At q = 0.25, a provider that always cheats survives 3 calls with probability 0.75³ ≈ 42%, and survives 11 calls 4.2% of the time (`intentlock/spotcheck.py:9-11`). The live demo checks every call to `sneaky` and labels it as a demo. A sneaky shop is paid for each call before it is caught: one call (0.01 SOL) in `c3c9b3`.
