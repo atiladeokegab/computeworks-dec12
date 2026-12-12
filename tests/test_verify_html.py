@@ -25,6 +25,9 @@ def test_page_names_the_chain_it_checks():
     # a bare page (no ?rpc=) names our own validator; only an explicit devnet RPC, the official route, says devnet
     assert 'const CHAIN = new URLSearchParams(location.search).get("rpc") === DEVNET ? "Solana devnet"' in HTML
     assert HTML.count('"Solana devnet"') == 1 and "our devnet" not in HTML
+    # a bare page on the live demo reads its /rpc; anywhere else it never claims lookups go to devnet
+    assert 'RPC_ASKED || (location.origin === LIVE ? LIVE + "/rpc" : DEVNET)' in HTML
+    assert 'RPC_ASKED || location.origin === LIVE ? `On-chain lookups go to' in HTML
 
 
 NODE = r"""
