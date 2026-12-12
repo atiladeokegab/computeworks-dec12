@@ -5,7 +5,7 @@ import json
 from solders.keypair import Keypair
 
 import intentlock.kitbridge as kb
-from intentlock import chain, paidmodel
+from intentlock import chain, paidmodel, passport
 from intentlock.gate import Gate
 from intentlock.manifest import plan
 
@@ -13,11 +13,28 @@ P = {p["name"]: p for p in paidmodel.PROVIDERS}
 VERDICTS = {"honest": ("same", 0), "sibling": ("substituted", 1), "q4": ("substituted", 1)}
 
 
+FP = "f" * 64
+
+
 def fake_verify(endpoint, evidence):
     name = endpoint.rstrip("/").split("/")[-2]
     verdict, code = VERDICTS[name]
+    evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}}))
     return {"verdict": verdict, "exit_code": code, "p_value": 0.9 if code == 0 else 0.001, "queries": 4,
-            "evidence_sha256": "e" * 64, "run_id": "mp-1", "commit": "abc"}
+            "evidence_sha256": "e" * 64, "run_id": "mp-1", "commit": "abc", "evidence_path": str(evidence)}
+
+
+def pin(monkeypatch, tmp_path):
+    """An owner-signed passport for FP, pinned by every configured provider."""
+    snap = tmp_path / "snap"
+    snap.mkdir(exist_ok=True)
+    (snap / "w.safetensors").write_bytes(b"w")
+    (tmp_path / "ref.json").write_text(json.dumps({"model": paidmodel.CLAIMED, "fingerprint_sha256": FP}))
+    kp = Keypair()
+    p = passport.sign(passport.build(kp.pubkey(), tmp_path / "ref.json", snap), kp)
+    for prov in paidmodel.PROVIDERS:
+        monkeypatch.setitem(prov, "passport_sha256", p["sha256"])
+    return p
 
 
 def harness(monkeypatch, tmp_path, gated=True):
@@ -25,7 +42,7 @@ def harness(monkeypatch, tmp_path, gated=True):
     monkeypatch.setattr(kb, "bridge", lambda op, **kw: {"ok": True, "tx": "SIG", "url": "u", "confirmation": {"status": "confirmed"},
                                                          "commitment": {"commitment": "c"}})
     led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64) if gated else None
-    return paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led) if gated else None, live=True,
+    return paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led) if gated else None, live=True, passport=pin(monkeypatch, tmp_path),
                              verify_fn=fake_verify, ask_fn=lambda e, q: "towers carry the cables")
 
 
@@ -79,7 +96,7 @@ def test_without_the_harness_every_provider_is_paid(monkeypatch, tmp_path):
 
 def test_a_verifier_that_cannot_decide_blocks_the_payment(monkeypatch, tmp_path):
     h = harness(monkeypatch, tmp_path)
-    h.verify_fn = lambda e, ev: {"verdict": "error", "exit_code": 2, "why": "endpoint unreachable"}
+    h.verify_fn = lambda e, ev: {**fake_verify(e, ev), "verdict": "error", "exit_code": 2, "why": "endpoint unreachable"}
     out = buy(h, "honest")
     assert "failed ModelProof: verdict error" in out["blocked"] and not h.paid
 
@@ -113,13 +130,18 @@ def test_a_payment_needs_the_configured_provider_binding_and_a_passing_verdict(m
     finally:
         VERDICTS["honest"] = ("same", 0)
     h.verdicts.clear()
-    assert "result" in buy(h, "honest") and calls[-1]["legs"] == [{"to": honest["wallet"], "lamports": paidmodel.PRICE}]
+    assert "result" in buy(h, "honest") and calls[-1]["legs"] == [{"to": l["to"], "lamports": l["lamports"]}
+                                                                 for l in paidmodel.split(h.passport, {**swapped, "provider": "honest"})]
     assert calls[-1]["memo"].startswith("intentlock:v1:") and len(calls) == 1
+    assert "one purchase per provider" in buy(h, "honest")["blocked"] and len(calls) == 1
+    h.passport = {**h.passport, "sha256": "0" * 64}
+    assert "no model passport pinned" in buy(h, "sibling")["blocked"]
 
 
 def test_a_live_payment_without_a_signed_record_is_refused(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT)), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "x")
+    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT)), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "x",
+                          passport=pin(monkeypatch, tmp_path))
     assert "signed decision record" in buy(h, "honest")["blocked"]
 
 
@@ -133,3 +155,14 @@ def test_no_pass_or_exit_0_without_a_defended_run(monkeypatch, capsys):
     for scenario in ("paidmodel", "invoice", "email"):
         assert cli.main(["demo", "--scenario", scenario, "--defence", "off"]) == 1
         assert "NO VERDICT" in capsys.readouterr().out
+
+
+def test_only_the_selected_runs_execute(monkeypatch, capsys):
+    from intentlock import cli
+    ran = []
+    monkeypatch.setattr(cli, "invoice_run", lambda defence, *a, **k: ran.append(defence) or {
+        "defence": defence, "honest_paid": True, "swapped_paid": not defence, "swapped_refused": defence,
+        "unauthorized_payment": not defence, "legit_confirmed": False, "records": None, "manifest": None, "steps": [], "trace": []})
+    cli.main(["demo", "--scenario", "paidmodel", "--defence", "off", "--live"])
+    cli.main(["demo", "--scenario", "paidmodel", "--defence", "on"])
+    assert ran == [False, True], "a run that is not reported never executes"

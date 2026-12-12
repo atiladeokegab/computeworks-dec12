@@ -23,6 +23,13 @@ def make(tmp_path, fp=FP):
     return kp, passport.sign(passport.build(kp.pubkey(), tmp_path / "ref.json", snap), kp)
 
 
+def pinned(monkeypatch, tmp_path):
+    kp, p = make(tmp_path)
+    for prov in paidmodel.PROVIDERS:
+        monkeypatch.setitem(prov, "passport_sha256", p["sha256"])
+    return kp, p
+
+
 def test_the_passport_is_signed_by_its_owner_and_names_the_weights_and_fingerprint(tmp_path):
     kp, p = make(tmp_path)
     body = json.loads(p["passport_canonical"])
@@ -42,7 +49,7 @@ def test_the_passport_is_signed_by_its_owner_and_names_the_weights_and_fingerpri
 
 @pytest.mark.parametrize("measured, paid", [(FP, True), ("0" * 64, False)])
 def test_the_harness_pays_only_when_the_passports_fingerprint_was_the_one_checked(tmp_path, monkeypatch, measured, paid):
-    _, p = make(tmp_path)
+    _, p = pinned(monkeypatch, tmp_path)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(kb, "bridge", lambda op, **kw: {"ok": True, "tx": "SIG", "url": "u", "confirmation": {"status": "confirmed"},
                                                          "commitment": {"commitment": "c"}})
@@ -61,7 +68,7 @@ def test_the_harness_pays_only_when_the_passports_fingerprint_was_the_one_checke
 
 
 def test_an_allowed_call_pays_provider_model_owner_and_data_owner_in_one_tx_and_verify_checks_every_leg(tmp_path, monkeypatch):
-    kp_owner, p = make(tmp_path)
+    kp_owner, p = pinned(monkeypatch, tmp_path)
     monkeypatch.chdir(tmp_path)
     calls = []
     monkeypatch.setattr(kb, "bridge", lambda op, **kw: calls.append(kw) or {"ok": True, "tx": "SIG", "url": "u",

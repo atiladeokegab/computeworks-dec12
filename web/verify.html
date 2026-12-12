@@ -96,7 +96,10 @@ async function verify(rec) {
     all &= row("on-chain signer", !!msg && msg.accountKeys[0].pubkey === rec.signer, "fee payer " + (msg ? msg.accountKeys[0].pubkey : "none"));
     const body = JSON.parse(rec.record_canonical), pay = body.decision === "allowed" ? body.payment : null;
     const moves = msg ? msg.instructions.filter(i => i.program === "system" && i.parsed && i.parsed.type === "transfer").map(i => i.parsed.info) : [];
-    all &= row("on-chain transfer count", moves.length === (pay ? (pay.legs || [pay]).length : 0), `${moves.length} transfers in the tx`);
+    const key = (src, to, l) => `${src}>${to}:${Number(l)}`;
+    const got = moves.map(m => key(m.source, m.destination, m.lamports)).sort().join(" ");
+    const want = (pay ? pay.legs || [pay] : []).map(l => key(rec.signer, l.to, l.lamports)).sort().join(" ");
+    all &= row("on-chain transfers (exact)", got === want, `${moves.length} transfers in the tx, ${pay ? (pay.legs || [pay]).length : 0} allowed`);
     if (pay) {
       for (const leg of pay.legs || [pay])
         all &= row(`on-chain ${leg.role || ""} transfer`, moves.some(m => m.source === rec.signer && m.destination === leg.to && Number(m.lamports) === Number(leg.lamports)),

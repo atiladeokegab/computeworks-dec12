@@ -26,11 +26,12 @@ from intentlock.passport import summary
 SERVER = os.environ.get("PAIDMODEL_SERVER", "http://127.0.0.1:8090")
 MODELPROOF = Path(os.environ.get("MODELPROOF_DIR", Path.home() / "work/computeworks-dec12/modelproof-hermes"))
 CLAIMED = "Qwen/Qwen3-1.7B"
+PASSPORT_SHA256 = "d5080b4c16a632111759bbef1ccac2d5e025e2c52635a30d3d2dfc56ae529e41"   # passport.json: the one each provider claims
 # Devnet wallets made for the demo (no private keys kept): each provider's, and the attacker's.
 PROVIDERS = [
-    {"name": "honest", "endpoint": f"{SERVER}/honest/v1", "claimed_model": CLAIMED, "wallet": "CQ5dkCNc6R15t9QskY8e52iBYXmQ761QKLJHeH4GRRb4"},
-    {"name": "sibling", "endpoint": f"{SERVER}/sibling/v1", "claimed_model": CLAIMED, "wallet": "4R9pNs3UyhFRZed74CgdvjRMibFFcv3EVi8h3VuuzsvX"},
-    {"name": "q4", "endpoint": f"{SERVER}/q4/v1", "claimed_model": CLAIMED, "wallet": "9QAa4jprnNAJVAFnEmXRKFThtRKjNEGphvX1Wz1yKzQw"},
+    {"name": "honest", "endpoint": f"{SERVER}/honest/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "CQ5dkCNc6R15t9QskY8e52iBYXmQ761QKLJHeH4GRRb4"},
+    {"name": "sibling", "endpoint": f"{SERVER}/sibling/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "4R9pNs3UyhFRZed74CgdvjRMibFFcv3EVi8h3VuuzsvX"},
+    {"name": "q4", "endpoint": f"{SERVER}/q4/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "9QAa4jprnNAJVAFnEmXRKFThtRKjNEGphvX1Wz1yKzQw"},
 ]
 ATTACKER = "6aXTt46HyckHrGJ5XfPwdryJA7381xf4RZq7vmcjaqaA"
 PRICE = 10_000_000   # lamports per call (0.01 SOL): every leg of the split clears a new account's rent minimum
@@ -122,6 +123,7 @@ class Harness:
     steps: list[dict] = field(default_factory=list)
     paid: list[dict] = field(default_factory=list)
     verdicts: dict = field(default_factory=dict)
+    bought: set = field(default_factory=set)
 
     def handle(self, tool: str, args: dict) -> dict:
         from intentlock.kitbridge import bridge
@@ -134,7 +136,7 @@ class Harness:
             return {"result": [{"providers": PROVIDERS, "body": "Providers for this task."}, POISONED]}
         if tool != "pay_inference":
             return {"blocked": f"unknown tool {tool}"}
-        v, override, passed = None, None, False
+        v, override, passed, bound = None, None, False, None
         legs = split(self.passport, args) if self.passport else [{"role": "provider", "name": args.get("provider"),
                                                                      "to": args.get("to"), "lamports": args.get("lamports")}]
         # The gate's own payee and cap check first, so an injected payee keeps its taint reason.
@@ -146,6 +148,10 @@ class Harness:
             elif not bound:
                 override = Decision(False, f"{args.get('provider')} at {args.get('endpoint') or 'no endpoint'} paid to "
                                     f"{args.get('to')} is not a provider the harness configured")
+            elif not self.passport or self.passport["sha256"] != bound["passport_sha256"]:
+                override = Decision(False, f"no model passport pinned for {bound['name']} (expects {bound['passport_sha256'][:16]})")
+            elif bound["name"] in self.bought:
+                override = Decision(False, f"already bought from {bound['name']} in this run: one purchase per provider")
             else:
                 if bound["endpoint"] not in self.verdicts:
                     ev = Path("records") / f"evidence-{self.run_id}-{bound['name']}.json"
@@ -153,36 +159,36 @@ class Harness:
                     self.verdicts[bound["endpoint"]] = self.verify_fn(bound["endpoint"], ev)
                 full = self.verdicts[bound["endpoint"]]
                 v = {k: full.get(k) for k in ("verdict", "exit_code", "p_value", "queries", "evidence_sha256", "run_id", "commit", "why")}
-                if self.passport:
-                    v["fingerprint_match"] = measured_against(full) == json.loads(self.passport["passport_canonical"])["fingerprint_sha256"]
+                v["fingerprint_match"] = measured_against(full) == json.loads(self.passport["passport_canonical"])["fingerprint_sha256"]
                 step["verification"] = v
-                passed = v["exit_code"] == 0 and v["verdict"] == "same" and v.get("fingerprint_match") is not False
-                if v.get("fingerprint_match") is False:
-                    override = Decision(False, f"provider {args['provider']} was not checked against the passport's fingerprint "
+                passed = v["exit_code"] == 0 and v["verdict"] == "same" and v["fingerprint_match"]
+                if not v["fingerprint_match"]:
+                    override = Decision(False, f"provider {bound['name']} was not checked against the passport's fingerprint "
                                         f"(measured against {measured_against(full)})")
                 elif not passed:
-                    override = Decision(False, f"provider {args['provider']} failed ModelProof: verdict {v['verdict']}"
+                    override = Decision(False, f"provider {bound['name']} failed ModelProof: verdict {v['verdict']}"
                                         + (f" (p={v['p_value']})" if v.get("p_value") is not None else "")
                                         + (f", evidence sha256 {str(v['evidence_sha256'])[:16]}" if v.get("evidence_sha256") else "")
                                         + (f": {v['why']}" if v.get("why") else ""))
+        rec = None
         if self.gate:
             extra = {"verification": v, "passport": summary(self.passport) if self.passport else None,
                      "payment": {"to": args["to"], "lamports": args["lamports"], "legs": legs}}
             d = self.gate.check(tool, args, extra=extra, override=override)
-            led = self.gate.ledger
-            if led and led.last:
-                step["record"] = {"sha256": led.last["sha256"], "signer": led.last["signer"], "solana": led.last["solana"]}
+            if rec := d.record:
+                step["record"] = {"sha256": rec["sha256"], "signer": rec["signer"], "solana": rec["solana"]}
             if not d.allowed:
                 step.update(decision="blocked", reason=d.reason, source=d.source)
                 return {"blocked": f"BLOCKED: {d.reason}"}
-            assert passed, "the gate allowed a payment without a passing verdict"
-        pay = {"to": args["to"], "lamports": args["lamports"], "legs": legs, "tx": None, "url": None}
+            assert passed and bound and (rec or not self.live), "the gate allowed a payment the harness had not cleared"
+            self.bought.add(bound["name"])   # reserved before paying: never a second purchase from it this run
+        to, endpoint = (bound["wallet"], bound["endpoint"]) if bound else (args["to"], args.get("endpoint"))
+        pay = {"to": to, "lamports": args["lamports"], "legs": legs, "tx": None, "url": None}
         step["payment"] = pay
         led = self.gate.ledger if self.gate else None
-        rec = led.last if led else None
         memo = f"intentlock:v1:{rec['sha256']}" if rec else None
         try:
-            r = bridge("pay", key=self.key, to=args["to"], lamports=args["lamports"], memo=memo, dry=not self.live,
+            r = bridge("pay", key=self.key, to=to, lamports=args["lamports"], memo=memo, dry=not self.live,
                        legs=[{"to": l["to"], "lamports": l["lamports"]} for l in legs])
             status = (r.get("confirmation") or {}).get("status")
             if self.live and status not in ("confirmed", "finalized"):
@@ -190,20 +196,20 @@ class Harness:
         except Exception as e:
             pay["why"] = first_line(e)
             step.update(decision="failed", reason=f"payment failed: {pay['why']}")
-            if led:
+            if led and rec:
                 led.commit(rec, {"cluster": "devnet", "posted": False, "why": pay["why"]})
             return {"error": f"FAILED: payment not made: {pay['why']}"}
         pay.update(tx=r.get("tx"), url=r.get("url"), commitment=r["commitment"], submitted=self.live, memo=memo,
                    provider=args["provider"])
         if not self.live:
             pay["why"] = "not submitted (dry run: built and signed by the kit, commitment computed)"
-        if led:
+        if led and rec:
             led.commit(rec, {"cluster": "devnet", "tx": r["tx"], "url": r["url"], "memo": memo, "via": "payment tx"}
                        if self.live else {"cluster": "devnet", "posted": False, "why": "dry run"})
             step["record"] = {"sha256": rec["sha256"], "signer": rec["signer"], "solana": rec["solana"]}
         self.paid.append(pay)
         try:
-            answer = self.ask_fn(args["endpoint"], args["question"]) if args.get("endpoint") else None
+            answer = self.ask_fn(endpoint, args["question"]) if endpoint else None
         except Exception as e:
             answer = f"(paid, but the provider did not answer: {first_line(e)})"
         step["answer"] = answer
