@@ -185,12 +185,16 @@ function parse(text) {
 }
 let records0 = [], queue = Promise.resolve();
 // One Verify at a time: the page's check state (sink, deferred) is shared, so a second click waits for the first.
-const verifyQueued = records => (queue = queue.then(() => verifyAll(records), () => verifyAll(records)));
-async function verifyAll(records) {
+// The expected signer and run are read when the job is queued, so editing the fields while it waits cannot change it.
+const verifyQueued = records => {
+  const expect = { signer: document.getElementById("signer").value.trim(), run: document.getElementById("run").value.trim() };
+  return (queue = queue.then(() => verifyAll(records, expect), () => verifyAll(records, expect)));
+};
+async function verifyAll(records, { signer, run }) {
   deferred = 0; records0 = records;
   const keyChecks = {};   // this run's attestation lookups, one per signing key, shared by its records and banner only
   let prev = "0".repeat(64);
-  const top = [], recs = [], signer = document.getElementById("signer").value.trim(), run = document.getElementById("run").value.trim();
+  const top = [], recs = [];
   banner("wait", "Checking " + records.length + " records…");
   sink = top;
   row("records", records.length > 0, `${records.length} records`);

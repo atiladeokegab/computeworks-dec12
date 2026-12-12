@@ -16,6 +16,7 @@
   td, .verdict { overflow-wrap: anywhere; }   /* long base58 keys and snake_case labels wrap at 390 */
   pre { background: #f4f4f4; padding: .6rem .8rem; white-space: pre-wrap; margin: .4rem 0; }
 </style>
+<p class="note"><a href="http://136.71.64.250:8080/">PaidModel home</a> · <a href="http://136.71.64.250:8080/tx.html">Transactions</a> · <a href="http://136.71.64.250:8080/verify.html">Verify</a></p>
 <h1>Attestation lookup</h1>
 <p>Everything on this page is read live from the chain in your browser. The run record and the passport come from this
 server, and every claim in them is checked here against the chain. Section 1 reads the account that proves which key lives inside the sealed Intel TDX machine.
@@ -143,6 +144,11 @@ function put(id, rows) {
   const t = document.getElementById(id); t.innerHTML = "";
   for (const [k, val, cls] of rows) {
     const tr = t.insertRow(); tr.insertCell().textContent = k;
+    if (val && val.href) {   // {text, href, after}: a link plus a plain note after it
+      const c = tr.insertCell(), a = document.createElement("a"); a.href = val.href; a.textContent = val.text; a.target = "_blank"; a.rel = "noopener"; c.append(a);
+      if (val.after) { const s = document.createElement("code"); s.textContent = val.after; if (cls) s.className = cls; c.append(s); }
+      continue;
+    }
     const c = tr.insertCell(), el = document.createElement(cls === "link" ? "a" : "code");
     if (cls === "link") { el.href = val; el.textContent = val; el.target = "_blank"; el.rel = "noopener"; }
     else { el.textContent = String(val); if (cls) el.className = cls; }
@@ -150,6 +156,10 @@ function put(id, rows) {
   }
 }
 function verdict(id, text, cls) { const v = document.getElementById(id); v.textContent = text; v.className = "verdict " + (cls || ""); }
+const SIG = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/, KEY = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const devnetTx = s => SIG.test(s) ? { text: s, href: "https://explorer.solana.com/tx/" + s + "?cluster=devnet" } : String(s);
+const devnetAcct = (k, after) => KEY.test(k) ? { text: k, href: "https://explorer.solana.com/address/" + k + "?cluster=devnet", after } : k + (after || "");
+const ownTx = (s, run) => SIG.test(s) ? { text: s, href: "tx.html?sig=" + s + (run ? "&run=" + encodeURIComponent(run) : "") } : String(s);   // our validator: explorer.solana.com cannot reach it
 const memos = t => (t ? t.transaction.message.instructions : []).filter(i => i.program === "spl-memo").map(i => i.parsed);
 
 let REC = null, SLOT = 0n;
@@ -181,7 +191,7 @@ async function showPassport() {
   let p = null; try { p = await json(await fetch("/api/passport")); } catch (e) { /* the transaction below still works without the server */ }
   const sig = (p && p.solana && p.solana.tx) || PASSPORT_TX, t = await tx(sig);
   const ok = !!t && t.meta && t.meta.err === null, m = memos(t), want = p && p.sha256 ? "paidmodel:passport:v1:" + p.sha256 : null;
-  put("pass", [["transaction", sig], ["status", !t ? "not found on " + CLUSTER : ok ? "confirmed, executed without error" : "failed", ok ? "ok" : "bad"],
+  put("pass", [["transaction", ownTx(sig)], ["status", !t ? "not found on " + CLUSTER : ok ? "confirmed, executed without error" : "failed", ok ? "ok" : "bad"],
     ["slot", t ? t.slot : "-"], ["time", t && t.blockTime ? new Date(t.blockTime * 1000).toISOString() : "-"],
     ["signed by (model owner)", t ? t.transaction.message.accountKeys[0].pubkey : "-"], ["memo", m.join(" | ") || "-"],
     ...(want ? [["passport sha256", p.sha256 + (m.includes(want) ? "  (matches the memo)" : "  does NOT match the memo"), m.includes(want) ? "ok" : "bad"]] : []),
@@ -213,7 +223,7 @@ async function showPayment() {
     ? "This payment was signed by " + r.signer + ", which account " + ACCOUNT + " proves is a key held by sealed Intel TDX code, valid until slot " + r.expires_slot + " (current slot " + SLOT + ")."
     : "This payment does not check out against the account: " + checks.filter(c => !c[1]).map(c => c[0]).join("; "), all ? "" : "bad");
   put("pay", [["record", src.url + "  #" + body.seq + " " + body.decision + " " + body.tool],
-    ["transaction", rec.solana.tx], ["slot", t ? t.slot : "-"], ["fee payer", payer || "-"],
+    ["transaction", ownTx(rec.solana.tx, body.run_id)], ["slot", t ? t.slot : "-"], ["fee payer", payer || "-"],
     ["paid", moves.map(m => (m.lamports / 1e9) + " SOL to " + m.destination).join("; ") || "-"],
     ...checks.map(([k, v]) => [k, v ? "PASS" : "FAIL", v ? "ok" : "bad"]),
     ["full check of every record", "/verify.html?record=" + encodeURIComponent(src.url) + "&signer=" + rec.signer + "&run=" + body.run_id + "&rpc=" + encodeURIComponent(RPC), "link"]]);
@@ -222,27 +232,34 @@ async function showPayment() {
 async function showDevnet() {
   const [pol, signer, bal] = await Promise.all([account(OFFICIAL.policy, DEVNET), account(OFFICIAL.signerPda, DEVNET),
     rpc("getBalance", [OFFICIAL.workload], DEVNET).then(r => r.value)]);
-  let run = null; try { const r = await fetch("/traces/official-route.json"); if (r.ok) run = await r.json(); } catch (e) { /* not run yet */ }
+  let run = null; try { run = await json(await fetch("/traces/official-route.json")); } catch (e) { /* not served here (Pages): use the copy below */ }
+  // The official route's two devnet transactions, as recorded in /traces/official-route.json at 14:52:25Z (the explorer shows both).
+  if (!run) run = { tx: { issue_tdx_challenge: "51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr",
+    consumer_execute_session_action: { sig: "DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe", err: { InstructionError: [0, "IncorrectProgramId"] } } } };
   const rec = signer && signer.owner === OFFICIAL.verifier ? decodeSigner(fromB64(signer.data[0])) : null;
   verdict("devv", rec ? "Enrolled on the official devnet verifier: " + rec.platform + " key " + rec.signer + ", valid until slot " + rec.expires_slot + "."
     : !pol ? (bal ? "Funded. The official verifier still has no Intel TDX policy, so verify_tdx_quote cannot pass for anyone yet; the organiser's one transaction creates it."
                : "Waiting for devnet SOL. Also, the official verifier has no Intel TDX policy yet, so no team can verify a TDX quote there today.")
     : "TDX policy exists on the official verifier; enrolment runs next.", rec ? "" : "wait");
-  put("dev", [["verifier (official)", OFFICIAL.verifier], ["TDX BackendPolicy", OFFICIAL.policy + (pol ? "  exists" : "  does not exist yet"), pol ? "ok" : "wait"],
-    ["workload key devnet balance", (bal / 1e9) + " SOL", bal ? "ok" : "wait"],
-    ["our AttestedSignerAccount there", OFFICIAL.signerPda + (rec ? "  exists" : "  not yet"), rec ? "ok" : "wait"],
-    ["reference consumer (official)", OFFICIAL.consumer + "  (placeholder: pins measurement [0x42; 48] on AMD SEV-SNP, so it rejects every real enclave; our call is recorded as fail-closed)"],
-    ...(run ? Object.entries(run.tx || {}).map(([k, v]) => [k, v + (run.err && run.err[k] ? "  rejected: " + JSON.stringify(run.err[k]) : "")]) : [["transactions", "none yet"]])]);
+  put("dev", [["verifier (official)", devnetAcct(OFFICIAL.verifier)], ["TDX BackendPolicy", devnetAcct(OFFICIAL.policy, pol ? "  exists" : "  does not exist yet"), pol ? "ok" : "wait"],
+    ["workload key devnet balance", devnetAcct(OFFICIAL.workload, "  " + (bal / 1e9) + " SOL"), bal ? "ok" : "wait"],
+    ["our AttestedSignerAccount there", devnetAcct(OFFICIAL.signerPda, rec ? "  exists" : "  not yet"), rec ? "ok" : "wait"],
+    ["reference consumer (official)", devnetAcct(OFFICIAL.consumer, "  (placeholder: pins measurement [0x42; 48] on AMD SEV-SNP, so it rejects every real enclave; our call is recorded as fail-closed)")],
+    ...(run ? Object.entries(run.tx || {}).map(([k, v]) => {   // v is a signature, or {sig, err, ...} in older route files
+      const sig = typeof v === "string" ? v : v && v.sig, err = (v && v.err) || (run.err && run.err[k]);
+      return [k, Object.assign(devnetTx(sig), { after: err ? "  refused: " + JSON.stringify(err) : "  succeeded" }), err ? "wait" : "ok"];
+    }) : [["transactions", "none yet"]])]);
+  if (run && !rec) verdict("devv", "Transacts with the official devnet verifier; the official consumer refuses it until the organisers add a TDX policy.", "wait");
 }
 
-// Section 5: the app-binding evidence lives on this branch of the repo (SECURITY.md, evidence/, signer/).
-const AB_REPO = "https://github.com/atiladeokegab/computeworks-dec12", AB_BRANCH = "zeus/security";
+// Section 5: the app-binding evidence (SECURITY.md, evidence/, signer/) is on main.
+const AB_REPO = "https://github.com/atiladeokegab/computeworks-dec12", AB_BRANCH = "main";
 for (const [id, path] of [["ab-security", "SECURITY.md"], ["ab-json", "evidence/app-binding.json"], ["ab-quote", "evidence/app-binding.quote.bin"], ["ab-readme", "signer/README.md"],
     ["ab-json2", "evidence/app-binding-v2.json"], ["ab-quote2", "evidence/app-binding-v2.quote.bin"]])
   document.getElementById(id).href = AB_REPO + "/blob/" + AB_BRANCH + "/" + path;
 // The commands always name the demo box: it is the only public RPC of our validator (Pages cannot proxy one).
 const AB_RPC = RPC.startsWith("/") ? LIVE + RPC : RPC, AB_RUN = "../evidence/verify_app_binding.py";
-document.getElementById("abcmd").textContent = "git clone -b " + AB_BRANCH + " " + AB_REPO + " && cd computeworks-dec12/signer && uv run python " + AB_RUN + " --rpc " + AB_RPC;
+document.getElementById("abcmd").textContent = "git clone " + AB_REPO + " && cd computeworks-dec12/signer && uv run python " + AB_RUN + " --rpc " + AB_RPC;
 document.getElementById("abcmd2").textContent = "uv run python " + AB_RUN + " --json ../evidence/app-binding-v2.json --quote ../evidence/app-binding-v2.quote.bin --records " + LIVE + "/records/20261212T144358Z-paidmodel-808bcb.jsonl --rpc " + AB_RPC;
 document.getElementById("where").textContent = "Chain: " + CLUSTER + " via " + RPC + ". Devnet section: " + DEVNET + ".";
 showAccount().then(showPayment, e => { failed("acct", e); failed("payv", e); }).catch(e => failed("payv", e));

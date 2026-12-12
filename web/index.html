@@ -16,6 +16,7 @@
   li a.big, li span.big { font-size: clamp(22px, 3.6vw, 28px); font-weight: 700; color: #0645ad; text-decoration: underline; text-underline-offset: 3px; }
   li span.big { color: #666; text-decoration: none; }
   li p { margin: .2rem 0 0; color: #333; }
+  li p a { color: #0645ad; }
   .cmd { display: flex; gap: .5rem; align-items: flex-start; margin-top: .6rem; }
   .cmd code { flex: 1; display: block; font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; background: #f3f3f3; border-radius: 8px; padding: .6rem .7rem; word-break: break-all; }
   button { font: inherit; font-size: 16px; font-weight: 600; padding: .45rem .9rem; border-radius: 8px; border: 2px solid #111; background: #fff; cursor: pointer; }
@@ -30,16 +31,17 @@
   <li><a class="big" href="/arena">Watch it</a>
     <p>The village replay of the latest sealed run: real shop, fake shops refused, a cheat paid once and then caught.</p></li>
   <li><a class="big" id="l-tx" href="/tx.html">See every transaction</a>
-    <p>Each signed decision and payment on our own validator, with who received what. Run <span class="run" id="run-id">loading</span>.</p></li>
+    <p>Each signed decision and payment on our own validator, with who received what. Public replay: run <span class="run" id="run-id">loading</span>, signed by the Intel TDX sealed key.</p></li>
   <li id="li-attest"><a class="big" id="l-attest" href="/attest.html">Check the attestation</a>
-    <p id="attest-note">The signing key was born inside a sealed Intel TDX machine; see the quote and the on-chain enrolment.</p></li>
+    <p id="attest-note">The signing key was born inside a sealed Intel TDX machine; see the quote and the on-chain enrolment.</p>
+    <p>On devnet it transacts with the official verifier (<a href="https://explorer.solana.com/tx/51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr?cluster=devnet">issue_tdx_challenge</a>); the official consumer refuses it until the organisers add a TDX policy (<a href="https://explorer.solana.com/tx/DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe?cluster=devnet">execute_session_action</a>). Both open in Solana Explorer.</p></li>
   <li><a class="big" id="l-verify" href="/verify.html">Verify every signature in your browser</a>
     <p>Hashes, ed25519 signatures, the record chain and each memo on chain, checked by your own browser.</p></li>
   <li><span class="big" style="color:#111">Verify from your laptop</span>
     <p>One command; needs <a href="https://docs.astral.sh/uv/">uv</a>. It exits 0 only if every record checks out.</p>
     <div class="cmd"><code id="cmd">loading</code><button id="copy" type="button">Copy</button></div></li>
 </ol>
-<footer>Source: <a href="https://github.com/atiladeokegab/computeworks-dec12">github.com/atiladeokegab/computeworks-dec12</a></footer>
+<footer>Read more: <a href="https://github.com/atiladeokegab/computeworks-dec12/blob/main/README.md">README</a> · <a href="https://github.com/atiladeokegab/computeworks-dec12/blob/main/SECURITY.md">Security</a> · <a href="https://atiladeokegab.github.io/computeworks-dec12/deck/index.html">Deck</a> · <a href="https://atiladeokegab.github.io/computeworks-dec12/evidence/solana.html">Solana evidence</a> · <a href="https://atiladeokegab.github.io/computeworks-dec12/">Public copy (GitHub Pages)</a> · <a href="https://github.com/atiladeokegab/computeworks-dec12">Source</a></footer>
 <script>
 "use strict";
 const SIGNER = "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62";     // the sealed machine's key (the run's claim)

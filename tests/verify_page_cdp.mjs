@@ -1,6 +1,6 @@
 // Drives web/verify.html in headless Chrome over the DevTools protocol: load a URL, wait until the verdict settles,
 // optionally click Verify several times at once, wait again. Prints JSON. Used by tests/test_verify_html.py.
-const [port, url, clicks] = process.argv.slice(2);
+const [port, url, clicks, then = ""] = process.argv.slice(2);   // then: JS run right after the clicks, in the same task
 const target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === "page");
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise(r => ws.addEventListener("open", r, { once: true }));
@@ -21,7 +21,7 @@ async function settled() {   // the banner stops saying "Checking" and stays the
 await send("Page.navigate", { url });
 const out = { first: await settled() };
 if (+clicks) {
-  await ev(`for (let i = 0; i < ${+clicks}; i++) document.getElementById("go").click()`);
+  await ev(`for (let i = 0; i < ${+clicks}; i++) document.getElementById("go").click(); ${then}`);
   out.after = await settled();
 }
 out.rows = await ev('document.querySelectorAll("#records details").length');
