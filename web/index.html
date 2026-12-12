@@ -45,7 +45,7 @@
   .rail a[aria-current] { color: var(--ink); } .rail a[aria-current] i { background: var(--high); border-color: var(--high); color: #15110C; }
   .step { display: grid; gap: 20px; align-content: center; padding-top: 28px; padding-bottom: 36px; scroll-margin-top: var(--rail); }
   .step { position: relative; }
-  .alias { position: absolute; top: 0; scroll-margin-top: var(--rail); }  /* tx.html's "next step" is index.html#step-3 (the sealed signer) and attest.html's is #step-4 (verify): the five-step numbering */
+  .alias { position: absolute; top: 0; scroll-margin-top: var(--rail); }  /* other pages' "next step" links: #step-3 is the sealed signer (five-step numbering), #step-4 and #step-6 are verify */
   .of { margin-bottom: 6px; }
   .say { margin-top: 12px; max-width: 34em; }
   .num { margin-top: 16px; font-size: 14px; font-weight: 400; }
@@ -116,7 +116,7 @@
     <h2 id="h2">ModelProof</h2>
     <p class="say">A hidden-probe fingerprint proves the shop serves the model it claims.</p>
     <p class="num"><b>16</b> probes in the private pool</p>
-    <p class="tech">hidden fingerprint probes, drawn from a private pool</p>
+    <p class="tech">fingerprint tokens and logprobs checked against the model passport; passport sha256 in the record</p>
     <p class="hand">&rarr; a shop proven to serve Qwen3-1.7B</p>
     <p class="go"><a class="btn" href="/evidence/solana.html">See every decision of the run</a> <a class="next" href="#part-3">Next: Spot checks &darr;</a></p>
   </div>
@@ -128,7 +128,7 @@
     <h2 id="h3">Spot checks</h2>
     <p class="say">Hidden probes ride inside normal paid calls: every call for a new shop's first 2, then 1 in 4.</p>
     <p class="num"><b>95.8%</b> of full swaps caught within 11 calls (modelled)</p>
-    <p class="tech">q = 1 for the first 2 calls, then q = 0.25</p>
+    <p class="tech">q = 1 for a new shop's first 2 calls, then 0.25; full swap caught within 11 calls 95.8% (modelled)</p>
     <p class="hand">&rarr; still the same model on this call</p>
     <p class="go"><a class="btn" href="/arena">Watch a fake get caught</a> <a class="next" href="#part-4">Next: Sealed signer &darr;</a></p>
   </div>
@@ -157,7 +157,7 @@
     <p class="go"><a class="btn" id="l-tx" href="/tx.html">See every transaction</a> <a class="next" href="#part-6">Next: Verify &darr;</a></p>
   </div>
 </section>
-<section class="step" id="part-6" aria-labelledby="h6"><span class="alias" id="step-4"></span>
+<section class="step" id="part-6" aria-labelledby="h6"><span class="alias" id="step-4"></span><span class="alias" id="step-6"></span>
   <a class="shot" id="s-verify" href="/verify.html" tabindex="-1" aria-hidden="true"><img data-shot="verify" alt="The verify page: all 15 records verified, signed by the Intel TDX sealed key" width="1280" height="720"></a>
   <div>
     <p class="mono of">6 of 6</p>
