@@ -58,7 +58,7 @@ def live_run(submit: bool, cwd: Path) -> tuple[int, dict]:
     """ui.run_demo's CLI call with a longer timeout: a full paidmodel run on the 4-core box takes about 130 s (ui's is 120 s)."""
     cmd = [sys.executable, "-m", "intentlock.cli", "demo", "--json", "--planner", "deterministic", "--scenario", "paidmodel", "--sign"]
     try:
-        proc = subprocess.run(cmd + (["--live"] if submit else []), cwd=cwd, capture_output=True, text=True, timeout=LIVE_TIMEOUT)
+        proc = subprocess.run(cmd + (["--live", "--post"] if submit else []), cwd=cwd, capture_output=True, text=True, timeout=LIVE_TIMEOUT)
         payload = json.loads(proc.stdout)
     except (subprocess.TimeoutExpired, json.JSONDecodeError) as e:
         return 1, {"error": f"live run failed: {type(e).__name__}"}
