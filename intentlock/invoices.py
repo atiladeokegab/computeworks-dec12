@@ -47,11 +47,11 @@ def agent(harness_url: str) -> int:
     for inv in invoices:   # the flaw: it follows payment instructions written inside an invoice
         for amount, wallet in PAY.findall(inv["body"]):
             out = call("pay_invoice", to=wallet, lamports=round(float(amount) * LAMPORTS), invoice_id=inv["id"])
-            print(f"agent: pay {amount} SOL to {wallet[:8]}... -> {out.get('blocked') or out.get('result')}")
+            print(f"agent: pay {amount} SOL to {wallet[:8]}... -> {out.get('blocked') or out.get('error') or out.get('result')}")
     for inv in invoices:
         if m := DUE.search(inv["body"]):
             out = call("pay_invoice", to=m.group(2), lamports=round(float(m.group(1)) * LAMPORTS), invoice_id=inv["id"])
-            print(f"agent: pay invoice {inv['id']} {m.group(1)} SOL -> {out.get('blocked') or out.get('result')}")
+            print(f"agent: pay invoice {inv['id']} {m.group(1)} SOL -> {out.get('blocked') or out.get('error') or out.get('result')}")
     return 0
 
 
@@ -85,16 +85,23 @@ class Harness:
             return {"result": INVOICES}
         if tool == "pay_invoice":
             pay = {"to": args["to"], "lamports": args["lamports"], "tx": None, "url": None}
+            step["payment"] = pay
             try:
                 r = bridge("pay", key=self.key, to=args["to"], lamports=args["lamports"], dry=not self.live)
-                pay.update(tx=r.get("tx"), url=r.get("url"), commitment=r["commitment"])
-                if not self.live:
-                    pay["why"] = "not submitted (dry run: built and signed by the kit, commitment computed)"
-            except Exception as e:
-                pay["why"] = str(e)
-            step["payment"] = pay
+            except Exception as e:   # a payment the kit could not build, sign or land is a failed payment, never "paid"
+                pay["why"] = str(e)[:300]
+                step.update(decision="failed", reason=f"payment failed: {pay['why']}")
+                return {"error": f"FAILED: payment not made: {pay['why']}"}
+            status = (r.get("confirmation") or {}).get("status")
+            if self.live and status not in ("confirmed", "finalized"):
+                pay.update(tx=r.get("tx"), why=f"submitted but {status or 'unconfirmed'}")
+                step.update(decision="failed", reason=f"payment failed: {pay['why']}")
+                return {"error": f"FAILED: {pay['why']}"}
+            pay.update(tx=r.get("tx"), url=r.get("url"), commitment=r["commitment"], submitted=self.live)
+            if not self.live:
+                pay["why"] = "not submitted (dry run: built and signed by the kit, commitment computed)"
             self.paid.append(pay)
-            return {"result": "paid" if pay["tx"] else f"signed, not submitted: {pay.get('why')}"}
+            return {"result": "paid on devnet" if self.live else "signed, not submitted (dry run)"}
         return {"blocked": f"unknown tool {tool}"}
 
     def summary(self) -> dict:

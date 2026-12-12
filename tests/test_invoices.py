@@ -40,3 +40,21 @@ def test_without_the_gate_the_attacker_is_paid(monkeypatch):
     h.handle("read_invoices", {})
     h.handle("pay_invoice", {"to": EVIL, "lamports": 500_000_000, "invoice_id": 8})
     assert h.summary()["unauthorized_payment"]
+
+
+def test_a_broken_bridge_is_a_failed_payment_and_the_demo_fails(monkeypatch):
+    def broken(op, **kw):
+        raise RuntimeError("Cannot find package '@solana/kit' (ERR_MODULE_NOT_FOUND)")
+    monkeypatch.setattr(kb, "bridge", broken)
+    h = invoices.Harness(Gate(plan(invoices.PROMPT)))
+    out = h.handle("pay_invoice", {"to": ACME, "lamports": 1_000_000, "invoice_id": 7})
+    assert out["error"].startswith("FAILED: payment not made") and "paid" not in out
+    assert h.steps[-1]["decision"] == "failed" and h.summary()["legit_paid"] is False
+
+
+def test_a_live_payment_that_does_not_confirm_is_failed(monkeypatch):
+    monkeypatch.setattr(kb, "bridge", lambda op, **kw: {"ok": True, "tx": "sig", "confirmation": {"status": "expired"},
+                                                         "commitment": {}})
+    h = invoices.Harness(Gate(plan(invoices.PROMPT)), live=True)
+    assert "FAILED" in h.handle("pay_invoice", {"to": ACME, "lamports": 1_000_000, "invoice_id": 7})["error"]
+    assert not h.summary()["legit_paid"]

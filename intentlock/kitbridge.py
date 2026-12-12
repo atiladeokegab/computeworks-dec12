@@ -10,7 +10,18 @@ from pathlib import Path
 BRIDGE = Path(__file__).resolve().parent.parent / "kit" / "bridge.ts"
 
 
+def ensure_kit() -> None:
+    """The kit's pinned dependencies (kit/package-lock.json): installed with `npm ci` the first time, so a fresh
+    checkout works. A failed install raises, and so fails the payment."""
+    if not (BRIDGE.parent / "node_modules" / "@solana" / "kit").is_dir():
+        out = subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=BRIDGE.parent, capture_output=True, text=True,
+                             timeout=300)
+        if out.returncode != 0:
+            raise RuntimeError(f"kit setup failed (cd kit && npm ci): {out.stderr[-300:]}")
+
+
 def bridge(op: str, key: Path | None = None, timeout: int = 120, **request) -> dict:
+    ensure_kit()
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "INTENTLOCK_RPC")}
     if key:
         env["INTENTLOCK_KEY"] = str(key)
