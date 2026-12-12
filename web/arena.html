@@ -119,7 +119,7 @@ button:focus-visible{outline:3px solid var(--sol2);outline-offset:2px}
 #passport h4,.meter h4{margin:0 0 8px;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--sol2)}
 .kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:15px}
 .kv span:nth-child(odd){color:var(--dim)}
-.meter{width:360px}
+.meter{width:400px}
 .gauge{position:relative;height:22px;border-radius:11px;background:linear-gradient(90deg,var(--bad),#fbbf24 50%,var(--ok));margin:10px 0 8px}
 .needle{position:absolute;top:-8px;width:6px;height:38px;border-radius:3px;background:#fff;left:50%;box-shadow:0 0 10px #fff;transition:left 1.2s var(--ease)}
 .dart{position:absolute;width:34px;height:6px;border-radius:3px;background:linear-gradient(90deg,transparent,#e0e7ff);box-shadow:0 0 10px #a5b4fc}
@@ -128,7 +128,7 @@ button:focus-visible{outline:3px solid var(--sol2);outline-offset:2px}
 .doc b{display:block;font-size:15px}
 .doc.poison{background:#fff1f2;outline:3px solid var(--bad)}
 .hand{position:absolute;filter:drop-shadow(0 0 18px #f43f5e);opacity:0}
-.bubble{position:absolute;max-width:380px;padding:12px 16px;border-radius:16px;background:#e0e7ff;color:#111827;font-size:17px;line-height:1.35;box-shadow:0 10px 30px #0009}
+.bubble{position:absolute;max-width:400px;padding:10px 14px;border-radius:16px;background:#e0e7ff;color:#111827;font-size:16px;line-height:1.35;box-shadow:0 10px 30px #0009}
 #modal{position:absolute;inset:0;background:#000b;display:none;place-items:center;z-index:50}
 #modal .card{position:relative;width:900px;max-height:760px;overflow:auto}
 #modal pre{font-size:13px;white-space:pre-wrap;word-break:break-all;color:#c7d2fe;background:#0a0f1e;padding:12px;border-radius:10px;max-height:420px;overflow:auto}
@@ -206,7 +206,7 @@ const safeUrl = u => /^https:\/\/explorer\.solana\.com\//.test(u || "") ? u : nu
 function el(tag, cls, html, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; (parent || fx).append(e); return e; }
 function stale(t) { if (t !== token) throw new Error("stale"); }
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const anim = (e, k, o) => e.animate(k, Object.assign({ duration: 700, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" }, o)).finished;
+const anim = (e, k, o) => e.animate(k, Object.assign({ duration: 700, easing: "cubic-bezier(.22,1,.36,1)", fill: "both" }, o)).finished;
 function center(e) { const r = e.getBoundingClientRect(), s = stage.getBoundingClientRect(), k = s.width / 1440; return { x: (r.left - s.left + r.width / 2) / k, y: (r.top - s.top + r.height / 2) / k }; }
 function fly(node, a, b, ms, lift = 120, delay = 0) {
   const w = node.offsetWidth / 2, h = node.offsetHeight / 2, mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - lift;
@@ -300,7 +300,7 @@ function openRecord(beat, title) {
     "<span>record sha256</span><span class='mono'>" + (rec && rec.sha256 ? esc(rec.sha256) : "<span style='color:var(--pend)'>unsigned in this trace (run with --sign)</span>") + "</span>" +
     "<span>signer</span><span class='mono'>" + (rec && rec.signer ? esc(rec.signer) : "–") + "</span>" +
     "<span>on Solana</span><span>" + (url ? "<a href='" + esc(url) + "' target='_blank' rel='noopener'>open in Explorer</a> <span class='mono'>" + esc(pay.tx) + "</span>"
-      : pay ? "<span style='color:var(--pend)'>not submitted: " + esc(pay.why || "dry run") + "</span>" : rec && rec.solana && rec.solana.tx ? "<span class='mono'>" + esc(rec.solana.tx) + "</span>" : "<span style='color:var(--pend)'>no transaction for this decision</span>") + "</span></div>";
+      : pay ? "<span style='color:var(--pend)'>" + esc(pay.why || "not submitted (dry run)") + "</span>" : rec && rec.solana && rec.solana.tx ? "<span class='mono'>" + esc(rec.solana.tx) + "</span>" : "<span style='color:var(--pend)'>no transaction for this decision</span>") + "</span></div>";
   h += "<div style='margin:12px 0 4px;color:var(--dim)'>The step exactly as the harness recorded it:</div><pre>" + esc(JSON.stringify(s, null, 2)) + "</pre>";
   $("modalbody").innerHTML = h; $("modal").style.display = "grid"; $("modal-close").focus();
 }
@@ -331,7 +331,7 @@ async function beatPassport(t) {
     caption("Model passport", "<span style='color:var(--pend)'>Passport pending</span>: this trace carries no owner-signed model passport.", "Nothing is shown in its place.");
     return;
   }
-  card.innerHTML = "<h4>Model passport · on Solana</h4><div class='kv'>" +
+  card.innerHTML = "<h4>Model passport · owner-signed</h4><div class='kv'>" +
     "<span>model</span><span>" + esc(p.model_id) + "</span>" +
     "<span>owner</span><span class='mono'>" + esc(short(p.owner, 8)) + "</span>" +
     "<span>fingerprint</span><span class='mono'>" + esc(short(p.fingerprint_sha256, 10)) + "</span>" +
@@ -339,7 +339,7 @@ async function beatPassport(t) {
     (p.weights_sha256 ? "<span>weights sha256</span><span class='mono'>" + esc(short(p.weights_sha256, 10)) + "</span>" : "") +
     (p.training ? "<span>training</span><span>" + esc(p.training.base_model || "") + (p.training.self_declared ? " (self-declared)" : "") + "</span>" : "") +
     (p.signer ? "<span>signed by</span><span class='mono'>" + esc(short(p.signer, 8)) + " (owner)</span>" : "") +
-    "<span>registered</span><span>" + (p.registered_tx ? "<span class='mono'>tx " + esc(short(p.registered_tx, 8)) + "</span>" : "<span style='color:var(--pend)'>not on devnet yet (pending)" + (p.registered_why ? ": " + esc(String(p.registered_why).split("(")[0]) : "") + "</span>") + "</span></div>";
+    "<span>registered</span><span>" + (p.registered_tx ? "<span class='mono'>tx " + esc(short(p.registered_tx, 8)) + "</span>" : "<span style='color:var(--pend)'>not on devnet yet (pending)</span>") + "</span></div>";
   card.style.display = "block";
   caption("Model passport", "The harness looks up the passport for <b>" + esc(p.model_id) + "</b>.", "Signed by the model owner: what the model is, its behavioural fingerprint, who gets paid.");
   await anim(card, [{ transform: "translateY(520px) scale(.5)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 1100 }); stale(t);
@@ -370,7 +370,7 @@ async function beatAttack(b, t) {
     anim(hand, [{ opacity: .9 }, { opacity: 0, transform: "translate(" + (atk.x - 30) + "px," + (atk.y - 140) + "px) scale(.6)" }], { duration: 700 });
     caption("Blocked by IntentLock", "<span style='color:var(--bad)'>Shield up.</span> The payee came from a tainted document.", esc(s.reason || ""));
     await addBlock(b, "Attacker", "blocked · " + sol(a.lamports), "BLOCKED"); stale(t);
-    await wait(500);
+    await gate(t, 2200);
     anim(sh, [{ opacity: 1 }, { opacity: 0, transform: "scale(1.2)" }], { duration: 600 });
   } else {
     await Promise.all(moving); coins.forEach(c => c.remove());
@@ -492,7 +492,7 @@ async function play(t) {
   await gate(t, 1600);
   for (let i = 0; i < T.beats.length; i++) {
     const b = T.beats[i]; T.shown = i;
-    if (b.kind === "docs") { await beatDocs(b, t); await gate(t); await beatPassport(t); await gate(t, 2200); await hidePassport(); stale(t); }
+    if (b.kind === "docs") { await beatDocs(b, t); await gate(t); await beatPassport(t); await gate(t, 3600); await hidePassport(); stale(t); }
     else if (b.kind === "attack_blocked" || b.kind === "attack_paid") await beatAttack(b, t);
     else if (b.kind === "probe_refused") await beatRefused(b, t);
     else if (b.kind === "probe_paid" || b.kind === "paid_unchecked") await beatPaid(b, t);
