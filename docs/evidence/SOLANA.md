@@ -59,4 +59,4 @@ INTENTLOCK_RPC=http://127.0.0.1:8899 uv run intentlock-chain verify docs/evidenc
 
 ## Devnet Explorer links
 
-> **DEVNET SLOT (pending):** devnet run not yet made (no devnet SOL). Regenerate with `uv run python scripts/evidence_md.py <this log> --devnet docs/evidence/<devnet run>.jsonl`.
+> **Official devnet route:** our sealed key transacts with the official devnet verifier `EKfH…` (issue_tdx_challenge, success, sig [51Hc8N…](https://explorer.solana.com/tx/51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr?cluster=devnet)); the official consumer `A5cS…` refuses it (IncorrectProgramId, sig [DDpLvr…](https://explorer.solana.com/tx/DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe?cluster=devnet)) until the organisers add a TDX policy. Our runs are on our own Solana validator, not devnet.
