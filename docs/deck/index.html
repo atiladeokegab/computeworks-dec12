@@ -31,10 +31,10 @@
   .shot img { position: absolute; left: 0; top: 0; display: block; max-width: none; }
 
   /* 3: the four checks, a coin travels along the track. */
-  .s3-cols { left: 120px; right: 120px; top: 340px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
+  .s3-cols { left: 120px; right: 120px; top: 330px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
   .s3-col { opacity: 0.32; transition: opacity 500ms var(--ease); }
   .s3-col.shown { opacity: 1; transform: none; }
-  .s3-col .mono { color: var(--ours); margin: 28px 0 8px; }
+  .s3-col .mono { color: var(--ours); margin: 22px 0 6px; }
   .s3-col .t-body { margin-top: 10px; color: var(--ink); white-space: nowrap; }
 
   /* 6: walls of 64 probes, and the escape curve. */
@@ -102,10 +102,10 @@
       </g>
     </svg>
     <div class="abs s3-cols">
-      <div class="s3-col reveal" data-step="1"><div class="shot" style="width:390px;height:240px;"><img src="img/testing.png" alt="" style="width:2046px;transform:translate(-639px,-83px)"></div><p class="mono">1 of 4 · before pay</p><p class="t-h3">ModelProof</p><p class="t-body">Hidden probes, or no pay</p></div>
-      <div class="s3-col reveal" data-step="2"><div class="shot" style="width:390px;height:241px;"><img src="img/start.png" alt="" style="width:2674px;transform:translate(-153px,-501px)"></div><p class="mono">2 of 4 · the gate</p><p class="t-h3">IntentLock</p><p class="t-body">Approved shop only</p></div>
-      <div class="s3-col reveal" data-step="3"><div class="shot" style="width:390px;height:240px;"><img src="img/start.png" alt="" style="width:2674px;transform:translate(-412px,-273px)"></div><p class="mono">3 of 4 · one tx</p><p class="t-h3">Solana pays</p><p class="t-body">Shop, owner, data</p></div>
-      <div class="s3-col reveal" data-step="4"><div class="shot" style="width:390px;height:241px;"><img src="img/fake.png" alt="" style="width:1770px;transform:translate(-644px,-531px)"></div><p class="mono">4 of 4 · after pay</p><p class="t-h3">Spot checks</p><p class="t-body">Probes keep testing</p></div>
+      <div class="s3-col reveal" data-step="1"><div class="shot" style="width:390px;height:430px;"><img src="img/testing.png" alt="" style="width:1835px;transform:translate(-568px,-69px)"></div><p class="mono">1 of 4 · before pay</p><p class="t-h3">ModelProof</p><p class="t-body">Hidden probes, or no pay</p></div>
+      <div class="s3-col reveal" data-step="2"><div class="shot" style="width:390px;height:429px;"><img src="img/start.png" alt="" style="width:3256px;transform:translate(-254px,-610px)"></div><p class="mono">2 of 4 · the gate</p><p class="t-h3">IntentLock</p><p class="t-body">Approved shop only</p></div>
+      <div class="s3-col reveal" data-step="3"><div class="shot" style="width:390px;height:429px;"><img src="img/start.png" alt="" style="width:2995px;transform:translate(-518px,-172px)"></div><p class="mono">3 of 4 · one tx</p><p class="t-h3">Solana pays</p><p class="t-body">Shop, owner, data</p></div>
+      <div class="s3-col reveal" data-step="4"><div class="shot" style="width:390px;height:430px;"><img src="img/fake.png" alt="" style="width:1835px;transform:translate(-734px,-69px)"></div><p class="mono">4 of 4 · after pay</p><p class="t-h3">Spot checks</p><p class="t-body">Probes keep testing</p></div>
     </div>
     <p class="src">modelproof/ (fingerprint, fail-closed), intentlock/ (gate), kit/ (one-tx split + Memo), spot checks after payment; pictures: village v6 start and v7 cutaway screenshots</p>
   </section>
@@ -116,11 +116,11 @@
     <p class="kicker">Logos · The happy path</p>
     <h2 class="title">Verified gets paid. A fake walks out.</h2>
     <div id="s4-pair">
-      <div class="shot" style="width:800px;height:441px;position:absolute;left:120px;top:270px"><img src="img/verified.png" alt="" style="width:3765px;transform:translate(-1165px,-147px)"></div>
-      <p class="abs t-h3" style="left:120px;top:740px;color:var(--ours)">Real shop: paid 0.01 SOL</p>
+      <div class="shot" style="width:800px;height:494px;position:absolute;left:120px;top:260px"><img src="img/verified.png" alt="" style="width:3765px;transform:translate(-1165px,-147px)"></div>
+      <p class="abs t-h3" style="left:120px;top:800px;color:var(--ours)">Real shop: paid 0.01 SOL</p>
       <div class="reveal" data-step="1">
-        <div class="shot" style="width:800px;height:441px;position:absolute;left:1000px;top:270px"><img src="img/fake.png" alt="" style="width:3765px;transform:translate(-1503px,-147px)"></div>
-        <p class="abs t-h3" style="left:1000px;top:740px;color:var(--risk)">Fake shop: refused, 0 SOL</p>
+        <div class="shot" style="width:800px;height:494px;position:absolute;left:1000px;top:260px"><img src="img/fake.png" alt="" style="width:3765px;transform:translate(-1503px,-147px)"></div>
+        <p class="abs t-h3" style="left:1000px;top:800px;color:var(--risk)">Fake shop: refused, 0 SOL</p>
       </div>
     </div>
     <div class="reveal" data-step="2">
