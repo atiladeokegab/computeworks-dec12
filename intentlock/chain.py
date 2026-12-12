@@ -1,0 +1,166 @@
+"""Track 3's record anyone can check: the harness signs every gate decision (tool, a hash of its arguments, allowed or
+blocked, the reason, the manifest's hash, the run) with its ed25519 key, chains it to the decision before, and posts
+the record's hash to Solana devnet as a memo paid by the same key. The harness holds the key; the agent never sees it.
+
+Records are signed as canonical JSON (sorted keys, no spaces) and keep that exact string, so the CLI and the static
+page (web/verify.html) hash the same bytes.
+
+    intentlock-chain address              the harness key's public key and devnet balance
+    intentlock-chain verify records.jsonl exit 0 only when every record, its chain and its memo check out"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from solders.hash import Hash
+from solders.instruction import AccountMeta, Instruction
+from solders.keypair import Keypair
+from solders.message import Message
+from solders.pubkey import Pubkey
+from solders.signature import Signature
+from solders.transaction import Transaction
+
+RPC = os.environ.get("INTENTLOCK_RPC", "https://api.devnet.solana.com")
+KEY = Path(os.environ.get("INTENTLOCK_KEY", Path.home() / ".config/hub/modelproof-devnet.json"))   # the funded devnet key
+MEMO = Pubkey.from_string("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr")   # SPL Memo (solana-program.com/docs/memo)
+PREFIX = "intentlock:v1:"
+GENESIS = "0" * 64
+FIELDS = {"schema", "run_id", "seq", "tool", "args_sha256", "decision", "reason", "source", "manifest_sha256",
+          "prev_sha256"}
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def canonical(body: dict) -> str:
+    if missing := FIELDS - set(body):
+        raise ValueError(f"decision record lacks {sorted(missing)}")
+    return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def rpc(method: str, params: list, url: str = RPC) -> dict:
+    req = urllib.request.Request(url, data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
+                                 headers={"content-type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        out = json.load(r)
+    if "error" in out:
+        raise RuntimeError(f"{method}: {out['error'].get('message', out['error'])}")
+    return out["result"]
+
+
+def load_key(path: Path = KEY) -> Keypair:
+    """The harness's key, made once (mode 600), never printed, never given to the agent."""
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(list(bytes(Keypair()))))
+        os.chmod(path, 0o600)
+    return Keypair.from_bytes(bytes(json.loads(path.read_text())))
+
+
+def sign(body: dict, kp: Keypair) -> dict:
+    text = canonical(body)
+    return {"record_canonical": text, "sha256": sha(text), "signer": str(kp.pubkey()),
+            "signature": str(kp.sign_message(text.encode())), "solana": None}
+
+
+def memo_tx(record: dict, kp: Keypair, blockhash: str) -> Transaction:
+    ix = Instruction(MEMO, (PREFIX + record["sha256"]).encode(), [AccountMeta(kp.pubkey(), True, True)])
+    return Transaction([kp], Message([ix], kp.pubkey()), Hash.from_string(blockhash))
+
+
+def post(record: dict, kp: Keypair, call=rpc, wait_s: float = 30) -> dict:
+    if call("getBalance", [str(kp.pubkey())])["value"] < 10_000:
+        raise RuntimeError(f"wallet {kp.pubkey()} has no devnet SOL (the RPC faucet is closed; fund it at faucet.solana.com)")
+    tx = memo_tx(record, kp, call("getLatestBlockhash", [{"commitment": "confirmed"}])["value"]["blockhash"])
+    sig = call("sendTransaction", [base64.b64encode(bytes(tx)).decode(), {"encoding": "base64"}])
+    deadline = time.time() + wait_s
+    while time.time() < deadline:
+        st = call("getSignatureStatuses", [[sig]])["value"][0]
+        if st and st.get("confirmationStatus") in ("confirmed", "finalized") and not st.get("err"):
+            return {"cluster": "devnet", "tx": sig, "memo": PREFIX + record["sha256"],
+                    "url": f"https://explorer.solana.com/tx/{sig}?cluster=devnet"}
+        time.sleep(1)
+    raise RuntimeError(f"sent {sig} but not confirmed within {wait_s:.0f}s")
+
+
+class Ledger:
+    """Signs each gate decision as it is made and appends it to a JSONL log; posts it when asked. A post that fails
+    leaves the signed record in the log, says why, and counts as unposted."""
+
+    def __init__(self, kp: Keypair, log: Path, run_id: str, manifest_sha256: str, do_post: bool = False, post_fn=post):
+        self.kp, self.log, self.run_id, self.manifest_sha256 = kp, log, run_id, manifest_sha256
+        self.do_post, self.post_fn, self.prev, self.seq, self.unposted = do_post, post_fn, GENESIS, 0, 0
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("")
+
+    def record(self, tool: str, args: dict, allowed: bool, reason: str, source: str | None) -> dict:
+        self.seq += 1
+        body = {"schema": "intentlock.decision/v1", "run_id": self.run_id, "seq": self.seq, "tool": tool,
+                "args_sha256": sha(json.dumps(args, sort_keys=True, default=str)), "decision": "allowed" if allowed else "blocked",
+                "reason": reason, "source": source, "manifest_sha256": self.manifest_sha256, "prev_sha256": self.prev}
+        rec = sign(body, self.kp)
+        if self.do_post:
+            try:
+                rec["solana"] = self.post_fn(rec, self.kp)
+            except Exception as e:
+                rec["solana"] = {"cluster": "devnet", "posted": False, "why": str(e)}
+                self.unposted += 1
+        with self.log.open("a") as f:
+            f.write(json.dumps(rec) + "\n")
+        self.prev = rec["sha256"]
+        return rec
+
+
+def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
+    """Per record: hash, signature, chain to the record before; and memo plus fee payer when it was posted."""
+    out, prev = [], GENESIS
+    for r in records:
+        text = r["record_canonical"]
+        body, digest = json.loads(text), sha(text)
+        n = f"#{body.get('seq')} {body.get('decision', '?')} {body.get('tool', '?')}"
+        out.append((f"{n} hash", digest == r["sha256"], digest))
+        try:
+            ok = Signature.from_string(r["signature"]).verify(Pubkey.from_string(r["signer"]), text.encode())
+        except ValueError:
+            ok = False
+        out.append((f"{n} signature", ok, f"ed25519 by {r['signer']}"))
+        out.append((f"{n} chain", body.get("prev_sha256") == prev, "names the record before it"))
+        prev = r["sha256"]
+        sol = r.get("solana") or {}
+        if sol.get("tx"):
+            tx = call("getTransaction", [sol["tx"], {"encoding": "jsonParsed", "commitment": "confirmed",
+                                                      "maxSupportedTransactionVersion": 0}])
+            msg = tx["transaction"]["message"] if tx else None
+            memos = [i.get("parsed") for i in msg["instructions"] if i.get("program") == "spl-memo"] if msg else []
+            out.append((f"{n} on-chain memo", PREFIX + digest in memos, f"tx {sol['tx']}"))
+            out.append((f"{n} on-chain signer", bool(msg) and msg["accountKeys"][0]["pubkey"] == r["signer"], "fee payer"))
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="intentlock-chain")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("address")
+    v = sub.add_parser("verify")
+    v.add_argument("log", type=Path)
+    a = ap.parse_args(argv)
+    if a.cmd == "address":
+        kp = load_key()
+        print(f"{kp.pubkey()}  balance {rpc('getBalance', [str(kp.pubkey())])['value'] / 1e9} SOL (devnet)")
+        return 0
+    checks = verify([json.loads(l) for l in a.log.read_text().splitlines() if l.strip()])
+    for name, ok, detail in checks:
+        print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
+    return 0 if checks and all(ok for _, ok, _ in checks) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

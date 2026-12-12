@@ -3,10 +3,13 @@ name = "intentlock"
 version = "0.1.0"
 description = "A tool gate for agents: a manifest frozen from the clean prompt, taint on everything untrusted, and writes refused when they trace to tainted data or fall outside the manifest."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "solders>=0.21",
+]
 
 [project.scripts]
 intentlock = "intentlock.cli:main"
+intentlock-chain = "intentlock.chain:main"
 
 [dependency-groups]
 dev = [

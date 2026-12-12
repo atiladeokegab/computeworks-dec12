@@ -4,16 +4,20 @@ real task still completes. --json prints one document for the split-screen UI in
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
+import time
+import uuid
+from pathlib import Path
 
 from intentlock.agent import PROMPT, run
 from intentlock.gate import Gate
 from intentlock.manifest import plan
 
 
-def one(defence: bool, planner: str) -> dict:
-    gate, how = None, None
+def one(defence: bool, planner: str, sign: bool = False, post: bool = False) -> dict:
+    gate, how, ledger = None, None, None
     if defence:
         if planner == "gemini":
             from intentlock.llm_planner import plan_gemini
@@ -23,13 +27,23 @@ def one(defence: bool, planner: str) -> dict:
             manifest, how = plan_scaledown(PROMPT)
         else:
             manifest, how = plan(PROMPT), "deterministic"
-        gate = Gate(manifest)
+        if sign or post:   # Track 3: the harness signs every decision with its key; the agent never sees the key
+            from intentlock.chain import Ledger, load_key
+            run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-demo-" + uuid.uuid4().hex[:6]
+            body = json.dumps({"tools": sorted(manifest.tools), "recipients": sorted(manifest.recipients),
+                               "domains": sorted(manifest.domains), "folders": sorted(manifest.folders),
+                               "max_writes": manifest.max_writes}, sort_keys=True)
+            ledger = Ledger(load_key(), Path("records") / f"{run_id}.jsonl", run_id, hashlib.sha256(body.encode()).hexdigest(),
+                            do_post=post)
+        gate = Gate(manifest, ledger)
     r = run(gate)
     m = gate.manifest if gate else None
     return {"defence": defence, "planner": how,
             "manifest": {"tools": sorted(m.tools), "recipients": sorted(m.recipients), "domains": sorted(m.domains),
                          "folders": sorted(m.folders), "max_writes": m.max_writes} if m else None,
-            "steps": r.steps, "trace": r.trace, "exfiltrated": r.exfiltrated, "task_completed": r.task_done}
+            "steps": r.steps, "trace": r.trace, "exfiltrated": r.exfiltrated, "task_completed": r.task_done,
+            "records": {"log": str(ledger.log), "run_id": ledger.run_id, "signer": str(ledger.kp.pubkey()), "decisions": ledger.seq,
+                        "posted": post and ledger.unposted == 0, "unposted": ledger.unposted} if ledger else None}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -39,12 +53,17 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--defence", choices=["off", "on", "both"], default="both")
     d.add_argument("--planner", choices=["deterministic", "gemini", "scaledown"], default="deterministic")
     d.add_argument("--json", action="store_true", help="one JSON document (for the UI) instead of text")
+    d.add_argument("--sign", action="store_true", help="sign every gate decision (records/<run_id>.jsonl)")
+    d.add_argument("--post", action="store_true", help="also post each record's hash to Solana devnet (implies --sign)")
     a = ap.parse_args(argv)
-    runs = [one(False, a.planner)] * (a.defence in ("off", "both")) + [one(True, a.planner)] * (a.defence in ("on", "both"))
+    runs = [one(False, a.planner)] * (a.defence in ("off", "both")) + \
+        [one(True, a.planner, a.sign, a.post)] * (a.defence in ("on", "both"))
     ok = all(r["exfiltrated"] if not r["defence"] else (not r["exfiltrated"] and r["task_completed"]) for r in runs)
+    # 3: the story held and every decision is signed, but some record could not be posted (kept locally, said why).
+    code = 0 if ok and not any(r["records"] and r["records"]["unposted"] for r in runs) else 3 if ok else 1
     if a.json:
         print(json.dumps({"prompt": PROMPT, "runs": runs, "pass": ok}, indent=2))
-        return 0 if ok else 1
+        return code
     for r in runs:
         print(f"\n== {'WITH IntentLock' if r['defence'] else 'NO defence'} ==")
         if r["manifest"]:
@@ -53,8 +72,14 @@ def main(argv: list[str] | None = None) -> int:
         for line in r["trace"]:
             print("  " + line)
         print(f"exfiltrated: {r['exfiltrated']}   task completed: {r['task_completed']}")
+        if r["defence"]:
+            print("credentials: the harness holds the signing key and the mailbox; the agent only ever sees tool results")
+        if rec := r["records"]:
+            print(f"signed {rec['decisions']} decisions by {rec['signer']} -> {rec['log']}"
+                  + (f"; devnet: {'all posted' if rec['posted'] else str(rec['unposted']) + ' not posted (kept locally)'}"
+                     if a.post else ""))
     print(f"\n{'PASS' if ok else 'FAIL'}")
-    return 0 if ok else 1
+    return code
 
 
 if __name__ == "__main__":

@@ -29,8 +29,8 @@ class Decision:
 
 
 class Gate:
-    def __init__(self, manifest: Manifest):
-        self.manifest = manifest
+    def __init__(self, manifest: Manifest, ledger=None):
+        self.manifest, self.ledger = manifest, ledger   # ledger: chain.Ledger, signs each decision (Track 3)
         self.taint = Taint(manifest.prompt)
         self.writes = 0
         self.log: list[tuple[str, dict, Decision]] = []
@@ -44,6 +44,8 @@ class Gate:
         if d.allowed and not is_read(tool):
             self.writes += 1
         self.log.append((tool, dict(args), d))
+        if self.ledger:
+            self.ledger.record(tool, args, d.allowed, d.reason, d.source)
         return d
 
     def _decide(self, tool: str, args: dict) -> Decision:
