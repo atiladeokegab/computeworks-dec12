@@ -74,6 +74,8 @@
     const hex = [...atob(b64)].map(c => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
     return hex.includes(n.toString(16).padStart(64, "0"));
   }
-  const api = { parseRecords, parseTrace, receiptLine, txFacts, holdsKey };
+  // A run's own "no enclave" label: "stale" when the run was made before the 14:59Z deploy that taught the harness to read the chain, "later" when made after (the lookup failed at run time), "" for any other label.
+  function labelNote(run, label) { return !/no enclave/i.test(label || "") ? "" : String(run || "").slice(0, 16) < "20261212T145900Z" ? "stale" : "later"; }
+  const api = { parseRecords, parseTrace, receiptLine, txFacts, holdsKey, labelNote };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.VillageRecords = api;
 })(typeof window !== "undefined" ? window : globalThis);

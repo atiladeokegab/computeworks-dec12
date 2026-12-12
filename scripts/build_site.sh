@@ -9,10 +9,10 @@ git fetch -q "$REMOTE"
 # Every source is pinned to a reviewed commit that is on main (lead's rule, 12 Dec 15:01Z): never a branch tip.
 # Change a pin only when the lead names the new reviewed commit.
 declare -A PIN=(
-  [zeus/arena]=4695ba790744ee292913cab4fa465921d548c33b
+  [zeus/arena]=8568783fc4548cf3fd50431e50b18e5852141356
   [zeus/town3d]=1a43f63382e291d83fc2f6c3bb8903e8e53ffed7
   [zeus/deck]=f7533d721de76e82ab4d6b0c5be11900aec2b1ef
-  [zeus/verifyjs]=d41327dabd9018f66af5175ddbcd30ebaae04856
+  [zeus/verifyjs]=3084afcaf297b3bf6362045128b3d1c385325bf5
   [zeus/explorer]=9adfc42c5d0c935e844ea774afeb04368c3ee408
   [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f

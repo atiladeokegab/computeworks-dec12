@@ -45,6 +45,7 @@
 reason) and anchored its hash on <span class="chain">Solana</span>. This page re-checks all of it in your browser: each record's
 SHA-256, its ed25519 signature, that it names the record before it, and its transaction on chain.</p>
 <section id="banner" class="banner wait"><p class="big">Loading…</p></section>
+<p id="stale" class="muted"></p>
 <p id="where" class="muted"></p>
 <div id="records"></div>
 <details id="own"><summary>Check your own records</summary>
@@ -179,6 +180,12 @@ function tdxClaim(att, k) {   // a record that claims Intel TDX passes only if i
   const named = att.attested_signer_pda !== k.pda ? `names ${att.attested_signer_pda || "no account"}, but this key's account is ${k.pda || "unknown"}` : "";
   return [false, "record claims Intel TDX, but " + [named, k.state === "tdx" ? "" : k.why].filter(Boolean).join("; ")];
 }
+// A run whose records say "no enclave" for a key the chain now shows sealed: before 14:59Z the harness did not read the chain, so the label is stale.
+function staleNote(key, att, signer, runId) {
+  if (!key.tdx || !att || att.mode === "tdx") return "";
+  return runId < "20261212T1459" ? `This run's own 'no enclave' field is a stale label from before the harness read the chain; the records were signed by ${signer.slice(0, 6)}…, the key sealed in the Intel TDX machine.`
+    : "The chain lookup at run time did not confirm the enrolment; the signer check above is the current answer.";
+}
 // </attested-signer>
 function parse(text) {
   try { const j = JSON.parse(text); return Array.isArray(j) ? j : [j]; }
@@ -218,6 +225,8 @@ async function verifyAll(records, { signer, run }) {
   if (first && (broken || !(passed("signature") && passed("signer")))) key.label = `not shown: record #${(broken || recs[0]).body.seq} did not verify (hash, signature, chain link, signer or run)`;
   else if (first && !deferred) { const k = await (keyChecks[first.signer] ??= attestedKey(first.signer, rpc, VERIFIER, b58)); key = { tdx: k.state === "tdx", label: keyLabel(k) }; }
   render(top, recs, key, first ? first.signer : signer, run || (recs[0] && recs[0].body.run_id));
+  // c3c9b3 was signed by the sealed key before the harness read the chain, so its records still say "no enclave"
+  document.getElementById("stale").textContent = first ? staleNote(key, att, first.signer, JSON.parse(first.record_canonical).run_id) : "";
 }
 async function verify(rec, keyChecks) {
   const bytes = new TextEncoder().encode(rec.record_canonical);
