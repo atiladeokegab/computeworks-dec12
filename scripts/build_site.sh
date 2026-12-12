@@ -100,7 +100,7 @@ EOF
 # The landing page from a pinned source, rewritten for Pages; the index above stays if it is unpinned or keeps a box-only path.
 if [ -n "${PIN[zeus/landing]}" ]; then
   copy zeus/landing web/index.html site/.landing
-  git cat-file -e "${PIN[zeus/landing]}:web/walk-shots.js" 2>/dev/null && copy zeus/landing web/walk-shots.js site   # the walkthrough stills, if the landing has them
+  git cat-file -e "${PIN[zeus/landing]}:web/img" 2>/dev/null && copy zeus/landing web/img site   # the walkthrough's pictures (img/*.png)
   printf '{"runs":[{"defence":true,"records":{"run_id":"%s","signer":"%s"}}]}\n' "$RUN" "$SIGNER" > site/.landing/run.json
   if python3 scripts/pages_landing.py site/.landing/index.html site/.landing/out.html "$RECORD" "$SIGNER" "$RUN"; then
     mv site/.landing/out.html site/index.html && mkdir -p site/api && mv site/.landing/run.json site/api/run.json
