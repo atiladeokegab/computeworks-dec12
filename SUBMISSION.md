@@ -5,15 +5,14 @@ Checked against the listing's submission requirements. Status as of integrate/ma
 
 | Requirement (listing) | Status | Evidence / what is left | Owner |
 |---|---|---|---|
-| Public GitHub repo with README | Done | Repo is public; README has one setup and one demo command, tested on a fresh clone | Zeus moves `main` to integrate/main |
-| No keys committed | Done, checked on every push | `scripts/secret_scan.py` scans every blob in history (PEM keys, 64-byte keypair JSON, `.env`, `sd_`, Anthropic/OpenAI/GitHub/AWS/Google/HF tokens); runs first in CI | Integrator |
+| Public GitHub repo with README | Done | Repo is public; README links setup, demo, live box and verify command; `main` moves to green integrate/main SHAs only | Zeus |
+| No keys committed | Done, checked on every push | `scripts/secret_scan.py` scans every blob in history (PEM keys, 64-byte keypair arrays (the one exception: SHA-512's IV table in tweetnacl's files), `"secretKey"` fields, `.env`, `sd_`, Anthropic/OpenAI/GitHub/AWS/Google/HF tokens); runs first in CI | Integrator |
 | Works from a clone | Done | `uv sync --locked && (cd kit && npm ci)`, `uv run pytest -q`, offline demos; GitHub Actions `ci` runs them on every push | Integrator |
-| Link to the verification evidence on Solana | **Pending** | Needs one `--live --post` PaidModel run on the funded devnet wallet, then its Explorer links (payment tx with the decision memo, refusal memos, AttestedSignerAccount if Mode A lands) added to the README and `docs/evidence/`. The committed `docs/evidence/invoice-decisions.jsonl` is signed but not posted (`solana: null`), so `intentlock-chain verify` rightly exits 1 on it today | Devin2 (chain) |
-| Live demo, 5 min + Q&A at 18:00 | Pending | Run of show agreed in the team plan; deck `docs/paidmodel.pdf`, script `docs/demo-script.md`, UI `uv run intentlock-ui`, arena (zeus/arena, not merged yet) | Zeus, Hephaestus, build-arena |
-| Backup recording (recommended) | Pending | Record 16:15, frame-checked by someone who didn't cut it; link it here and in the README | Zeus |
-| Headline number with run id + commit | Pending | README "Results" still says pending for the swap catch rate; the AgentDojo 38.9% to 0% replay is in (`docs/evidence/workspace-replay-summary.json`) | Hermes |
+| Link to the verification evidence on Solana | Done | Signed live run `20261212T140608Z-paidmodel-704707` on our own validator: [SOLANA.md](docs/evidence/SOLANA.md), log in `docs/evidence/`. Two transactions on the organisers' official devnet programs (issue_tdx_challenge succeeded; the reference consumer refused): [devnet-official.md](docs/evidence/devnet-official.md) and the README section. The README's `uvx ... intentlock-chain verify` command for 704707 exits 0 (checked 15:0x UTC) | Devin2 (chain), Zeus |
+| Live demo, 5 min + Q&A at 18:00 | Ready, run at 18:00 | Live box http://136.71.64.250:8080/ (village at /arena); deck `docs/deck/index.html` (also on Pages); arena, town3d and pages are merged | Zeus, build-live |
+| Backup recording (recommended) | In progress | Film sources in `film/` (zeus/film 869265d); a 10 s GIF cut from the draft is on the README. Link the final cut here and in the README | Zeus, build-play |
+| Headline number with run id + commit | Done | README "Results": real shop 3/3 paid, sibling and 4-bit copy 3/3 refused for 0 SOL, sneaky shop paid once then refused, all from run `20261212T140608Z-paidmodel-704707`; 64-trial measurement in `docs/DETAILS.md` | Hermes |
 
 ## Not merged into integrate/main yet
-- `zeus/arena` (animated scene; same head as hephaestus/ui when last checked).
-- `hermes/bench` (AgentDojo runner, separate history; its numbers are cited in the README).
-- ModelProof `451b783` ("inconclusive" verdict) is in Hermes's local checkout but not on `github/modelproof/core`; integrate/main carries `f865a63`.
+- `zeus/deploy` (the box's deploy branch); stays off main today by Zeus's ruling.
+- `hermes/bench` (AgentDojo runner, separate history; its numbers are cited in `docs/DETAILS.md`).
