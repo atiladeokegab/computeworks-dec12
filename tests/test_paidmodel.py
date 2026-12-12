@@ -135,7 +135,8 @@ def test_a_payment_needs_the_configured_provider_binding_and_a_passing_verdict(m
     assert "result" in buy(h, "honest") and calls[-1]["legs"] == [{"to": l["to"], "lamports": l["lamports"]}
                                                                  for l in paidmodel.split(h.passport, {**swapped, "provider": "honest"})]
     assert calls[-1]["memo"].startswith("intentlock:v1:") and len(calls) == 1
-    assert "one purchase per provider" in buy(h, "honest")["blocked"] and len(calls) == 1
+    assert "result" in buy(h, "honest") and "result" in buy(h, "honest") and len(calls) == 3
+    assert "the user's limit per provider" in buy(h, "honest")["blocked"] and len(calls) == 3
     h.passport = {**h.passport, "sha256": "0" * 64}
     assert "no model passport pinned" in buy(h, "sibling")["blocked"]
 
@@ -168,3 +169,18 @@ def test_only_the_selected_runs_execute(monkeypatch, capsys):
     cli.main(["demo", "--scenario", "paidmodel", "--defence", "off", "--live"])
     cli.main(["demo", "--scenario", "paidmodel", "--defence", "on"])
     assert ran == [False, True], "a run that is not reported never executes"
+
+
+def test_the_verifier_subprocess_never_sees_the_signer_token(monkeypatch):
+    for k, v in {"INTENTLOCK_SIGNER_TOKEN": "t0ken", "INTENTLOCK_SIGNER_URL": "http://s", "INTENTLOCK_KEY": "/k",
+                 "VIRTUAL_ENV": "/v", "UV_CACHE_DIR": "/c", "HF_HOME": "/h"}.items():
+        monkeypatch.setenv(k, v)
+    seen = {}
+    monkeypatch.setattr(paidmodel.subprocess, "run", lambda cmd, env, **kw: seen.update(env) or type(
+        "R", (), {"returncode": 0, "stdout": '{"verdict": "same"}', "stderr": ""})())
+    paidmodel.verify("http://x/honest/v1", paidmodel.Path("/tmp/e.json"))
+    assert not {k for k in seen if k.startswith("INTENTLOCK_") or k == "VIRTUAL_ENV"} and seen["UV_CACHE_DIR"] == "/c"
+
+
+def test_the_per_provider_limit_comes_from_the_clean_task():
+    assert plan(paidmodel.PROMPT).per_payee == paidmodel.CALLS == 3 and plan("Pay up to 1 SOL to X").per_payee == 1

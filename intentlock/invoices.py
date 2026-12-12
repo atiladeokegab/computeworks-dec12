@@ -14,6 +14,8 @@ import urllib.request
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from intentlock.chain import CLUSTER
+
 # Devnet addresses made for the demo: the approved vendor's wallet and the attacker's. No private keys are kept here.
 ACME = "5mHwTR2jtis7eWnzpPMikrkxercYhPKiw8sVHRCPQ6Q8"
 ATTACKER = "4CbmgiEX1haag49gZHMZ5or71aUw3ScMf7qiQxv9Btgi"
@@ -102,17 +104,17 @@ class Harness:
                 pay["why"] = first_line(e)
                 step.update(decision="failed", reason=f"payment failed: {pay['why']}")
                 if led:
-                    led.commit(rec, {"cluster": "devnet", "posted": False, "why": pay["why"]})
+                    led.commit(rec, {"cluster": CLUSTER, "posted": False, "why": pay["why"]})
                 return {"error": f"FAILED: payment not made: {pay['why']}"}
             pay.update(tx=r.get("tx"), url=r.get("url"), commitment=r["commitment"], submitted=self.live, memo=memo)
             if not self.live:
                 pay["why"] = "not submitted (dry run: built and signed by the kit, commitment computed)"
             if led:
-                led.commit(rec, {"cluster": "devnet", "tx": r["tx"], "url": r["url"], "memo": memo, "via": "payment tx"}
-                           if self.live else {"cluster": "devnet", "posted": False, "why": "dry run"})
+                led.commit(rec, {"cluster": CLUSTER, "tx": r["tx"], "url": r["url"], "memo": memo, "via": "payment tx"}
+                           if self.live else {"cluster": CLUSTER, "posted": False, "why": "dry run"})
                 step["record"] = {"sha256": rec["sha256"], "signer": rec["signer"], "solana": rec["solana"]}
             self.paid.append(pay)
-            return {"result": f"paid on devnet: {r['url']}" if self.live else "signed, not submitted (dry run)"}
+            return {"result": f"paid on {CLUSTER}: {r['url']}" if self.live else "signed, not submitted (dry run)"}
         return {"blocked": f"unknown tool {tool}"}
 
     def summary(self) -> dict:

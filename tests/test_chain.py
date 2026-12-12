@@ -72,7 +72,7 @@ def test_posted_records_verify_on_chain_and_an_unfunded_wallet_keeps_them_local(
     assert led.unposted == 0 and recs[-1]["solana"]["url"] == "https://explorer.solana.com/tx/sig?cluster=devnet"
     me = {"signer": str(kp.pubkey()), "run_id": "run-1"}
     checks = [(n, ok) for n, ok, _ in chain.verify(recs[-1:], call=fake(box), **me) if n.startswith("#") and not n.endswith((" chain", " run"))]
-    assert [n.split()[-1] for n, _ in checks] == ["hash", "signature", "tx", "memo", "signer", "transfers"] and all(ok for _, ok in checks)
+    assert [n.split()[-1] for n, _ in checks] == ["hash", "signature", "tx", "memo", "signer", "instructions", "transfers"] and all(ok for _, ok in checks)
     assert not all(ok for _, ok, _ in chain.verify(recs[:1] + recs[2:], call=fake(box), **me)), "a dropped record breaks the run"
     no_meta = lambda m, p: {k: v for k, v in fake(box)(m, p).items() if k != "meta"} if m == "getTransaction" else fake(box)(m, p)
     assert "no execution metadata" in dict((n, d) for n, _, d in chain.verify(recs[-1:], call=no_meta, **me))["#5 allowed send_email on-chain tx"]
@@ -123,13 +123,18 @@ def test_the_sealed_machines_key_signs_records_and_memo_transactions(tmp_path, m
     monkeypatch.setenv("INTENTLOCK_SIGNER_URL", url)
     with pytest.raises(RuntimeError, match="must pin"):
         chain.signer()
+    monkeypatch.setenv("INTENTLOCK_SIGNER_PUBKEY", str(kp.pubkey()))
+    with pytest.raises(RuntimeError, match="TOKEN is required"):
+        chain.signer()
+    monkeypatch.setenv("INTENTLOCK_SIGNER_TOKEN", "wrong")
+    with pytest.raises(Exception, match="401"):
+        chain.signer().sign_message(b"x")
+    monkeypatch.setenv("INTENTLOCK_SIGNER_TOKEN", "t0ken")
     monkeypatch.setenv("INTENTLOCK_SIGNER_PUBKEY", str(Keypair().pubkey()))
     with pytest.raises(RuntimeError, match="not the pinned"):
         chain.signer()
     monkeypatch.setenv("INTENTLOCK_SIGNER_PUBKEY", str(kp.pubkey()))
-    with pytest.raises(Exception, match="401"):
-        chain.signer().sign_message(b"x")
-    monkeypatch.setenv("INTENTLOCK_SIGNER_TOKEN", "t0ken")
+    assert chain.claim().startswith("sealed-machine signer")
     remote = chain.signer(tmp_path / "unused.json")
     assert isinstance(remote, chain.RemoteSigner) and remote.pubkey() == kp.pubkey() and not (tmp_path / "unused.json").exists()
     led = chain.Ledger(remote, tmp_path / "r.jsonl", "run-1", "m" * 64)

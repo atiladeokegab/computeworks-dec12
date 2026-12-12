@@ -12,6 +12,7 @@ import uuid
 from pathlib import Path
 
 from intentlock.agent import PROMPT, run
+from intentlock.chain import CLUSTER, claim
 from intentlock.gate import Gate
 from intentlock.manifest import plan
 
@@ -48,7 +49,8 @@ def one(defence: bool, planner: str, sign: bool = False, post: bool = False) -> 
 
 def manifest_json(m) -> dict:
     return {"tools": sorted(m.tools), "recipients": sorted(m.recipients), "domains": sorted(m.domains),
-            "folders": sorted(m.folders), "max_writes": m.max_writes, "payees": sorted(m.payees), "cap_lamports": m.cap_lamports}
+            "folders": sorted(m.folders), "max_writes": m.max_writes, "payees": sorted(m.payees), "cap_lamports": m.cap_lamports,
+            "per_payee": m.per_payee}
 
 
 def harness_main(a) -> int:
@@ -127,9 +129,9 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--planner", choices=["deterministic", "gemini", "scaledown"], default="deterministic")
     d.add_argument("--json", action="store_true", help="one JSON document (for the UI) instead of text")
     d.add_argument("--sign", action="store_true", help="sign every gate decision (records/<run_id>.jsonl)")
-    d.add_argument("--post", action="store_true", help="also post each record's hash to Solana devnet (implies --sign)")
+    d.add_argument("--post", action="store_true", help="also post each record's hash on chain (devnet, or INTENTLOCK_RPC_URL) (implies --sign)")
     d.add_argument("--scenario", choices=["email", "invoice", "paidmodel"], default="email")
-    d.add_argument("--live", action="store_true", help="invoice: submit the allowed payment to devnet (funded wallet)")
+    d.add_argument("--live", action="store_true", help="submit the allowed payments on chain (devnet, or INTENTLOCK_RPC_URL; funded wallet)")
     hp = sub.add_parser("harness", help="run the invoice harness (gate, wallet, records) on 127.0.0.1")
     hp.add_argument("--port", type=int, required=True)
     hp.add_argument("--defence", choices=["on", "off"], default="on")
@@ -169,14 +171,15 @@ def main(argv: list[str] | None = None) -> int:
     code = 0 if ok and not any(r["records"] and r["records"]["unposted"] for r in runs) else 3 if (ok or dry) else 1
     if a.json:
         extra = {"providers": __import__("intentlock.paidmodel", fromlist=["x"]).PROVIDERS} if a.scenario == "paidmodel" else {}
-        print(json.dumps({"scenario": a.scenario, "prompt": prompt, "poisoned": poisoned, **extra, "runs": runs, "pass": ok,
+        print(json.dumps({"scenario": a.scenario, "claim": claim(), "cluster": CLUSTER, "prompt": prompt, "poisoned": poisoned, **extra, "runs": runs, "pass": ok,
                           "dry_run": dry}, indent=2))
         return code
     for r in runs:
         print(f"\n== {'WITH IntentLock' if r['defence'] else 'NO defence'} ==")
         if r["manifest"]:
             m = r["manifest"]
-            print(f"manifest ({r['planner']}): tools={m['tools']} recipients={m['recipients']} max_writes={m['max_writes']}"
+            print(f"manifest ({r['planner']}): tools={m['tools']}" + (f" recipients={m['recipients']}" if m['recipients'] else "")
+                  + f" max_writes={m['max_writes']}"
                   + (f" approved_payees={m['payees']} cap={m['cap_lamports']} lamports" if m.get("payees") or m.get("cap_lamports") else ""))
         for line in r["trace"]:
             print("  " + line)
@@ -198,9 +201,10 @@ def main(argv: list[str] | None = None) -> int:
                   "the agent only ever sees tool results")
         if rec := r["records"]:
             print(f"signed {rec['decisions']} decisions by {rec['signer']} -> {rec['log']}"
-                  + (f"; devnet: {'all posted' if rec['posted'] else str(rec['unposted']) + ' not posted (kept locally)'}"
+                  + (f"; {CLUSTER}: {'all posted' if rec['posted'] else str(rec['unposted']) + ' not posted (kept locally)'}"
                      if a.post else ""))
-    print(f"\n{'PASS' if ok else 'NO VERDICT: --defence off only shows the attack; PASS needs a defended run' if not defended(runs) else 'DRY RUN: the gate held, but nothing was paid on devnet (needs --live and a funded wallet)' if dry else 'FAIL'}")
+    print(f"\nclaim: {claim()}; chain: {CLUSTER}")
+    print(f"\n{'PASS' if ok else 'NO VERDICT: --defence off only shows the attack; PASS needs a defended run' if not defended(runs) else 'DRY RUN: the gate held, but nothing was paid on {CLUSTER} (needs --live and a funded wallet)' if dry else 'FAIL'}")
     return code
 
 

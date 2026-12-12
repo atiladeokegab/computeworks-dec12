@@ -18,7 +18,7 @@ from solders.signature import Signature
 
 from intentlock import chain
 
-OWNER_KEY = Path(os.environ.get("PAIDMODEL_OWNER_KEY", Path.home() / ".config/hub/paidmodel-owner.json"))   # never printed
+OWNER_KEY = Path(os.environ.get("PAIDMODEL_OWNER_KEY", chain.KEYS / "owner.json"))   # the model owner's wallet, never printed
 PASSPORT = Path(os.environ.get("PAIDMODEL_PASSPORT", Path(__file__).resolve().parent.parent / "passport.json"))
 SNAPSHOT = Path.home() / ".cache/huggingface/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
 PREFIX = "paidmodel:passport:v1:"
@@ -98,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 p["solana"] = chain.post(p, kp, prefix=PREFIX)
             except Exception as e:
-                p["solana"] = {"cluster": "devnet", "posted": False, "why": str(e)}
+                p["solana"] = {"cluster": chain.CLUSTER, "posted": False, "why": str(e)}
         PASSPORT.write_text(json.dumps(p, indent=2) + "\n")
         print(f"passport {p['sha256']} by owner {p['signer']} -> {PASSPORT}; devnet: {p['solana']}")
         return 0

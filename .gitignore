@@ -9,3 +9,4 @@ kit/node_modules/
 .env.*
 !.env.example
 *.pem
+keys/
