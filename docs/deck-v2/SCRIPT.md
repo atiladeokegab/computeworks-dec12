@@ -66,9 +66,9 @@ _Source: Run 20261212T140608Z-paidmodel-704707: 15 records, 179 of 179 checks re
 
 ### 12. A verified tier, paid inside the payment.
 
-Who pays? **[click]** Agent platforms and routers: 1 percent of verified spend, inside the payment. **[click]** GPU and inference marketplaces: 499 dollars a month per verified endpoint. These are proposed prices, with no revenue yet. **[click]** For scale, not a forecast: at 1 percent, a router passing 100 million dollars a year pays 1 million.
+AI agents are expected to move trillions: McKinsey forecasts three to five trillion dollars of commerce orchestrated by agents by 2030, and Gartner puts cloud spend on inference at 23 billion this year. Every one of those payments needs proof of what it bought. **[click]** Who pays? **[click]** Agent platforms and routers: 1 percent of verified spend, inside the payment. **[click]** GPU and inference marketplaces: 499 dollars a month per verified endpoint. These are proposed prices, with no revenue yet. **[click]** For scale, not a forecast: at 1 percent, a router passing 100 million dollars a year pays 1 million.
 
-_Source: OpenRouter run-rate, Oct 2024 / May 2025 · for scale, not a forecast (about $10M in Oct 2024, over $100M by May 2025; OpenRouter press release, GlobeNewswire, 2025-06-25). 1% is arithmetic. Prices are our proposal (COMMERCIAL.md): no revenue yet._
+_Source: McKinsey, The agentic commerce opportunity, Oct 2025: up to $1T US B2C retail, $3–5T global by 2030 (forecast, goods only). Gartner press release 2026-08-10: AI-optimized IaaS inference spending $23.3B in 2026. Bars are on a log scale. OpenRouter run-rate, Oct 2024 / May 2025 · for scale, not a forecast (about $10M in Oct 2024, over $100M by May 2025; OpenRouter press release, GlobeNewswire, 2025-06-25). 1% is arithmetic. Prices are our proposal (COMMERCIAL.md): no revenue yet._
 
 ### 13. Every inference payment carries its proof.
 
