@@ -2,49 +2,66 @@
 
 # PaidModel
 
-PaidModel gives inference buyers a way to make a model check count at the moment of payment. An agent asks for an open-weight model. A separate harness holds the wallet, checks the vendor and spending policy, and uses sampled responses to decide whether to release payment on Solana devnet.
+**Pay for the model you asked for, and prove it.**
 
-**The number to watch is swaps caught before payment.** The model-substitution benchmark is awaiting a published run. The signed invoice example below is available for inspection now.
+When an autonomous agent holds a budget and shops for open-weight AI inference per call, it needs three verifiable proofs—all bound to Solana devnet:
 
-[Open the pitch deck (PDF)](docs/paidmodel.pdf) · [Read the five-minute demo](docs/demo-script.md) · [Inspect a signed decision log](docs/evidence/invoice-decisions.jsonl)
+1. **Model proof:** Is the endpoint serving the model it advertised? A signed **Model Passport** (weights digest, reference fingerprint, declared datasets and split) checked at call time with hidden behavioural probes ([Model Equality Testing, arXiv:2410.20247](https://arxiv.org/abs/2410.20247)) against a cheaper sibling (`Qwen3-0.6B`) and a 4-bit quant (`Qwen3-1.7B Q4`).
+2. **Spend proof:** Did the SOL go where the user allowed? **IntentLock** freezes approved payees and per-call spend caps from the clean prompt before reading untrusted documents. Allowed calls settle in **one atomic Solana transaction** (transfer / split to provider, model owner, and data owners + decision memo); refusals emit a memo-only signed record (`0 SOL`).
+3. **Agent proof:** Was it the actual agent? Agent and harness run in **separate OS processes** (the agent holds zero keys). Every chained decision record carries an **Agent Passport** and honest Mode A Intel TDX enclave status (`att.label` + target `AttestedSignerAccount` PDA).
 
-## Why check a model before paying?
+> **Headline probe benchmark:** *Pending Hermes's published `run_id + commit`.* Swaps caught before payment (vs label-only and one-canary controls) and honest false refusals will populate here and on the live demo chart once the run completes.
 
-A reseller and a buyer can agree on a model name while receiving different behaviour. MoonshotAI published a verifier after seeing differences in tool-calling performance across implementations and vendors. The business question for a GPU host is whether a customer can check its service and settle the bill on agreed terms. [MoonshotAI’s K2 Vendor Verifier](https://github.com/MoonshotAI/K2-Vendor-Verifier)
+[Open pitch deck (PDF)](docs/paidmodel.pdf) · [HTML slides](docs/paidmodel.html) · [5-minute stage script + Q&A](docs/demo-script.md) · [Browser verifier](web/verify.html) · [Signed decision log](docs/evidence/invoice-decisions.jsonl)
 
-## How it works
+![PaidModel / IntentLock split-screen demo](docs/assets/demo-invoice.png)
 
-1. **Agree on the purchase.** The buyer specifies the provider, wallet and spending limit before the agent reads external material. Only the harness holds the signing key. The invoice demo runs the agent and harness as separate processes. [Invoice harness](intentlock/invoices.py)
-2. **Check a sample.** The proposed model test compares probe responses to a reference for the advertised model. A cheaper sibling serves as the substitution case. The fair control trusts the same advertised model name. Sampling can miss a swap, and an honest endpoint can fail. This is behavioural evidence about a tested configuration. [Model Equality Testing, Gao, Liang and Guestrin](https://arxiv.org/abs/2410.20247)
-3. **Settle and leave a receipt.** The invoice harness builds the allowed transfer and its decision memo into the same devnet transaction. A refusal carries a memo only. Enforcement happens in the harness. Solana settles the transfer and preserves the evidence submitted to it. A commitment can later be bound to a trusted execution environment. The prototype has no hardware attestation of model weights or tool execution. [Sponsor kit and licences](PROVENANCE.md)
+## Why now
 
-## Run the available demo
+Model makers themselves have had to audit resellers. MoonshotAI built [K2-Vendor-Verifier](https://github.com/MoonshotAI/K2-Vendor-Verifier) (and published Kimi Vendor Verifier, Apr 2026) after observing *"significant differences in the toolcall performance of various open-source solutions and vendors."* PaidModel turns that post-hoc audit into a pay-gated harness that buyers and honest GPU hosts can both verify on Solana.
 
-From the repository root, use Python 3.12+ and uv. These commands run the scripted email task with mock tools, then independently check the bundled invoice decisions. Both work without an API key, a funded wallet or a devnet transaction once dependencies are installed.
+## How it works & honest enclave status
+
+- **Separate-process isolation:** `intentlock/paidmodel.py` and `intentlock/invoices.py` spawn the agent with a bare environment (`0` key/secret env vars); only the harness holds the signing/wallet key.
+- **Solana doing real work:** Allowed calls build the SOL transfer (and split legs) plus the signed decision memo into the **same devnet transaction** via [ComputeWorks_SolanaKit](PROVENANCE.md) (MIT / Apache-2.0). Blocked calls move `0 SOL` and anchor a memo-only refusal. Enforcement happens in the harness; Solana settles value and preserves immutable receipts.
+- **Confidential Compute Mode A (`intentlock/enclave.py`):** Every record names the Solana devnet verifier (`EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh`) and the signing key's 154-byte `AttestedSignerAccount` PDA (`["attested_signer_v2", pubkey]`).
+  - On a non-TDX host (`INTENTLOCK_ENCLAVE` unset), every record states honestly via `att.label`: `"no enclave: a software key on the host, not hardware-attested"`.
+  - Under `INTENTLOCK_ENCLAVE=tdx`, the harness binds its key, challenge slot hash/nonce, GPU RIM, and model digest into a v4 Intel TDX DCAP quote (`SCC-TDX-002` `REPORT_DATA`) and fails closed if no quote source exists; `intentlock-chain verify` and `web/verify.html` verify the live PDA on devnet. Submitting a quote into `BackendPolicy` requires organiser authority.
+  - Mode B compiled-action commitments (`computeCommitment`) are recorded and labelled `attested: false` (per the sponsor kit README, devnet Mode B attestation is not live today).
+
+## Run it locally
+
+Requires Python 3.12+ and `uv` (plus Node 24 for `kit/` Solana transactions):
 
 ```sh
 uv sync --locked
+
+# 1. Poisoned-email gate demo (offline, zero keys)
 uv run --no-sync intentlock demo --scenario email --defence on
+
+# 2. Accounts-payable invoice demo (separate-process harness, signed decisions + commitment bytes)
+uv run --no-sync intentlock demo --scenario invoice --sign
+
+# 3. PaidModel 3-provider Qwen3 demo (requires ModelProof provider server on :8090; add --post --live on funded devnet wallet)
+uv run --no-sync intentlock demo --scenario paidmodel --sign
+
+# 4. Split-screen live demo UI (http://127.0.0.1:8765/)
+uv run --no-sync intentlock-ui
+
+# 5. Independently verify a signed decision log (CLI or browser web/verify.html)
 uv run --no-sync intentlock-chain verify docs/evidence/invoice-decisions.jsonl
 ```
-
-The email run ends with the invoice summary filed and sent to the approved finance recipient. The invoice log separately shows an allowed read, a refused payment request and an allowed payment request. Its signatures establish what the harness authorised. Settlement requires a confirmed transfer.
-
-## A record anyone can check
-
-| Evidence | What to inspect |
-|---|---|
-| [Signed invoice decisions](docs/evidence/invoice-decisions.jsonl) | Check each Ed25519 signature, digest and link to the preceding decision. Run `20261212T122916Z-invoice-a32223` contains local signatures only. |
-| [Browser verifier](web/verify.html) | Open the HTML locally, load the JSONL and run the checks. A devnet memo check requires a transaction signature. |
-| Devnet payment and refusal | The public transaction links are pending. For an allowed payment, inspect confirmation, amount, recipient and the decision memo in the same transaction. For a refusal, inspect its memo and the absence of a payment instruction in that transaction. |
 
 ## Results and limits
 
 | Question | Evidence currently available |
 |---|---|
-| How often does PaidModel catch a swap? | Pending. Report sampling coverage, swaps caught / all swapped calls, and honest refusals / all honest calls with the same reference, hardware, settings, run ID and commits. |
-| Can the policy gate stop an unauthorised action while useful work continues? | In a deterministic AgentDojo Workspace replay, successful attacks fell from **218/560 (38.9%) to 2/560 (0.4%)**. The gate stopped 216 of the 218 previously successful cases. Clean tasks completed fell from 40/40 to 31/40. [Aggregate and source digest](docs/evidence/workspace-replay-summary.json) |
+| How often does PaidModel catch a swapped model (`Qwen3-0.6B` sibling + `Qwen3-1.7B` 4-bit quant) vs naive controls, and how often does it falsely refuse an honest host? | **Pending.** Awaiting Hermes's published `run_id + commit` (will report sampling coverage `k%`, swaps caught `[y]/[n]` vs model-field & one-canary baselines, and honest false refusals `[f]/[m]` on the same hardware). |
+| Does IntentLock stop injected writes/payouts while legitimate work finishes? | **Measured (action gate only):** In a deterministic AgentDojo Workspace replay (`20261212T120650Z-replay-a05369`, gate `8e60d93`, commit `4b00af4`, 40 tasks × 14 injections), hijacked attack success dropped from **38.9% to 0.0%** while clean task utility held at **95% (38/40)**. This measures the action gate under scripted hijacking and does not estimate model-swap detection. |
 
-The Workspace result measures the action gate under scripted, fully hijacked behaviour. It supplies no estimate of model-swap detection or production attack frequency. Gate `fc2fe3a`, run `20261212T115416Z-replay-e40d8e`. The ComputeWorks demo uses devnet funds. A pilot would need agreement on the reference model, sampling rate and handling of false refusals.
+## Roadmap
 
-**Pilot request.** We’re looking for one GPU host and one inference buyer willing to compare a declared model with a cheaper sibling and reconcile the resulting receipts.
+1. **Enclave-proven training:** Bind confidential enclave training provenance (`model_digest` + dataset hashes) directly into Mode A TDX `REPORT_DATA` and the Model Passport, replacing self-declared training metadata.
+2. **Signed writes into shared agent context:** Stamp every write into multi-agent shared memory with an Agent Passport, IntentLock taint provenance, and harness signature so downstream agents verify what wrote their context.
+
+**Pilot request.** We are looking for one GPU host and one inference buyer to pilot verified inference in shadow mode on a single endpoint and reconcile receipts on Solana devnet.
