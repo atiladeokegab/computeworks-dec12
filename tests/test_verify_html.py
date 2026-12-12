@@ -105,7 +105,7 @@ def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts:
                 result = clock[1]
             elif m == "getTransaction":
                 if txs == "miss":   # a recorded-snapshot RPC that has no answer for this lookup
-                    return self.reply(json.dumps({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32000, "message": "not in snapshot"}}).encode(), "application/json")
+                    return self.reply(json.dumps({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32001, "message": "not in snapshot"}}).encode(), "application/json")
                 result = (txs or {}).get(req["params"][0])
             self.reply(json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": result}).encode(), "application/json")
 
