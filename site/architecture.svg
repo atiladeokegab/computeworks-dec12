@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 790" role="img" aria-labelledby="arch-title arch-desc">
+<title id="arch-title">PaidModel architecture: one paid call, steps 1 to 6</title>
+<desc id="arch-desc">Ada's support agent holds no key and asks the IntentLock harness to pay (1). ModelProof sends hidden probes to the model shops (2) and spot checks inside paid calls (3). The sealed signer inside the Intel TDX VM pm-tdx signs the decision (4). One transaction on our own Solana validator pays the shop 0.008, the model owner 0.001 and the data owner 0.001 SOL with a memo of the record (5); the AttestedSignerAccount 9arXR records the sealed key. Anyone re-checks it in the browser or with the CLI (6). Side branch: the official devnet verifier accepts issue_tdx_challenge; the official consumer refuses the key until a TDX policy exists.</desc>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B8C0CC"/></marker>
+<marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E7887"/></marker>
+</defs>
+<rect width="1280" height="790" fill="#05070B"/>
+<text x="40" y="52" font-family="'Instrument Serif', Georgia, serif" font-size="38" fill="#F3EFE6">One paid call, end to end</text>
+<text x="40" y="80" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">Steps 1 to 6 follow the deck’s chain. Green is ours; grey is outside; the dashed green line is the trust boundary.</text>
+
+<g id="agent"><rect x="40" y="120" width="220" height="100" rx="10" fill="none" stroke="#6E7887" stroke-width="1.5"/>
+<text x="58" y="152" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="17" fill="#F3EFE6" font-weight="500">Ada’s support agent</text>
+<text x="58" y="178" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">asks for model answers</text>
+<text x="58" y="202" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#2BD4A4">holds no key</text></g>
+
+<text x="40" y="330" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#6E7887">GPU shops, each claiming Qwen3-1.7B</text>
+<g id="real"><rect x="40" y="342" width="220" height="82" rx="10" fill="none" stroke="#6E7887" stroke-width="1.5"/>
+<text x="58" y="368" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="16" fill="#F3EFE6" font-weight="500">Real shop</text>
+<text x="58" y="390" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#B8C0CC">Qwen3-1.7B</text>
+<text x="58" y="412" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#2BD4A4">passes · paid</text></g>
+<g id="fake"><rect x="40" y="436" width="220" height="82" rx="10" fill="none" stroke="#6E7887" stroke-width="1.5"/>
+<text x="58" y="462" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="16" fill="#F3EFE6" font-weight="500">Fake shop</text>
+<text x="58" y="484" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#B8C0CC">Qwen3-0.6B or a 4-bit copy</text>
+<text x="58" y="506" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#E86F51">refused · 0 SOL</text></g>
+<g id="sneaky"><rect x="40" y="530" width="220" height="104" rx="10" fill="none" stroke="#6E7887" stroke-width="1.5"/>
+<text x="58" y="556" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="16" fill="#F3EFE6" font-weight="500">Sneaky proxy</text>
+<text x="58" y="578" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#B8C0CC">real model for the check,</text>
+<text x="58" y="598" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#B8C0CC">4-bit copy when paid</text>
+<text x="58" y="620" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#E86F51">caught by a spot check</text></g>
+
+<g id="harness"><rect x="310" y="120" width="250" height="150" rx="10" fill="none" stroke="#2BD4A4" stroke-width="1.5"/>
+<text x="328" y="152" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="18" fill="#F3EFE6" font-weight="500">IntentLock harness</text>
+<text x="328" y="180" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">Payees and caps frozen from</text>
+<text x="328" y="202" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">Ada’s task, before the agent</text>
+<text x="328" y="224" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">reads anything untrusted.</text>
+<text x="328" y="252" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#E86F51">stranger in a note: blocked</text></g>
+
+<g id="modelproof"><rect x="310" y="342" width="250" height="150" rx="10" fill="none" stroke="#2BD4A4" stroke-width="1.5"/>
+<text x="328" y="374" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="18" fill="#F3EFE6" font-weight="500">ModelProof</text>
+<text x="328" y="402" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">Hidden probes fingerprint the</text>
+<text x="328" y="424" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">model before the first payment;</text>
+<text x="328" y="446" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">more hide inside paid calls.</text>
+<text x="328" y="474" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#2BD4A4">wrong answers: no pay</text></g>
+
+<g id="tdx"><rect x="596" y="100" width="308" height="210" rx="14" fill="none" stroke="#2BD4A4" stroke-width="1.5" stroke-dasharray="7 6"/>
+<text x="614" y="126" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#2BD4A4">Trust boundary: Intel TDX VM pm-tdx</text>
+<text x="614" y="146" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#6E7887">Google Cloud, us-central1-a</text>
+<rect x="614" y="162" width="272" height="130" rx="10" fill="none" stroke="#2BD4A4" stroke-width="1.5"/>
+<text x="632" y="192" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="18" fill="#F3EFE6" font-weight="500">Sealed signer</text>
+<text x="632" y="218" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#F3EFE6">key 4DoTEm…USk62</text>
+<text x="632" y="244" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">born inside, never leaves</text>
+<text x="632" y="268" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">signs every decision</text></g>
+
+<g id="devnet"><rect x="596" y="372" width="308" height="158" rx="10" fill="none" stroke="#6E7887" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="614" y="400" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="16" fill="#F3EFE6" font-weight="500">Side branch: official devnet</text>
+<text x="614" y="422" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#B8C0CC">verifier EKfHCTns…</text>
+<text x="614" y="448" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#F3EFE6">issue_tdx_challenge: OK</text>
+<text x="614" y="472" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#B8C0CC">its consumer A5cSGHXv… refuses</text>
+<text x="614" y="494" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#B8C0CC">the key until a TDX policy is</text>
+<text x="614" y="516" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#B8C0CC">added (IncorrectProgramId)</text></g>
+
+<g id="solana"><rect x="944" y="100" width="300" height="422" rx="14" fill="none" stroke="rgba(243,239,230,0.14)" stroke-width="1.5"/>
+<text x="962" y="126" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#6E7887">Our own Solana validator, not devnet</text>
+<text x="962" y="146" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#6E7887">genesis 8Hfth3u…</text>
+<g id="tx"><rect x="962" y="162" width="264" height="202" rx="10" fill="none" stroke="#2BD4A4" stroke-width="1.5"/>
+<text x="980" y="192" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="18" fill="#F3EFE6" font-weight="500">One Solana transaction</text>
+<text x="980" y="222" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">shop</text><text x="1208" y="222" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#F3EFE6" text-anchor="end">0.008 SOL</text>
+<text x="980" y="248" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">model owner</text><text x="1208" y="248" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#F3EFE6" text-anchor="end">0.001 SOL</text>
+<text x="980" y="274" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">data owner</text><text x="1208" y="274" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#F3EFE6" text-anchor="end">0.001 SOL</text>
+<text x="980" y="300" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">memo: the record’s hash</text><text x="980" y="322" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#F3EFE6">intentlock:v1:&lt;sha256&gt;</text>
+<text x="980" y="348" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#6E7887">A refusal: memo only, 0 SOL.</text></g>
+<g id="acct"><rect x="962" y="380" width="264" height="126" rx="10" fill="none" stroke="#2BD4A4" stroke-width="1.5"/>
+<text x="980" y="406" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="16" fill="#F3EFE6" font-weight="500">AttestedSignerAccount</text>
+<text x="980" y="430" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#F3EFE6">9arXR…nB8R</text>
+<text x="980" y="456" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">program JfLi… checked the</text>
+<text x="980" y="480" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC">TDX quote for key 4DoTEm…</text></g></g>
+
+<g id="verify"><rect x="310" y="580" width="934" height="150" rx="10" fill="none" stroke="#2BD4A4" stroke-width="1.5"/>
+<text x="328" y="612" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="18" fill="#F3EFE6" font-weight="500">Verify: anyone re-checks every hash, signature, transaction and the account</text>
+<rect x="328" y="630" width="440" height="82" rx="10" fill="none" stroke="rgba(243,239,230,0.14)" stroke-width="1.5"/>
+<text x="346" y="658" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="16" fill="#F3EFE6">In the browser</text>
+<text x="346" y="686" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#B8C0CC">verify.html</text>
+<rect x="786" y="630" width="440" height="82" rx="10" fill="none" stroke="rgba(243,239,230,0.14)" stroke-width="1.5"/>
+<text x="804" y="658" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="16" fill="#F3EFE6">From a laptop</text>
+<text x="804" y="686" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="14.5" fill="#B8C0CC">uvx … intentlock-chain verify</text>
+</g>
+
+<path d="M260 170H306" fill="none" stroke="#B8C0CC" stroke-width="1.6" marker-end="url(#ah)"/><g><circle cx="285" cy="170" r="13" fill="#E9B949"/><text x="285" y="175" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#05070B" font-weight="700" text-anchor="middle">1</text></g>
+<path d="M435 270V338" fill="none" stroke="#B8C0CC" stroke-width="1.6" marker-end="url(#ah)"/><text x="447" y="310" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#6E7887">real model?</text>
+<path d="M310 383H264" fill="none" stroke="#B8C0CC" stroke-width="1.6" marker-end="url(#ah)"/><path d="M310 400L264 470" fill="none" stroke="#B8C0CC" stroke-width="1.6" marker-end="url(#ah)"/><g><circle cx="287" cy="383" r="13" fill="#E9B949"/><text x="287" y="388" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#05070B" font-weight="700" text-anchor="middle">2</text></g>
+<path d="M310 455L264 575" fill="none" stroke="#B8C0CC" stroke-width="1.6" marker-end="url(#ah)"/><g><circle cx="287" cy="520" r="13" fill="#E9B949"/><text x="287" y="525" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#05070B" font-weight="700" text-anchor="middle">3</text></g>
+<path d="M560 200H610" fill="none" stroke="#B8C0CC" stroke-width="1.6" marker-end="url(#ah)"/><g><circle cx="585" cy="200" r="13" fill="#E9B949"/><text x="585" y="205" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#05070B" font-weight="700" text-anchor="middle">4</text></g>
+<path d="M886 226H958" fill="none" stroke="#B8C0CC" stroke-width="1.6" marker-end="url(#ah)"/><g><circle cx="922" cy="226" r="13" fill="#E9B949"/><text x="922" y="231" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#05070B" font-weight="700" text-anchor="middle">5</text></g>
+<path d="M1094 580V526" fill="none" stroke="#B8C0CC" stroke-width="1.6" marker-end="url(#ah)"/><g><circle cx="1094" cy="553" r="13" fill="#E9B949"/><text x="1094" y="558" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#05070B" font-weight="700" text-anchor="middle">6</text></g>
+<path d="M750 292V368" fill="none" stroke="#6E7887" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#am)"/>
+<path d="M962 440H924V262H890" fill="none" stroke="#6E7887" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#am)"/><text x="916" y="548" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#B8C0CC"></text>
+<text x="40" y="768" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14.5" fill="#6E7887">Run 20261212T140608Z-paidmodel-704707. Sources: README.md, signer/README.md, intentlock/paidmodel.py, scripts/sneaky_proxy.py.</text>
+</svg>
