@@ -183,9 +183,12 @@ def main(argv=None) -> int:
     ap.add_argument("--note", help="one line shown under the chain label (e.g. why the txs no longer verify)")
     ap.add_argument("--passport-tx", help="the passport's current registration tx, when it was re-registered after the run")
     ap.add_argument("--insurance", type=Path, help="saved getTransaction answers for the cited txs (linked from the page)")
+    ap.add_argument("--extra", type=Path, help="a markdown section added before Reproduce (e.g. the official devnet transactions)")
     a = ap.parse_args(argv)
     dev = load(a.devnet) if a.devnet else None
     text = md(load(a.log), a.log, dev, a.devnet, a.note, a.passport_tx, a.insurance)
+    if a.extra:
+        text = text.replace("\n## Reproduce\n", "\n" + a.extra.read_text().strip() + "\n\n## Reproduce\n", 1)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "SOLANA.md").write_text(text)
     (a.out / "solana.html").write_text(to_html(text))
