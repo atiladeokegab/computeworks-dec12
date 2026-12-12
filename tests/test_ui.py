@@ -86,7 +86,7 @@ def test_server_live_email_run_and_record_serving():
 
         with urllib.request.urlopen(base + "/verify.html", timeout=10) as r:
             assert r.status == 200
-            assert "Verify IntentLock" in r.read().decode("utf-8")
+            assert "verify every decision" in r.read().decode("utf-8")   # verify.html v2 (zeus/verifyjs 047ff07)
 
         code, meta = _get_json(base + "/api/meta")
         assert code == 200

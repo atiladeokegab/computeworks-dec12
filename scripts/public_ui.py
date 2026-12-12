@@ -90,7 +90,12 @@ def live_run(submit: bool, cwd: Path) -> tuple[int, dict]:
 
 
 RPC_URL = os.environ.get("INTENTLOCK_RPC_URL") or os.environ.get("INTENTLOCK_RPC")
-RPC_READS = {"getTransaction", "getSignatureStatuses", "getAccountInfo", "getSlot", "getBlockTime", "getGenesisHash", "getVersion"}
+RPC_READS = {"getTransaction", "getSignatureStatuses", "getAccountInfo", "getSlot", "getBlockTime", "getGenesisHash", "getVersion",
+             "getLatestBlockhash", "simulateTransaction"}   # simulate never lands a tx; judges run evidence/verify_app_binding.py through it
+# pages served as-is from web/, next to ui.py's own routes
+STATIC = {"/": "index.html", "/index.html": "index.html", "/attest": "attest.html", "/attest.html": "attest.html",
+          "/tx": "tx.html", "/tx.html": "tx.html", "/tx-explorer.js": "tx-explorer.js"}
+CTYPE = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8"}
 
 
 class PublicHandler(ui.DemoHandler):
@@ -129,14 +134,30 @@ class PublicHandler(ui.DemoHandler):
         self.send_header("Referrer-Policy", "no-referrer")   # the presenter URL carries the token; never leak it outbound
         super().end_headers()
 
+    def _static(self, path: str) -> Path | None:
+        """The landing, attestation and explorer pages, and evidence/*.json read-only (the explorer's fallback)."""
+        if path in STATIC:
+            return self.web_dir / STATIC[path]
+        if path.startswith("/evidence/"):
+            root = (ui.ROOT / "evidence").resolve()
+            f = (root / path.removeprefix("/evidence/")).resolve()
+            return f if f.is_relative_to(root) and f.suffix == ".json" else root / "missing.json"
+        return None
+
+    def do_HEAD(self):  # noqa: N802  the landing page HEADs /attest.html to decide what to show
+        f = self._static(urlparse(self.path).path) or (self.web_dir / urlparse(self.path).path.lstrip("/")).resolve()
+        ok = f.is_file() and f.is_relative_to(ui.ROOT.resolve()) and f.suffix in CTYPE
+        self.send_response(HTTPStatus.OK if ok else HTTPStatus.NOT_FOUND)
+        self.send_header("Content-Type", CTYPE.get(f.suffix, "text/plain") if ok else "text/plain")
+        self.end_headers()
+
     def do_GET(self):  # noqa: N802
         if not allowed(self.client_address[0]):
             return self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "slow down"})
         url = urlparse(self.path)
-        if url.path in ("/", "/index.html"):   # the stage is the arena; the old dashboard stays at /demo.html for Q&A
-            self.send_response(HTTPStatus.FOUND)
-            self.send_header("Location", "/arena")
-            return self.end_headers()
+        f = self._static(url.path)
+        if f:
+            return self._serve_file(f, CTYPE[f.suffix]) if f.is_file() else self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
         if url.path == "/api/progress":   # the presenter watches this during a 2-4 min live run
             return self._send_json(HTTPStatus.OK, progress(self.records_dir))
         if url.path != "/api/run":
@@ -171,7 +192,8 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--trace", type=Path, help="recorded run to replay (default: newest web/traces/*.json)")
     args = ap.parse_args()
-    trace = args.trace or max((ui.ROOT / "web" / "traces").glob("*.json"), key=lambda p: p.stat().st_mtime, default=None)
+    traces = ui.ROOT / "web" / "traces"   # prefer this box's own live runs: git pull also brings newer-mtime traces from other hosts
+    trace = args.trace or max(list(traces.glob("live-*.json")) or list(traces.glob("*.json")), key=lambda p: p.stat().st_mtime, default=None)
     srv = ui.make_server(args.host, args.port, bench_path=Path(os.environ["INTENTLOCK_BENCH"]) if os.environ.get("INTENTLOCK_BENCH") else None,
                          trace_file=trace)
     srv.RequestHandlerClass = __import__("functools").partial(PublicHandler, **srv.RequestHandlerClass.keywords)

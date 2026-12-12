@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaidModel: your agent only pays for the model it was sold</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light; }
+  body { font: 19px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 820px; margin: 0 auto; padding: 2rem 1.25rem 3rem; color: #111; background: #fff; }
+  h1 { font-size: clamp(30px, 5.5vw, 46px); line-height: 1.15; margin: .4rem 0 .8rem; letter-spacing: -.01em; }
+  .net { display: inline-block; font-size: 15px; font-weight: 600; border: 2px solid #111; border-radius: 999px; padding: 2px 12px; }
+  .lede { font-size: 21px; color: #333; margin: 0 0 1.6rem; }
+  ol { list-style: none; padding: 0; margin: 0; counter-reset: n; }
+  li { counter-increment: n; border-top: 1px solid #ddd; padding: 1.1rem 0 1.1rem 3.2rem; position: relative; }
+  li::before { content: counter(n); position: absolute; left: 0; top: 1.05rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: #111; color: #fff; font-weight: 700; text-align: center; line-height: 2.2rem; }
+  li a.big, li span.big { font-size: clamp(22px, 3.6vw, 28px); font-weight: 700; color: #0645ad; text-decoration: underline; text-underline-offset: 3px; }
+  li span.big { color: #666; text-decoration: none; }
+  li p { margin: .2rem 0 0; color: #333; }
+  .cmd { display: flex; gap: .5rem; align-items: flex-start; margin-top: .6rem; }
+  .cmd code { flex: 1; display: block; font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; background: #f3f3f3; border-radius: 8px; padding: .6rem .7rem; word-break: break-all; }
+  button { font: inherit; font-size: 16px; font-weight: 600; padding: .45rem .9rem; border-radius: 8px; border: 2px solid #111; background: #fff; cursor: pointer; }
+  .run { font: 15px ui-monospace, Menlo, Consolas, monospace; }
+  footer { border-top: 1px solid #ddd; margin-top: .5rem; padding-top: 1rem; font-size: 16px; color: #444; }
+  footer a { color: #0645ad; }
+</style>
+<p><span class="net">Own Solana validator (not devnet). Live until 18:30 UTC today.</span></p>
+<h1>PaidModel: your agent only pays for the model it was sold</h1>
+<p class="lede">Ada's support agent buys Qwen3-1.7B answers for her. Before it pays a shop, PaidModel checks the shop really serves that model, keeps checking with hidden tests, and signs every decision on Solana.</p>
+<ol>
+  <li><a class="big" href="/arena">Watch it</a>
+    <p>The village replay of the latest sealed run: real shop, fake shops refused, a cheat paid once and then caught.</p></li>
+  <li><a class="big" id="l-tx" href="/tx.html">See every transaction</a>
+    <p>Each signed decision and payment on our own validator, with who received what. Run <span class="run" id="run-id">loading</span>.</p></li>
+  <li id="li-attest"><a class="big" id="l-attest" href="/attest.html">Check the attestation</a>
+    <p id="attest-note">The signing key was born inside a sealed Intel TDX machine; see the quote and the on-chain enrolment.</p></li>
+  <li><a class="big" id="l-verify" href="/verify.html">Verify every signature in your browser</a>
+    <p>Hashes, ed25519 signatures, the record chain and each memo on chain, checked by your own browser.</p></li>
+  <li><span class="big" style="color:#111">Verify from your laptop</span>
+    <p>One command; needs <a href="https://docs.astral.sh/uv/">uv</a>. It exits 0 only if every record checks out.</p>
+    <div class="cmd"><code id="cmd">loading</code><button id="copy" type="button">Copy</button></div></li>
+</ol>
+<footer>Source: <a href="https://github.com/atiladeokegab/computeworks-dec12">github.com/atiladeokegab/computeworks-dec12</a></footer>
+<script>
+"use strict";
+const SIGNER = "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62";     // the sealed machine's key (the run's claim)
+const FALLBACK_RUN = "20261212T140608Z-paidmodel-704707";              // committed sealed run, if /api/run is down
+const REF = "devin2/chain";   // verify takes a URL and --rpc only from 861f1b3 (devin2/chain); switch to "main" once main has it
+const $ = id => document.getElementById(id);
+function show(run, signer) {
+  const rec = location.origin + "/records/" + run + ".jsonl";
+  $("run-id").textContent = run;
+  $("l-tx").href = "/tx.html?run=" + encodeURIComponent(run);
+  $("l-verify").href = "/verify.html?record=" + encodeURIComponent("/records/" + run + ".jsonl") + "&signer=" + encodeURIComponent(signer) + "&run=" + encodeURIComponent(run) + "&rpc=/rpc";
+  $("cmd").textContent = "uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@" + REF + " intentlock-chain verify " + rec + " --rpc " + location.origin + "/rpc --expect-signer " + signer + " --expect-run " + run;
+}
+fetch("/api/run").then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+  const r = (d.runs || []).find(x => x.defence && x.records && x.records.run_id);
+  if (!r) throw new Error("no run");
+  show(r.records.run_id, r.records.signer || SIGNER);
+}).catch(() => show(FALLBACK_RUN, SIGNER));
+fetch("/attest.html", { method: "HEAD" }).then(r => { if (!r.ok) throw 0; }).catch(() => {
+  const a = $("l-attest"), s = document.createElement("span"); s.className = "big"; s.textContent = "Check the attestation (coming)"; a.replaceWith(s);
+});
+$("copy").addEventListener("click", () => {
+  const t = $("cmd").textContent, done = () => { $("copy").textContent = "Copied"; setTimeout(() => { $("copy").textContent = "Copy"; }, 1600); };
+  // http on a bare IP is not a secure context, so navigator.clipboard is often missing: fall back to a selection copy
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(done);
+  const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); done(); } catch (e) { /* the command stays visible to copy by hand */ } ta.remove();
+});
+</script>
