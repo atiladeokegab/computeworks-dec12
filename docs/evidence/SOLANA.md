@@ -2,6 +2,8 @@
 
 **Chain: own Solana validator (solana-test-validator 4.4.2), not devnet: devnet faucets were closed on event day; devnet run added if SOL arrives.**
 
+> **Note:** this run's transactions were pruned by the test validator's default ledger limit (solana-test-validator keeps only recent slots unless started with --limit-ledger-size), so the verify command below now exits 1 for it; the sealed-key live run on a validator that keeps its history replaces this page as the evidence of record.
+
 Every decision the harness made is signed by `7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA` and recorded on chain: an allowed payment is one transaction carrying the three transfer legs and the record's hash as a memo; a refusal is a memo-only transaction (nothing transferred). Log: [`docs/evidence/20261212T133900Z-paidmodel-dd0a8f.jsonl`](20261212T133900Z-paidmodel-dd0a8f.jsonl).
 
 ## Model passport

@@ -68,11 +68,11 @@ def verify_cmd(rows: list[dict], log: Path, devnet: bool) -> str:
             f"--expect-run {rows[0]['run_id']}   # exit 0: every record signed, chained and on chain")
 
 
-def md(rows, log, dev_rows, dev_log) -> str:
+def md(rows, log, dev_rows, dev_log, note: str | None = None) -> str:
     devnet = is_devnet(rows)
     pp = next((r["passport"] for r in rows if r.get("passport")), None)
     lines = [f"# Solana verification evidence: run `{rows[0]['run_id']}`", "",
-             f"**Chain: {DEVNET_LABEL if devnet else LOCAL_LABEL}.**", "",
+             f"**Chain: {DEVNET_LABEL if devnet else LOCAL_LABEL}.**", ""] + ([f"> **Note:** {note}", ""] if note else []) + [
              f"Every decision the harness made is signed by `{rows[0]['_rec']['signer']}` and recorded on chain: an allowed "
              "payment is one transaction carrying the three transfer legs and the record's hash as a memo; a refusal is a "
              "memo-only transaction (nothing transferred). Log: " + f"[`{log.as_posix()}`]({log.name}).", ""]
@@ -159,9 +159,10 @@ def main(argv=None) -> int:
     ap.add_argument("log", type=Path)
     ap.add_argument("--devnet", type=Path)
     ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--note", help="one line shown under the chain label (e.g. why the txs no longer verify)")
     a = ap.parse_args(argv)
     dev = load(a.devnet) if a.devnet else None
-    text = md(load(a.log), a.log, dev, a.devnet)
+    text = md(load(a.log), a.log, dev, a.devnet, a.note)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "SOLANA.md").write_text(text)
     (a.out / "solana.html").write_text(to_html(text))

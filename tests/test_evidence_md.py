@@ -27,6 +27,12 @@ def test_local_validator_log_is_labelled_and_leaves_the_devnet_slot(tmp_path):
     assert '<a href="20261212T133900Z-paidmodel-dd0a8f.jsonl">' in page and "<blockquote><strong>DEVNET SLOT (pending):</strong>" in page
 
 
+def test_a_note_goes_under_the_label(tmp_path):
+    ev.main([str(LOG), "--out", str(tmp_path), "--note", "txs were pruned"])
+    assert "not devnet: devnet faucets" in (tmp_path / "SOLANA.md").read_text().split("> **Note:** txs were pruned")[0]
+    assert "<blockquote><strong>Note:</strong> txs were pruned</blockquote>" in (tmp_path / "solana.html").read_text()
+
+
 def test_inline_markdown_is_escaped_and_rendered():
     assert ev.inline("a <b> **c** [d](e?x=1&y=2) `<i>**`") == \
         'a &lt;b&gt; <strong>c</strong> <a href="e?x=1&amp;y=2">d</a> <code>&lt;i&gt;**</code>'
