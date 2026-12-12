@@ -27,4 +27,5 @@ def test_img_serves_png_from_web_img_only(tmp_path):
 
 def test_walkthrough_pages_are_routed():
     assert public_ui.STATIC["/walk-shots.js"] == "walk-shots.js"
+    assert public_ui.STATIC["/walk-shots-chain.js"] == "walk-shots-chain.js"
     assert public_ui.STATIC["/architecture.html"] == "architecture.html"
