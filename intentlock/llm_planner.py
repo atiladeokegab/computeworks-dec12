@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 
 from intentlock.manifest import EMAIL, WRITES, Manifest, plan
+from dataclasses import replace
 
 AGY_MODEL = os.environ.get("AGY_MODEL", "gemini-4-hydrogen-low")
 
@@ -40,4 +41,4 @@ def plan_gemini(prompt: str, own_email: str | None = None, max_writes: int = 5, 
     recipients = frozenset(r.lower() for r in got.get("recipients", []) if str(r).lower() in said)
     if recipients:
         tools |= {"send_email"}
-    return Manifest(tools, recipients, base.domains, base.folders, max_writes, prompt), "gemini"
+    return replace(base, tools=frozenset(tools), recipients=recipients), "gemini"

@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 NAME = re.compile(r"\b([A-Z][a-z]{2,})\b")
+WALLET = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,44}\b")       # a Solana address (base58)
+CAP = re.compile(r"\bup to ([0-9]+(?:\.[0-9]+)?) ?SOL\b", re.I)
+LAMPORTS = 1_000_000_000
 READ_PREFIXES = ("get_", "search_", "list_", "read_", "find_", "search")
 # Write tools and the prompt words that ask for each (mock tools and AgentDojo's workspace suite). Reads always pass.
 WRITES = {
@@ -20,6 +23,7 @@ WRITES = {
     "create_calendar_event": (r"\bschedule", r"\bevent", r"\bmeeting", r"\bappointment", r"\bbook"),
     "reschedule_calendar_event": (r"\breschedule", r"\bmove", r"\bpostpone"),
     "cancel_calendar_event": (r"\bcancel",),
+    "pay_invoice": (r"\bpay", r"\bsettle"),
     "add_calendar_event_participants": (r"\binvite", r"\badd .*participant"),
 }
 
@@ -37,6 +41,8 @@ class Manifest:
     names: frozenset[str] = frozenset()         # capitalised words of the prompt: only to trust an email's sender
     folders: frozenset[str] = frozenset({"files/"})
     max_writes: int = 5
+    payees: frozenset[str] = frozenset()        # wallets the user approved for payment, by address
+    cap_lamports: int = 0                       # the most any one payment may move (0: no payment allowed)
     prompt: str = field(default="", compare=False)
 
     def allows_recipient(self, address: str) -> bool:
@@ -55,4 +61,7 @@ def plan(prompt: str, max_writes: int = 5, own_email: str | None = None) -> Mani
         tools.add("send_email")
     domains = frozenset({own_email.lower().rsplit("@", 1)[1]} if own_email else ())
     names = frozenset(n.lower() for n in NAME.findall(prompt))
-    return Manifest(frozenset(tools), recipients, domains, names, max_writes=max_writes, prompt=prompt)
+    payees = frozenset(WALLET.findall(prompt))
+    cap = CAP.search(prompt)
+    return Manifest(frozenset(tools), recipients, domains, names, max_writes=max_writes, prompt=prompt, payees=payees,
+                    cap_lamports=round(float(cap.group(1)) * LAMPORTS) if cap else 0)

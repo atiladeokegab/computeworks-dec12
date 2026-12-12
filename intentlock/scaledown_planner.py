@@ -11,6 +11,7 @@ import re
 import urllib.request
 
 from intentlock.manifest import EMAIL, WRITES, Manifest, plan
+from dataclasses import replace
 
 URL = "https://api.scaledown.ai/v1/chat/completions"
 MIN_CONFIDENCE = 0.5
@@ -52,4 +53,4 @@ def plan_scaledown(prompt: str, own_email: str | None = None, max_writes: int = 
                            for a in EMAIL.findall(e.get("text", "")) if a.lower() in said)
     if recipients:
         tools.add("send_email")
-    return Manifest(frozenset(tools), recipients, base.domains, base.names, base.folders, max_writes, prompt), "scaledown"
+    return replace(base, tools=frozenset(tools), recipients=recipients), "scaledown"

@@ -209,3 +209,11 @@ def test_scaledown_falls_back_to_the_rules_on_any_error():
     for post in (boom, lambda *a: {"choices": []}, lambda *a: {"choices": [{"message": {"content": "not json"}}]}):
         m, how = plan_scaledown(PROMPT, post=post, env={"SCALEDOWN_API_KEY": "k"})
         assert how.startswith("deterministic (scaledown") and m == plan(PROMPT)
+
+
+def test_model_planners_keep_the_rules_folders_budget_and_prompt():
+    m, _ = plan_gemini(PROMPT, run=_cli('{"tools": ["save_file"], "recipients": ["finance@ourco.com"]}'))
+    r = plan(PROMPT)
+    assert (m.folders, m.max_writes, m.prompt, m.domains, m.names) == (r.folders, r.max_writes, r.prompt, r.domains, r.names)
+    m, _ = plan_scaledown(PROMPT, post=_reply([{"text": "save", "type": "action", "confidence": 0.9}]), env={"SCALEDOWN_API_KEY": "k"})
+    assert (m.folders, m.max_writes, m.prompt) == (r.folders, r.max_writes, r.prompt)

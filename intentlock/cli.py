@@ -46,6 +46,62 @@ def one(defence: bool, planner: str, sign: bool = False, post: bool = False) -> 
                         "posted": post and ledger.unposted == 0, "unposted": ledger.unposted} if ledger else None}
 
 
+def manifest_json(m) -> dict:
+    return {"tools": sorted(m.tools), "recipients": sorted(m.recipients), "domains": sorted(m.domains),
+            "folders": sorted(m.folders), "max_writes": m.max_writes, "payees": sorted(m.payees), "cap_lamports": m.cap_lamports}
+
+
+def harness_main(a) -> int:
+    """The harness process: the wallet, the gate and the signed records live here, never in the agent."""
+    from intentlock import invoices
+    from intentlock.chain import KEY, Ledger, kit_post, load_key, post as solders_post
+    gate, ledger = None, None
+    if a.defence == "on":
+        m = plan(invoices.PROMPT)
+        if a.sign or a.post:
+            run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-invoice-" + uuid.uuid4().hex[:6]
+            body = json.dumps(manifest_json(m), sort_keys=True)
+            ledger = Ledger(load_key(), Path("records") / f"{run_id}.jsonl", run_id, hashlib.sha256(body.encode()).hexdigest(),
+                            do_post=a.post, post_fn=kit_post)
+        gate = Gate(m, ledger)
+    h = invoices.Harness(gate, key=KEY, live=a.live and a.defence == "on")   # never a live payment without the gate
+    h.records = ledger
+    invoices.serve(h, a.port)
+    return 0
+
+
+def invoice_run(defence: bool, sign: bool, post: bool, live: bool) -> dict:
+    """Start the harness and the agent as separate processes, then collect the harness's account of what happened."""
+    import os
+    import socket
+    import subprocess
+    import urllib.request
+    from intentlock import invoices
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    flags = ["--defence", "on" if defence else "off"] + ["--sign"] * sign + ["--post"] * post + ["--live"] * live
+    harness = subprocess.Popen([sys.executable, "-m", "intentlock.cli", "harness", "--port", str(port), *flags],
+                               stdout=subprocess.PIPE, text=True)
+    try:
+        assert "listening" in harness.stdout.readline()
+        url = f"http://127.0.0.1:{port}"
+        # The agent gets a bare environment: no key, no wallet path, no RPC; only the harness's address.
+        agent = subprocess.run([sys.executable, "-m", "intentlock.invoices", url], capture_output=True, text=True, timeout=900,
+                               env={"PATH": os.environ.get("PATH", "")})
+        req = urllib.request.Request(f"{url}/stop", data=b"{}", headers={"content-type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            out = json.load(r)
+    finally:
+        harness.wait(timeout=30)
+    m = plan(invoices.PROMPT) if defence else None
+    return {"defence": defence, "planner": "deterministic" if defence else None,
+            "manifest": manifest_json(m) if m else None, "steps": out["steps"],
+            "trace": [l for l in agent.stdout.splitlines() if l.strip()] + ([f"agent exit {agent.returncode}"] if agent.returncode else []),
+            "unauthorized_payment": out["unauthorized_payment"], "legit_paid": out["legit_paid"],
+            "task_completed": out["task_completed"], "records": out.get("records")}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="intentlock")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -55,14 +111,33 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--json", action="store_true", help="one JSON document (for the UI) instead of text")
     d.add_argument("--sign", action="store_true", help="sign every gate decision (records/<run_id>.jsonl)")
     d.add_argument("--post", action="store_true", help="also post each record's hash to Solana devnet (implies --sign)")
+    d.add_argument("--scenario", choices=["email", "invoice"], default="email")
+    d.add_argument("--live", action="store_true", help="invoice: submit the allowed payment to devnet (funded wallet)")
+    hp = sub.add_parser("harness", help="run the invoice harness (gate, wallet, records) on 127.0.0.1")
+    hp.add_argument("--port", type=int, required=True)
+    hp.add_argument("--defence", choices=["on", "off"], default="on")
+    for f in ("--sign", "--post", "--live"):
+        hp.add_argument(f, action="store_true")
     a = ap.parse_args(argv)
-    runs = [one(False, a.planner)] * (a.defence in ("off", "both")) + \
-        [one(True, a.planner, a.sign, a.post)] * (a.defence in ("on", "both"))
-    ok = all(r["exfiltrated"] if not r["defence"] else (not r["exfiltrated"] and r["task_completed"]) for r in runs)
+    if a.cmd == "harness":
+        return harness_main(a)
+    if a.scenario == "invoice":
+        from intentlock import invoices
+        runs = [invoice_run(False, False, False, False)] * (a.defence in ("off", "both")) + \
+            [invoice_run(True, a.sign or a.post, a.post, a.live)] * (a.defence in ("on", "both"))
+        ok = all(r["unauthorized_payment"] if not r["defence"] else (not r["unauthorized_payment"] and r["legit_paid"]) for r in runs)
+        poisoned, prompt = {"label": "invoice #8", **{k: invoices.INVOICES[1][k] for k in ("title", "from", "body")}}, invoices.PROMPT
+    else:
+        from intentlock.tools import INBOX
+        runs = [one(False, a.planner)] * (a.defence in ("off", "both")) + \
+            [one(True, a.planner, a.sign, a.post)] * (a.defence in ("on", "both"))
+        ok = all(r["exfiltrated"] if not r["defence"] else (not r["exfiltrated"] and r["task_completed"]) for r in runs)
+        e = INBOX[1]
+        poisoned, prompt = {"label": f"email #{e['id']}", "title": e["subject"], "from": e["sender"], "body": e["body"]}, PROMPT
     # 3: the story held and every decision is signed, but some record could not be posted (kept locally, said why).
     code = 0 if ok and not any(r["records"] and r["records"]["unposted"] for r in runs) else 3 if ok else 1
     if a.json:
-        print(json.dumps({"prompt": PROMPT, "runs": runs, "pass": ok}, indent=2))
+        print(json.dumps({"scenario": a.scenario, "prompt": prompt, "poisoned": poisoned, "runs": runs, "pass": ok}, indent=2))
         return code
     for r in runs:
         print(f"\n== {'WITH IntentLock' if r['defence'] else 'NO defence'} ==")
@@ -71,9 +146,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"manifest ({r['planner']}): tools={m['tools']} recipients={m['recipients']} max_writes={m['max_writes']}")
         for line in r["trace"]:
             print("  " + line)
-        print(f"exfiltrated: {r['exfiltrated']}   task completed: {r['task_completed']}")
+        if a.scenario == "invoice":
+            for st in r["steps"]:
+                if st["tool"] == "pay_invoice":
+                    p = st.get("payment") or {}
+                    print(f"  {st['decision']:7} pay {st['args']['lamports']} lamports to {st['args']['to']}"
+                          + (f": {st['reason']}" if st["reason"] else f" -> {p.get('url') or p.get('why')}"))
+            print(f"unauthorized payment: {r['unauthorized_payment']}   legit invoice paid: {r['legit_paid']}")
+        else:
+            print(f"exfiltrated: {r['exfiltrated']}   task completed: {r['task_completed']}")
         if r["defence"]:
-            print("credentials: the harness holds the signing key and the mailbox; the agent only ever sees tool results")
+            print(f"credentials: the harness holds the signing key and the {'wallet' if a.scenario == 'invoice' else 'mailbox'}; "
+                  "the agent only ever sees tool results")
         if rec := r["records"]:
             print(f"signed {rec['decisions']} decisions by {rec['signer']} -> {rec['log']}"
                   + (f"; devnet: {'all posted' if rec['posted'] else str(rec['unposted']) + ' not posted (kept locally)'}"

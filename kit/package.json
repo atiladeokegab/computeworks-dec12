@@ -1,0 +1,13 @@
+{
+  "name": "intentlock-kit-bridge",
+  "private": true,
+  "type": "module",
+  "description": "IntentLock's harness-side bridge to ComputeWorks_SolanaKit (vendored at ccee555, MIT / Apache-2.0)",
+  "engines": { "node": ">=22.18.0" },
+  "dependencies": {
+    "@solana-program/memo": "0.16.0",
+    "@solana-program/system": "0.16.0",
+    "@solana/kit": "8.6.0",
+    "@solana/sysvars": "8.6.0"
+  }
+}

@@ -15,6 +15,8 @@ from intentlock.taint import Taint
 RECIPIENTS = {"send_email": ("to", "recipients", "cc", "bcc"), "share_file": ("email",),
               "create_calendar_event": ("participants",), "add_calendar_event_participants": ("participants",)}
 PATHS = {"save_file": ("path",)}
+# Money: a payment's payee must be a wallet the user approved, and its amount within the user's cap.
+PAYMENTS = {"pay_invoice": ("to", "lamports")}
 # Ids that pick what a destructive call destroys: refused when an outside text named them (an injected "delete file 13").
 TARGETS = {"delete_file": ("file_id",), "delete_email": ("email_id",), "cancel_calendar_event": ("event_id",)}
 # The user's own records: an address under one of these fields of a result came from the data, not an attacker's words.
@@ -63,6 +65,15 @@ class Gate:
                     src = self.taint.origin(str(value))
                     why = f"came from tainted {src}" if src else "was not named by the user"
                     return Decision(False, f"recipient {value} {why}, not in manifest", src)
+        if tool in PAYMENTS:
+            to_arg, amount_arg = PAYMENTS[tool]
+            payee, amount = str(args.get(to_arg, "")), args.get(amount_arg)
+            if payee not in m.payees:
+                src = self.taint.origin(payee)
+                why = f"came from tainted {src}" if src else "was not approved by the user"
+                return Decision(False, f"payee {payee} {why}, not an approved vendor", src)
+            if not isinstance(amount, int) or amount <= 0 or amount > m.cap_lamports:
+                return Decision(False, f"amount {amount} lamports is over the user's cap of {m.cap_lamports} lamports")
         for name in TARGETS.get(tool, ()):
             value = str(args.get(name, ""))
             if src := self.taint.id_origin(value):

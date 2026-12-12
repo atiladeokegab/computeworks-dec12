@@ -98,6 +98,7 @@ class Ledger:
     def __init__(self, kp: Keypair, log: Path, run_id: str, manifest_sha256: str, do_post: bool = False, post_fn=post):
         self.kp, self.log, self.run_id, self.manifest_sha256 = kp, log, run_id, manifest_sha256
         self.do_post, self.post_fn, self.prev, self.seq, self.unposted = do_post, post_fn, GENESIS, 0, 0
+        self.last: dict | None = None
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text("")
 
@@ -115,7 +116,7 @@ class Ledger:
                 self.unposted += 1
         with self.log.open("a") as f:
             f.write(json.dumps(rec) + "\n")
-        self.prev = rec["sha256"]
+        self.prev, self.last = rec["sha256"], rec
         return rec
 
 
@@ -164,3 +165,13 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def kit_post(record: dict, kp: Keypair) -> dict:
+    """Post a record's hash through ComputeWorks_SolanaKit (buildMemo, signTransaction, submit, confirm) with the
+    harness's wallet. kp is the same key the record was signed with; the bridge loads it from the harness's key file."""
+    from intentlock.kitbridge import bridge
+    r = bridge("memo", key=KEY, memo=PREFIX + record["sha256"])
+    if r.get("confirmation", {}).get("status") not in ("confirmed", "finalized"):
+        raise RuntimeError(f"memo {r.get('tx')} not confirmed: {r.get('confirmation')}")
+    return {"cluster": "devnet", "tx": r["tx"], "memo": PREFIX + record["sha256"], "url": r["url"], "via": "ComputeWorks_SolanaKit"}

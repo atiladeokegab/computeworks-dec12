@@ -1,0 +1,53 @@
+// IntentLock's harness-side bridge to ComputeWorks_SolanaKit (vendored in ./vendor at ccee555, MIT / Apache-2.0).
+// Only the harness runs this: it reads the wallet from INTENTLOCK_KEY, which the agent process never has.
+// stdin: one JSON request; stdout: one JSON reply. Ops: address, pay, memo, inspect.
+import { address, getBase64Encoder } from '@solana/kit';
+import { readFileSync } from 'node:fs';
+import {
+  buildMemo,
+  buildSolTransfer,
+  confirmTransaction,
+  createRpc,
+  decodeWireTransaction,
+  getSolBalance,
+  loadKeypairFile,
+  signTransaction,
+  submitTransaction,
+} from './vendor/solana/index.ts';
+import { computeCommitment, getSlotHashNonce, hashCompiledAction, inspectTransaction } from './vendor/confidential-compute/index.ts';
+
+const RPC_URL = process.env.INTENTLOCK_RPC ?? 'https://api.devnet.solana.com';
+const SYSTEM_PROGRAM = address('11111111111111111111111111111111');
+const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
+const replacer = (_k: string, v: unknown) => (typeof v === 'bigint' ? v.toString() : v);
+
+async function main(): Promise<unknown> {
+  const req = JSON.parse(readFileSync(0, 'utf8'));
+  const rpc = createRpc(RPC_URL);
+  if (req.op === 'inspect') return inspectTransaction(rpc, req.tx);
+  const keyPath = process.env.INTENTLOCK_KEY;
+  if (!keyPath) throw new Error('INTENTLOCK_KEY is not set: only the harness holds the wallet');
+  const signer = await loadKeypairFile(keyPath);
+  if (req.op === 'address') return { address: signer.address, lamports: (await getSolBalance(rpc, signer.address)) };
+  const message = req.op === 'pay'
+    ? await buildSolTransfer(rpc, signer, req.to, String(req.lamports))
+    : await buildMemo(rpc, signer, req.memo);
+  const signed = await signTransaction(message);
+  // The commitment a Mode B attestation would bind for this exact action: SHA-256(slot hash || action hash || program).
+  // The kit's README says no attested signer exists on devnet today, so it is shown, not attested.
+  const decoded = decodeWireTransaction(new Uint8Array(getBase64Encoder().encode(signed.wireBase64)));
+  const nonce = await getSlotHashNonce(rpc);
+  const program = req.op === 'pay' ? SYSTEM_PROGRAM : address('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
+  const actionHash = hashCompiledAction(decoded.message, 0);
+  const commitment = { slot: nonce.slot, slot_hash: hex(nonce.slotHash), action_hash: hex(actionHash),
+    commitment: hex(computeCommitment(nonce.slotHash, actionHash, program)), program, attested: false };
+  if (req.dry) return { signature: signed.signature, commitment };
+  const tx = await submitTransaction(rpc, signed);
+  const confirmation = await confirmTransaction(rpc, signed);
+  return { tx, confirmation, url: `https://explorer.solana.com/tx/${tx}?cluster=devnet`, commitment };
+}
+
+main().then(
+  (out) => process.stdout.write(JSON.stringify({ ok: true, ...(out as object) }, replacer) + '\n'),
+  (e) => { process.stdout.write(JSON.stringify({ ok: false, error: String(e?.message ?? e).slice(0, 300) }) + '\n'); process.exitCode = 1; },
+);
