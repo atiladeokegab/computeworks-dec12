@@ -67,7 +67,7 @@ def live_run(submit: bool, cwd: Path) -> tuple[int, dict]:
 
 
 RPC_URL = os.environ.get("INTENTLOCK_RPC_URL") or os.environ.get("INTENTLOCK_RPC")
-RPC_READS = {"getTransaction", "getAccountInfo", "getSignatureStatuses", "getBalance", "getSlot", "getBlockTime", "getHealth"}
+RPC_READS = {"getTransaction", "getSignatureStatuses", "getAccountInfo", "getSlot", "getBlockTime", "getGenesisHash", "getVersion"}
 
 
 class PublicHandler(ui.DemoHandler):
@@ -75,11 +75,15 @@ class PublicHandler(ui.DemoHandler):
         """POST /rpc: read-only JSON-RPC to the harness's chain, so verify.html?rpc=/rpc works when it is our own validator."""
         if not allowed(self.client_address[0]):
             return self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "slow down"})
-        if urlparse(self.path).path != "/rpc" or not RPC_URL:
-            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+        if urlparse(self.path).path != "/rpc":
+            return super().do_POST()   # /api/try-attack (zeus/play) keeps its own limits
+        if not RPC_URL:
+            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "no chain configured"})
         n = int(self.headers.get("Content-Length") or 0)
+        if n > 8192:
+            return self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "body over 8 KB"})
         try:
-            body = json.loads(self.rfile.read(min(n, 16384)))
+            body = json.loads(self.rfile.read(n))
         except json.JSONDecodeError:
             return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "bad json"})
         if not isinstance(body, dict) or body.get("method") not in RPC_READS:
