@@ -1,0 +1,51 @@
+{
+  "cluster": "devnet",
+  "payer": "9vKyoEvhKRpkd6MDCmXuRtjXesLwgxV6LiLNVq2DKrRD",
+  "balance_before_lamports": 1899995000,
+  "made_utc": "2026-12-12T16:45:37Z",
+  "tx": {
+    "anchor": {
+      "sig": "4QvNaM17HhfZgSiAWGpHYBat2RXcDu5CmEBbdg16h4EyxH7ghYBMRbCa4SvcXWhASY1aHmKVpUYXRwFaZFLV8Kc",
+      "url": "https://explorer.solana.com/tx/4QvNaM17HhfZgSiAWGpHYBat2RXcDu5CmEBbdg16h4EyxH7ghYBMRbCa4SvcXWhASY1aHmKVpUYXRwFaZFLV8Kc?cluster=devnet",
+      "memo": "paidmodel:run:20261212T140608Z-paidmodel-704707:fd81b64acc9c4b060bde6ed2012aafb2c25fb94e46f39e5a617d6fe10ffc402e:99e3fdeacf25c5674bbe287a3bf9495477118dcee1a6a669bc0841d6b684eb72",
+      "records_file": "records/20261212T140608Z-paidmodel-704707.jsonl",
+      "proves": "the full own-validator run 20261212T140608Z-paidmodel-704707 (its records file byte for byte, and its last record's hash) existed by this devnet slot; anyone can recompute both hashes from the repo."
+    },
+    "paid_call": {
+      "sig": "24pWRJTM4uPe3xJbtB5qBCLwYjCHUesr7jN2cixfpviQk9GKrc4JF1hKo35SGcgwJ1gqrFdVRiUH3K6xHrfcr2vC",
+      "url": "https://explorer.solana.com/tx/24pWRJTM4uPe3xJbtB5qBCLwYjCHUesr7jN2cixfpviQk9GKrc4JF1hKo35SGcgwJ1gqrFdVRiUH3K6xHrfcr2vC?cluster=devnet",
+      "memo": "intentlock:v1:150edffd60bd8630a9be9d6b2c781ab0726d57dac83d45666474a9811d22bc58",
+      "run_id": "20261212T164538Z-paidmodel-devnet-7dd841",
+      "record": "records/20261212T164538Z-paidmodel-devnet-7dd841.jsonl",
+      "signer": "9vKyoEvhKRpkd6MDCmXuRtjXesLwgxV6LiLNVq2DKrRD",
+      "label": "payer-signed demo, not the sealed signer",
+      "legs": [
+        {
+          "lamports": 8000000,
+          "name": "honest",
+          "role": "provider",
+          "to": "CQ5dkCNc6R15t9QskY8e52iBYXmQ761QKLJHeH4GRRb4"
+        },
+        {
+          "lamports": 1000000,
+          "name": "Qwen/Qwen3-1.7B",
+          "role": "model_owner",
+          "to": "EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF"
+        },
+        {
+          "lamports": 1000000,
+          "name": "Qwen3 pre-training corpus (undisclosed)",
+          "role": "data_owner",
+          "to": "AB4i379BfaYyFffX6nWYH5cdDCjyQfheuU3KU8vNAs6c"
+        }
+      ],
+      "proves": "one real devnet paid call with the run's shape: provider 0.008, model owner 0.001, data owner 0.001 SOL in one atomic tx whose memo is the signed record's sha256. The record is signed by the payer key (payer-signed demo, not the sealed signer); the run's own records are signed by the sealed signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 on our own validator."
+    }
+  },
+  "balance_after_lamports": 1889985000,
+  "verify": {
+    "anchor": "solana confirm -u devnet -v 4QvNaM17HhfZgSiAWGpHYBat2RXcDu5CmEBbdg16h4EyxH7ghYBMRbCa4SvcXWhASY1aHmKVpUYXRwFaZFLV8Kc  # then sha256sum records/20261212T140608Z-paidmodel-704707.jsonl and compare",
+    "paid_call": "uv run intentlock-chain verify records/20261212T164538Z-paidmodel-devnet-7dd841.jsonl --expect-signer 9vKyoEvhKRpkd6MDCmXuRtjXesLwgxV6LiLNVq2DKrRD --expect-run 20261212T164538Z-paidmodel-devnet-7dd841",
+    "paid_call_result": "PASS on all 11 checks (hash, ed25519 signature, chain, run, tx confirmed, memo, fee payer, instructions, exactly 3 transfers), checked 2026-12-12 against https://api.devnet.solana.com"
+  }
+}
