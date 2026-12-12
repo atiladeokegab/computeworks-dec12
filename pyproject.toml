@@ -10,6 +10,7 @@ dependencies = [
 [project.scripts]
 intentlock = "intentlock.cli:main"
 intentlock-chain = "intentlock.chain:main"
+intentlock-ui = "intentlock.ui:main"
 
 [dependency-groups]
 dev = [
