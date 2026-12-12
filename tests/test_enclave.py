@@ -1,0 +1,102 @@
+"""Mode A on TDX: the record names the key's AttestedSignerAccount; a claim of an enclave is checked on devnet (mocked)."""
+import base64
+import json
+import socketserver
+import struct
+import threading
+from http.server import BaseHTTPRequestHandler
+
+import pytest
+from solders.keypair import Keypair
+
+from intentlock import chain, enclave
+from intentlock.agent import PROMPT, run
+from intentlock.gate import Gate
+from intentlock.manifest import plan
+
+SLOT_HASH, NONCE = b"\x11" * 32, b"\x22" * 32
+QUOTE = struct.pack("<HHI", 4, 2, 0x81) + b"\x00" * 600
+
+
+def account(data: bytes, owner=enclave.VERIFIER):
+    return {"value": {"owner": str(owner), "data": [base64.b64encode(data).decode(), "base64"]}}
+
+
+def signer_account(signer, enclave_type=5, expires=900):
+    return bytes(8) + bytes(signer) + bytes([enclave_type]) + b"\x33" * 48 + bytes(32 + 8) + struct.pack("<QQ", 100, expires) + bytes(9)
+
+
+def records(tmp_path, kp, attestation=None):
+    led = chain.Ledger(kp, tmp_path / "r.jsonl", "run-1", "m" * 64, attestation=attestation)
+    run(Gate(plan(PROMPT), led))
+    return [json.loads(l) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
+
+
+@pytest.fixture
+def dstack(tmp_path):
+    seen = []
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
+            body = json.dumps({"quote": QUOTE.hex()}).encode()
+            self.send_response(200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def address_string(self):
+            return "unix"
+
+        def log_message(self, *a):
+            pass
+
+    path = tmp_path / "dstack.sock"
+    srv = socketserver.UnixStreamServer(str(path), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield path, seen
+    srv.shutdown()
+
+
+def test_without_an_enclave_every_record_says_so_and_names_the_keys_pda(tmp_path, monkeypatch):
+    monkeypatch.delenv("INTENTLOCK_ENCLAVE", raising=False)
+    kp = Keypair()
+    recs = records(tmp_path, kp)
+    atts = [json.loads(r["record_canonical"])["attestation"] for r in recs]
+    assert all(a == atts[0] for a in atts) and atts[0]["mode"] == "none" and atts[0]["label"] == enclave.NO_ENCLAVE
+    assert atts[0]["attested_signer_pda"] == str(enclave.signer_pda(kp.pubkey())) and atts[0]["signer"] == str(kp.pubkey())
+    assert all(ok for _, ok, _ in chain.verify(recs, call=None)), "no claim, no devnet lookup"
+
+
+def test_a_tdx_claim_passes_only_with_a_live_tdx_account_for_that_key(tmp_path):
+    kp = Keypair()
+    att = {"mode": "tdx", "signer": str(kp.pubkey()), "attested_signer_pda": str(enclave.signer_pda(kp.pubkey()))}
+    recs = records(tmp_path, kp, att)
+    verdict = lambda acc: all(ok for _, ok, _ in chain.verify(recs, call=lambda m, p: acc))
+    assert verdict(account(signer_account(kp.pubkey())))
+    assert not verdict({"value": None}), "never registered"
+    assert not verdict(account(signer_account(Keypair().pubkey()))), "another key's account"
+    assert not verdict(account(signer_account(kp.pubkey(), enclave_type=1))), "not TDX"
+    assert not verdict(account(signer_account(kp.pubkey(), expires=0))), "revoked"
+    assert not verdict(account(signer_account(kp.pubkey()), owner=kp.pubkey())), "not the verifier's account"
+
+
+def test_tdx_mode_binds_the_key_and_the_challenge_into_the_quote(tmp_path, monkeypatch, dstack):
+    path, seen = dstack
+    monkeypatch.setattr(enclave, "DSTACK", path)
+    monkeypatch.setenv("INTENTLOCK_ENCLAVE", "tdx")
+    monkeypatch.setenv("INTENTLOCK_TDX_CHALLENGE", "Chal1111111111111111111111111111111111111111")
+    challenge = bytes(8) + bytes([5]) + bytes(8) + SLOT_HASH + NONCE + bytes(9)
+    kp = Keypair()
+    att = enclave.attestation(kp.pubkey(), lambda m, p: account(challenge), tmp_path / "q.bin")
+    rd = enclave.report_data(bytes(kp.pubkey()), SLOT_HASH, NONCE)
+    assert seen == [{"report_data": rd.hex()}] and att["report_data"] == rd.hex() and (tmp_path / "q.bin").read_bytes() == QUOTE
+    assert att["mode"] == "tdx" and att["attested_signer_pda"] == str(enclave.signer_pda(kp.pubkey()))
+    assert rd != enclave.report_data(bytes(Keypair().pubkey()), SLOT_HASH, NONCE) != enclave.report_data(bytes(kp.pubkey()), SLOT_HASH, NONCE[::-1])
+
+
+def test_tdx_mode_fails_closed_without_a_quote(tmp_path, monkeypatch):
+    monkeypatch.setattr(enclave, "DSTACK", tmp_path / "none.sock")
+    monkeypatch.setattr(enclave, "TSM", tmp_path / "none")
+    with pytest.raises(RuntimeError, match="no TDX quote source"):
+        enclave.tdx_quote(bytes(64))

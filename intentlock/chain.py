@@ -27,6 +27,8 @@ from solders.pubkey import Pubkey
 from solders.signature import Signature
 from solders.transaction import Transaction
 
+from intentlock import enclave
+
 RPC = os.environ.get("INTENTLOCK_RPC", "https://api.devnet.solana.com")
 KEY = Path(os.environ.get("INTENTLOCK_KEY", Path.home() / ".config/hub/modelproof-devnet.json"))   # the funded devnet key
 MEMO = Pubkey.from_string("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr")   # SPL Memo (solana-program.com/docs/memo)
@@ -95,8 +97,10 @@ class Ledger:
     """Signs each gate decision as it is made and appends it to a JSONL log; posts it when asked. A post that fails
     leaves the signed record in the log, says why, and counts as unposted."""
 
-    def __init__(self, kp: Keypair, log: Path, run_id: str, manifest_sha256: str, do_post: bool = False, post_fn=post):
+    def __init__(self, kp: Keypair, log: Path, run_id: str, manifest_sha256: str, do_post: bool = False, post_fn=post,
+                 attestation: dict | None = None):
         self.kp, self.log, self.run_id, self.manifest_sha256 = kp, log, run_id, manifest_sha256
+        self.attestation = attestation or enclave.attestation(kp.pubkey(), rpc, log.parent / f"{run_id}.tdx-quote.bin")
         self.do_post, self.post_fn, self.prev, self.seq, self.unposted = do_post, post_fn, GENESIS, 0, 0
         self.last: dict | None = None
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -109,7 +113,8 @@ class Ledger:
         self.seq += 1
         body = {"schema": "intentlock.decision/v1", "run_id": self.run_id, "seq": self.seq, "tool": tool,
                 "args_sha256": sha(json.dumps(args, sort_keys=True, default=str)), "decision": "allowed" if allowed else "blocked",
-                "reason": reason, "source": source, "manifest_sha256": self.manifest_sha256, "prev_sha256": self.prev}
+                "reason": reason, "source": source, "manifest_sha256": self.manifest_sha256, "prev_sha256": self.prev,
+                "attestation": self.attestation}
         if payment:
             body["payment"] = payment
         body.update(extra or {})
@@ -136,7 +141,8 @@ class Ledger:
 
 
 def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
-    """Per record: hash, signature, chain to the record before; and memo plus fee payer when it was posted."""
+    """Per record: hash, signature, chain to the record before; the AttestedSignerAccount on devnet when the record
+    claims an enclave; and memo plus fee payer when it was posted."""
     out, prev = [], GENESIS
     for r in records:
         text = r["record_canonical"]
@@ -150,6 +156,8 @@ def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
         out.append((f"{n} signature", ok, f"ed25519 by {r['signer']}"))
         out.append((f"{n} chain", body.get("prev_sha256") == prev, "names the record before it"))
         prev = r["sha256"]
+        if (att := body.get("attestation") or {}).get("mode") == "tdx":
+            out.append((f"{n} attested signer", *enclave.check_registered(r["signer"], att, call)))
         sol = r.get("solana") or {}
         if sol.get("tx"):
             tx = call("getTransaction", [sol["tx"], {"encoding": "jsonParsed", "commitment": "confirmed",

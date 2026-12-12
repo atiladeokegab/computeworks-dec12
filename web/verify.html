@@ -23,6 +23,7 @@ ed25519 signature, that it names the record before it, and its memo on devnet.</
 <pre id="verdict">-</pre>
 <script>
 const RPC = "https://api.devnet.solana.com", PREFIX = "intentlock:v1:";
+const VERIFIER = "EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh";   // devnet confidential-compute verifier
 const A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function b58(s) {   // base58 to bytes
   let n = 0n; for (const c of s) { const i = A.indexOf(c); if (i < 0) throw Error("bad base58"); n = n * 58n + BigInt(i); }
@@ -71,6 +72,17 @@ async function verify(rec) {
     const key = await crypto.subtle.importKey("raw", b58(rec.signer), { name: "Ed25519" }, false, ["verify"]);
     all &= row("signature", await crypto.subtle.verify({ name: "Ed25519" }, key, b58(rec.signature), bytes), "ed25519 by " + rec.signer);
   } catch (e) { all &= row("signature", false, "this browser can't check Ed25519 (" + e.message + "); use intentlock-chain verify"); }
+  const att = JSON.parse(rec.record_canonical).attestation;
+  if (att && att.mode === "tdx") {
+    const acc = (await rpc("getAccountInfo", [att.attested_signer_pda, { encoding: "base64", commitment: "confirmed" }]) || {}).value;
+    const d = acc ? Uint8Array.from(atob(acc.data[0]), c => c.charCodeAt(0)) : new Uint8Array();
+    const ok = !!acc && acc.owner === VERIFIER && d.length === 154 && hex(d.slice(8, 40)) === hex(b58(rec.signer)) && d[40] === 5
+      && new DataView(d.buffer).getBigUint64(137, true) !== 0n;
+    all &= row("attested signer", ok, (ok ? "Intel TDX AttestedSignerAccount " : "no live TDX AttestedSignerAccount for this key at ") + att.attested_signer_pda);
+  } else {
+    const p = document.createElement("p"); p.textContent = "Signing key: " + (att ? att.label : "no attestation claimed");
+    document.getElementById("checks").append(p);
+  }
   const tx = rec.solana && rec.solana.tx;
   if (tx) {
     const t = await rpc("getTransaction", [tx, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]);
