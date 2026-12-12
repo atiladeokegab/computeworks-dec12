@@ -270,6 +270,8 @@ def test_chain_label_comes_from_the_genesis_hash_the_rpc_returns():
     ours = lambda m, p: "8Hfth3uPrtVJnhTsfsrV3kLNXGbsCJxsafZwE2Lmucyp"
     assert chain.chain_label(devnet).startswith("Solana devnet")
     assert chain.chain_label(ours).startswith("our own Solana validator, not devnet")
+    other = lambda m, p: "11111111111111111111111111111111"
+    assert chain.chain_label(other) == "custom/unknown chain (genesis 11111111111111111111111111111111)"
 
 
 def test_verify_prints_the_chain_it_read_not_devnet(tmp_path, monkeypatch, capsys):

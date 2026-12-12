@@ -115,13 +115,14 @@ def fetch(url: str, tries: int = 4) -> str:
 # The chain is named from the genesis hash the RPC returns, not from its URL or an env var.
 GENESIS_NAMES = {"EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG": "Solana devnet",
                  "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY": "Solana testnet",
-                 "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d": "Solana mainnet-beta"}
+                 "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d": "Solana mainnet-beta",
+                 "8Hfth3uPrtVJnhTsfsrV3kLNXGbsCJxsafZwE2Lmucyp": "our own Solana validator, not devnet"}   # the demo box's validator
 
 
 def chain_label(call=rpc) -> str:
-    """What the RPC actually serves: devnet, testnet or mainnet by genesis hash, else our own validator."""
+    """What the RPC actually serves, by genesis hash: devnet, testnet, mainnet or our demo validator; anything else is unknown."""
     genesis = call("getGenesisHash", [])
-    return f"{GENESIS_NAMES.get(genesis, 'our own Solana validator, not devnet')} (genesis {genesis})"
+    return f"{GENESIS_NAMES.get(genesis, 'custom/unknown chain')} (genesis {genesis})"
 
 
 def keygen(path: Path) -> Keypair:
