@@ -88,10 +88,10 @@
 <section class="hero">
   <div>
     <h1>Your agent only pays for the model it was sold.</h1>
-    <p class="go"><a class="btn" href="#part-1">Start the walkthrough</a> <a class="btn quiet film-link" href="https://atiladeokegab.github.io/computeworks-dec12/film/">Watch the 3-minute film</a></p>
+    <p class="go"><a class="btn" href="#watch">Watch it run &middot; 90 s, no clicks</a> <a class="next" href="#part-1">Start the walkthrough</a> <a class="next film-link" href="https://atiladeokegab.github.io/computeworks-dec12/film/">Watch the 3-minute film</a></p>
   </div>
-  <a class="stage" href="/arena" aria-label="Open the village replay">
-    <iframe id="live" src="/arena" title="The village replay, playing" tabindex="-1" loading="eager"></iframe>
+  <a class="stage" id="watch" href="/arena" aria-label="Open the village replay">
+    <iframe id="live" src="/arena.html?autoplay=1" title="The village replay, playing" tabindex="-1" loading="eager"></iframe>
   </a>
 </section>
 <section class="wrap film" aria-label="The film">
@@ -333,7 +333,7 @@ if (PAGES) { const o = $("other"); o.href = LIVE + "/"; o.textContent = "Live de
 // Wait for the arena's records (its REC) first: pressing Play before they load throws inside the arena.
 $("live").addEventListener("load", () => { let n = 0; const t = setInterval(() => { try {
   const w = $("live").contentWindow, b = w.document.getElementById("btn-play");
-  if (++n > 40 || !b) return clearInterval(t);
+  if (++n > 40 || !b || w.eval("typeof AUTO !== 'undefined' && AUTO")) return clearInterval(t);   // ?autoplay=1 arena starts itself
   if (w.eval("typeof REC !== 'undefined' && !!REC")) { clearInterval(t); b.click(); }
 } catch (e) { clearInterval(t); /* not same-origin: it shows the village still */ } }, 300); });
 function show(run) {
