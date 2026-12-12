@@ -77,7 +77,7 @@ async function trick(page) {
 }
 
 await card("open", 4, "ComputeWorks · Track 3 · backup recording", "PaidModel", "Your agent only pays for the model it was sold.");
-await card("story", 2.5, "Part 1", "The village, with the harness", "Three shops sell the same model. Only the real one gets paid.");
+await card("story", 3, "Part 1", "Without PaidModel, then with it", "Three shops sell the same model. Watch who gets paid.");
 await clip("story", story);
 await card("trick", 2.5, "Part 2", "Trick the agent", "A typed note tells the agent to pay a stranger. The guard stops it.");
 await clip("trick", trick);
