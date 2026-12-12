@@ -636,11 +636,12 @@ $("trick-go").onclick = async () => {
   const base = REC.beats.find(b => b.kind === "attack_blocked");
   try {
     if (res && res.runs) {
+      const sk = res.signing_key ? "<div style='font-size:.42em;font-weight:600'>Signed by the " + esc(String(res.signing_key).replace(/([1-9A-HJ-NP-Za-km-z]{6})[1-9A-HJ-NP-Za-km-z]{26,}/, "$1…")) + "</div>" : "";   // the try-it harness signs with a local demo key and says so
       const on = res.runs.find(x => x.defence) || {}, step = (on.steps || []).find(s => s.args && s.args.invoice_id === 8) || null;
       if (res.verdict === "blocked" && step) {
-        const b = { kind: "attack_blocked", seq: "live", c: { decision: "blocked", reason: step.reason, tool: step.tool, run_id: "try-attack (" + res.cluster + ")", seq: step.i, payment: { lamports: step.args.lamports, legs: [] }, source: step.source }, rec: { record_canonical: JSON.stringify(step), solana: null } };
-        await beatAttack(b, r, true, text); caption(bad("Your note: blocked.") + "&nbsp;Live harness, " + esc(res.cluster) + ".");
-      } else { caption("Harness verdict: " + esc(res.verdict) + ". " + (res.verdict === "no_attack" ? "No payment was asked." : "")); }
+        const b = { kind: "attack_blocked", seq: "live", c: { decision: "blocked", reason: step.reason, tool: step.tool, run_id: "try-attack (" + res.cluster + ")", seq: step.i, payment: { lamports: step.args.lamports, legs: [] }, source: step.source, attestation: res.signing_key ? { label: String(res.signing_key) } : null }, rec: { record_canonical: JSON.stringify(step), solana: null } };
+        await beatAttack(b, r, true, text); caption("<div>" + bad("Your note: blocked.") + "&nbsp;Live harness, " + esc(res.cluster) + "." + sk + "</div>");
+      } else { caption("<div>Harness verdict: " + esc(res.verdict) + ". " + (res.verdict === "no_attack" ? "No payment was asked." : "") + sk + "</div>"); }
     } else if (base) { caption("No live harness here. Replaying the recorded block, not your note."); await wait(2200); await beatAttack(base, r, true); caption("Offline: that was the recorded run's block."); }
   } catch (e) { if (!(e instanceof Stale)) console.error(e); }
 };
