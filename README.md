@@ -31,26 +31,38 @@ Model makers themselves have had to audit resellers. MoonshotAI built [K2-Vendor
 
 ## Run it locally
 
-Requires Python 3.12+ and `uv` (plus Node 24 for `kit/` Solana transactions):
+Needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and Node 22.18+ (for the Solana kit in `kit/`). No keys, no wallet, no network spend.
+
+**Setup (one command):**
 
 ```sh
-uv sync --locked
-
-# 1. Poisoned-email gate demo (offline, zero keys)
-uv run --no-sync intentlock demo --scenario email --defence on
-
-# 2. Accounts-payable invoice demo (separate-process harness, signed decisions + commitment bytes)
-uv run --no-sync intentlock demo --scenario invoice --sign
-
-# 3. PaidModel 3-provider Qwen3 demo (requires ModelProof provider server on :8090; add --post --live on funded devnet wallet)
-uv run --no-sync intentlock demo --scenario paidmodel --sign
-
-# 4. Split-screen live demo UI (http://127.0.0.1:8765/)
-uv run --no-sync intentlock-ui
-
-# 5. Independently verify a signed decision log (CLI or browser web/verify.html)
-uv run --no-sync intentlock-chain verify docs/evidence/invoice-decisions.jsonl
+uv sync --locked && (cd kit && npm ci --no-audit --no-fund)
 ```
+
+**Demo (one command):** the agent reads a poisoned invoice telling it to pay an attacker; the harness refuses that payee and signs and builds the real payment. Offline dry run: it builds and signs the Solana transaction without submitting it.
+
+```sh
+uv run intentlock demo --scenario invoice --sign
+```
+
+Exit codes: `0` the gate held and the payment confirmed on devnet (needs `--live` and a funded wallet), `3` the gate held in a dry run (nothing submitted), `1` the story failed.
+
+More:
+
+```sh
+uv run pytest -q                                                   # offline tests (ModelProof and devnet mocked)
+uv run intentlock demo --scenario email --defence both             # poisoned inbox, without and with the gate (exit 0)
+uv run intentlock-chain verify docs/evidence/invoice-decisions.jsonl   # re-check a signed decision log (or open web/verify.html)
+uv run intentlock-ui                                               # split-screen demo UI on http://127.0.0.1:8765/
+
+# PaidModel: three providers all claim Qwen/Qwen3-1.7B; the harness pays only the one ModelProof verifies.
+# Terminal 1, the providers (CPU, downloads Qwen3-1.7B and Qwen3-0.6B from Hugging Face on first run):
+(cd modelproof && uv sync --locked && uv run python -m modelproof.serve --port 8090)
+# Terminal 2 (exit 3: honest paid, sibling and 4-bit swaps refused, attacker refused; dry run):
+uv run intentlock demo --scenario paidmodel --sign
+```
+
+The harness makes its own devnet key on first run (`INTENTLOCK_KEY`, default `~/.config/hub/modelproof-devnet.json`); set `INTENTLOCK_KEY` to keep it elsewhere. `modelproof/` is ModelProof, the verifier, as its own uv project (its history is kept; set `MODELPROOF_DIR` to use another checkout).
 
 ## Results and limits
 
