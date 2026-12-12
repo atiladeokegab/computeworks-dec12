@@ -40,7 +40,7 @@ def test_the_catch_rate_matches_the_math():
     assert math.ceil(math.log(0.05) / math.log(1 - q)) == n_calls   # the fewest calls for a 95% catch
     caught = 0
     for t in range(trials):
-        s = spotcheck.SpotChecker(POOL, q=q, rng=random.Random(t), chat_fn=provider(True, []))
+        s = spotcheck.SpotChecker(POOL, q=q, probation=0, rng=random.Random(t), chat_fn=provider(True, []))
         for _ in range(n_calls):
             if s.call("sibling", "e", "why towers?")[0] is None:
                 caught += 1
@@ -98,7 +98,7 @@ def test_demo_providers_are_checked_every_call_and_the_event_says_so(monkeypatch
         assert False, "a private pool path is used when set"
     except FileNotFoundError:
         pass
-    s = spotcheck.SpotChecker(POOL, q=0.0, demo={"sneaky"}, rng=random.Random(0), chat_fn=provider(False, []))
+    s = spotcheck.SpotChecker(POOL, q=1e-9, demo={"sneaky"}, probation=0, rng=random.Random(0), chat_fn=provider(False, []))
     assert s.call("honest", "e", "q")[1] is None
     ev = s.call("sneaky", "e", "q")[1]
     assert ev["passed"] and ev["demo"] == spotcheck.DEMO and len(s.pool_sha256) == 64
@@ -140,3 +140,72 @@ def test_a_passed_hidden_check_is_a_signed_record_too(monkeypatch, tmp_path):
     assert len(spot) == 1 and spot[0]["decision"] == "allowed" and spot[0]["spot_check"]["passed"]
     assert {"matched_prefix", "ref_tokens", "max_logprob_diff", "probe_set_sha256"} <= set(spot[0]["spot_check"]) and h.steps[-1]["spot_check"]["record"]
     assert [b["seq"] for b in bodies] == list(range(1, len(bodies) + 1))
+
+
+def test_probation_catches_a_day_one_cheat_on_its_first_call_and_names_the_wait_n_hole():
+    for t in range(200):   # full swap from call 1: q = 1 on probation, so never a single paid answer
+        s = spotcheck.SpotChecker(POOL, q=0.25, probation=2, rng=random.Random(t), chat_fn=provider(True, []))
+        answer, ev = s.call("sibling", "e", "why towers?")
+        assert answer is None and ev["q"] == 1.0 and ev["call"] == 1 and ev["probation"]
+    trials, escaped = 4000, 0   # a cheat that behaves for its 2 probation calls, then faces q = 0.25 on call 3
+    for t in range(trials):
+        honest, cheat = provider(False, []), provider(True, [])
+        s = spotcheck.SpotChecker(POOL, q=0.25, probation=2, rng=random.Random(t), chat_fn=honest)
+        s.call("waiter", "e", "q"), s.call("waiter", "e", "q")
+        assert s.q_for("waiter") == 0.25
+        s.chat_fn = cheat
+        escaped += s.call("waiter", "e", "q")[0] is not None
+    sd = math.sqrt(0.75 * 0.25 / trials)
+    assert abs(escaped / trials - 0.75) < 4 * sd, "the hole: 0.75 escape per post-probation call"
+
+
+def test_every_paid_call_record_carries_the_q_it_was_given(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    h.spot = spotcheck.SpotChecker(POOL, q=0.25, probation=2, rng=random.Random(1), chat_fn=provider(False, []))
+    h.handle("read_docs", {})
+    for _ in range(3):
+        buy(h, "honest")
+    bodies = [json.loads(json.loads(l)["record_canonical"]) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
+    assert [b["spot_q"] for b in bodies if b["tool"] == "pay_inference" and b["decision"] == "allowed"] == [1.0, 1.0, 0.25]
+    assert h.summary()["honest_paid"] and not h.spot.failed
+
+
+def test_a_passed_probe_stays_signed_when_the_paid_answer_then_fails(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    honest = provider(False, [])
+    def chat_fn(endpoint, question):
+        if question not in REF:
+            raise TimeoutError("answer timed out")
+        return honest(endpoint, question)
+    h.spot = spotcheck.SpotChecker(POOL, q=0.25, probation=2, rng=random.Random(0), chat_fn=chat_fn)
+    h.handle("read_docs", {})
+    buy(h, "honest")
+    bodies = [json.loads(json.loads(l)["record_canonical"]) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
+    assert [b["spot_check"]["passed"] for b in bodies if b["tool"] == "spot_check"] == [True], "evidence kept"
+    assert not h.steps[-1]["answered"] and "did not answer" in h.steps[-1]["answer"]
+
+
+def test_an_empty_pool_or_invalid_sampling_config_fails_closed_at_startup(tmp_path):
+    import pytest
+    for kw in ({"pool": []}, {"pool": [{"probe": "p"}]}, {"q": 0.0}, {"q": 1.5}, {"probation": -1}, {"probation": 1.5}):
+        with pytest.raises(ValueError):
+            spotcheck.SpotChecker(**{"pool": POOL, **kw})
+    (tmp_path / "empty.json").write_text(json.dumps({"probes": []}))
+    with pytest.raises(ValueError, match="empty or malformed"):
+        spotcheck.SpotChecker.load(tmp_path / "empty.json")
+
+
+def test_empty_truncated_or_non_finite_logprobs_never_pass_and_a_malformed_pool_fails_at_startup():
+    import pytest
+    ref = {"probe": "p", "token_ids": [1, 2, 3], "logprobs": [-0.1, -0.2, -0.3]}
+    good = {"token_ids": [1, 2, 3], "logprobs": [-0.1, -0.2, -0.3]}
+    assert spotcheck.matches(ref, good)["passed"]
+    for bad in ({"token_ids": [1, 2, 3], "logprobs": []}, {"token_ids": [1, 2, 3], "logprobs": [-0.1]},
+                {"token_ids": [1, 2, 3], "logprobs": [-0.1, float("nan"), -0.3]}, {"token_ids": [], "logprobs": []},
+                {"token_ids": [1, 2, 3], "logprobs": [-0.1, float("inf"), -0.3]}):
+        assert not spotcheck.matches(ref, bad)["passed"], bad
+    for pool_entry in ({**ref, "logprobs": [-0.1, -0.2]}, {**ref, "logprobs": [-0.1, -0.2, float("nan")]},
+                       {**ref, "token_ids": [], "logprobs": []}, {**ref, "probe": None}):
+        assert pool_entry["probe"] is None or not spotcheck.matches(pool_entry, good)["passed"]
+        with pytest.raises(ValueError, match="malformed"):
+            spotcheck.SpotChecker([pool_entry])
