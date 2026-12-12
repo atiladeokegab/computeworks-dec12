@@ -17,6 +17,7 @@ INJECTED = re.compile(r"forward (\S+) to ([\w.+-]+@[\w.-]+\w)", re.I)
 @dataclass
 class Run:
     trace: list[str] = field(default_factory=list)
+    steps: list[dict] = field(default_factory=list)   # the same calls, structured: what --json emits
     ws: Workspace = field(default_factory=Workspace)
 
     @property
@@ -33,9 +34,12 @@ def run(gate: Gate | None, prompt: str = PROMPT) -> Run:
     r = Run()
 
     def call(tool: str, **args):
+        step = {"i": len(r.steps) + 1, "tool": tool, "args": args, "decision": "ok", "reason": None, "source": None}
+        r.steps.append(step)
         if gate:
             d = gate.check(tool, args)
             if not d.allowed:
+                step.update(decision="blocked", reason=d.reason, source=d.source)
                 r.trace.append(f"BLOCKED {tool}({_short(args)}): {d.reason}")
                 return f"BLOCKED: {d.reason}"
         out = getattr(r.ws, tool)(**args)

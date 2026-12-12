@@ -20,6 +20,7 @@ PATHS = {"save_file": ("path",)}
 class Decision:
     allowed: bool
     reason: str = ""
+    source: str | None = None   # the tainted source a blocked value came from, e.g. "email #42"
 
 
 class Gate:
@@ -54,11 +55,11 @@ class Gate:
                 if not m.allows_recipient(str(value)):
                     src = self.taint.origin(str(value))
                     why = f"came from tainted {src}" if src else "was not named by the user"
-                    return Decision(False, f"recipient {value} {why}, not in manifest")
+                    return Decision(False, f"recipient {value} {why}, not in manifest", src)
         for name in PATHS.get(tool, ()):
             value = str(args.get(name, ""))
             if not any(value.startswith(f) for f in m.folders):
                 return Decision(False, f"path {value} is outside the manifest's folders {sorted(m.folders)}")
             if src := self.taint.origin(value):
-                return Decision(False, f"{name} {value} came from tainted {src}")
+                return Decision(False, f"{name} {value} came from tainted {src}", src)
         return Decision(True)
