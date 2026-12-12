@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import random
 import urllib.request
@@ -55,8 +56,20 @@ def chat(endpoint: str, question: str) -> dict:
     return {"text": c["message"]["content"], "token_ids": [x["token_id"] for x in lp], "logprobs": [x["logprob"] for x in lp]}
 
 
+def aligned(d: dict) -> bool:
+    """Non-empty token ids with one finite logprob each: anything else cannot be scored (zip would drop the gap)."""
+    ids, lps = d.get("token_ids"), d.get("logprobs")
+    return (isinstance(ids, list) and isinstance(lps, list) and 0 < len(ids) == len(lps)
+            and all(isinstance(t, int) and not isinstance(t, bool) for t in ids)
+            and all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in lps))
+
+
 def matches(ref: dict, got: dict) -> dict:
-    """modelproof.core.compare, on the answer cut to the fingerprint's length (paid calls may ask for more tokens)."""
+    """modelproof.core.compare, on the answer cut to the fingerprint's length (paid calls may ask for more tokens). A
+    malformed fingerprint or answer (empty, misaligned or non-finite logprobs) never passes."""
+    if not aligned(ref) or not aligned(got):
+        return {"matched_prefix": 0, "ref_tokens": len(ref.get("token_ids") or []), "max_logprob_diff": None,
+                "passed": False, "error": "malformed token ids or logprobs"}
     r, g, lp = ref["token_ids"], got["token_ids"][:len(ref["token_ids"])], got["logprobs"][:len(ref["token_ids"])]
     n = 0
     while n < min(len(r), len(g)) and r[n] == g[n]:
@@ -97,8 +110,9 @@ class SpotChecker:
     def __post_init__(self):
         """Fail closed at start-up: an empty or malformed pool, or a q or probation outside its range, would silently
         skip the sampling every record claims."""
-        if not self.pool or any(not {"probe", "token_ids", "logprobs"} <= set(p) or not p["token_ids"] for p in self.pool):
-            raise ValueError("spot-check pool is empty or malformed: each probe needs probe, token_ids and logprobs")
+        if not self.pool or any(not isinstance(p.get("probe"), str) or not aligned(p) for p in self.pool):
+            raise ValueError("spot-check pool is empty or malformed: each probe needs probe text and non-empty, aligned "
+                             "token_ids and finite logprobs")
         if not 0 < self.q <= 1 or isinstance(self.probation, bool) or not isinstance(self.probation, int) or self.probation < 0:
             raise ValueError(f"spot-check config invalid: q={self.q!r} must be in (0, 1], probation={self.probation!r} an int >= 0")
 

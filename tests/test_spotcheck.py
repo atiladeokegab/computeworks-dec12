@@ -193,3 +193,19 @@ def test_an_empty_pool_or_invalid_sampling_config_fails_closed_at_startup(tmp_pa
     (tmp_path / "empty.json").write_text(json.dumps({"probes": []}))
     with pytest.raises(ValueError, match="empty or malformed"):
         spotcheck.SpotChecker.load(tmp_path / "empty.json")
+
+
+def test_empty_truncated_or_non_finite_logprobs_never_pass_and_a_malformed_pool_fails_at_startup():
+    import pytest
+    ref = {"probe": "p", "token_ids": [1, 2, 3], "logprobs": [-0.1, -0.2, -0.3]}
+    good = {"token_ids": [1, 2, 3], "logprobs": [-0.1, -0.2, -0.3]}
+    assert spotcheck.matches(ref, good)["passed"]
+    for bad in ({"token_ids": [1, 2, 3], "logprobs": []}, {"token_ids": [1, 2, 3], "logprobs": [-0.1]},
+                {"token_ids": [1, 2, 3], "logprobs": [-0.1, float("nan"), -0.3]}, {"token_ids": [], "logprobs": []},
+                {"token_ids": [1, 2, 3], "logprobs": [-0.1, float("inf"), -0.3]}):
+        assert not spotcheck.matches(ref, bad)["passed"], bad
+    for pool_entry in ({**ref, "logprobs": [-0.1, -0.2]}, {**ref, "logprobs": [-0.1, -0.2, float("nan")]},
+                       {**ref, "token_ids": [], "logprobs": []}, {**ref, "probe": None}):
+        assert pool_entry["probe"] is None or not spotcheck.matches(pool_entry, good)["passed"]
+        with pytest.raises(ValueError, match="malformed"):
+            spotcheck.SpotChecker([pool_entry])
