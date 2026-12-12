@@ -71,7 +71,15 @@ the token can still pay a listed payee up to the cap per message.
 
 ```
 cd signer && uv run python test_signer.py      # prints "signer policy OK"
+cd signer && uv run python test_hashsign.py    # prints "hashsign OK"
 ```
+
+`hashsign.py` is the signer for paygate. It is not deployed: the TD still runs `signer.py`. It gives every reply
+`signer.py` gives, byte for byte, and adds one thing. A signed canonical record also gets `record_sha256_signature`,
+an ed25519 signature over the record's 32-byte sha256, small enough for an Ed25519 precompile instruction in a
+transaction. `test_hashsign.py` runs both servers on loopback and checks that their replies match. It also checks that
+the new signature verifies over the hash and over nothing else, and that `signer.py` still has the measured sha256
+`b37b684a…`.
 
 It asserts these cases:
 
