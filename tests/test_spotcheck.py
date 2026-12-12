@@ -1,0 +1,91 @@
+"""Hidden spot checks: a provider that cheats only when it recognises ModelProof's verify requests passes verify, then is
+caught by a spot check inside a normal paid call; the honest provider is never refused."""
+import json
+import math
+import random
+
+from intentlock import chain, paidmodel, spotcheck
+from intentlock.gate import Gate
+from intentlock.manifest import plan
+from tests.test_paidmodel import P, buy, harness
+
+POOL = [{"probe": f"probe {i}?", "token_ids": [i, i + 1, 151645], "logprobs": [-0.1, -0.2, -0.01]} for i in range(64)]
+REF = {p["probe"]: p for p in POOL}
+CHEAP = {"text": "cheap", "token_ids": [7, 7, 7], "logprobs": [-1.0, -1.0, -1.0]}
+
+
+def provider(cheat: bool, seen: list):
+    """A fake endpoint seen as the request body. The cheat answers honestly only to ModelProof's verify shape
+    (max_tokens 24); every paid call has the harness's one shape, so a spot probe looks like any question."""
+    def chat_fn(endpoint, question):
+        b = spotcheck.body(question)
+        seen.append(b)
+        honest = not cheat or b["max_tokens"] == 24
+        if honest and question in REF:
+            return {"text": "ok", **{k: REF[question][k] for k in ("token_ids", "logprobs")}}
+        return {"text": "towers carry the cables", "token_ids": [1], "logprobs": [0.0]} if honest else CHEAP
+    return chat_fn
+
+
+def test_a_spot_probe_is_sent_exactly_like_a_user_question():
+    a, b = spotcheck.body("In one sentence: why do suspension bridges have towers?"), spotcheck.body(POOL[0]["probe"])
+    a["messages"], b["messages"] = None, None
+    assert a == b, "only the question text differs: no marker, same params"
+
+
+def test_the_catch_rate_matches_the_math():
+    """Caught within N calls with probability 1 - (1 - q)^N. q = 0.25, N = 11: 1 - 0.75^11 = 0.958."""
+    q, n_calls, trials = 0.25, 11, 4000
+    expect = 1 - (1 - q) ** n_calls
+    assert math.ceil(math.log(0.05) / math.log(1 - q)) == n_calls   # the fewest calls for a 95% catch
+    caught = 0
+    for t in range(trials):
+        s = spotcheck.SpotChecker(POOL, q=q, rng=random.Random(t), chat_fn=provider(True, []))
+        for _ in range(n_calls):
+            if s.call("sibling", "e", "why towers?")[0] is None:
+                caught += 1
+                break
+    sd = math.sqrt(expect * (1 - expect) / trials)
+    assert abs(caught / trials - expect) < 4 * sd, (caught / trials, expect)
+
+
+def test_the_honest_provider_is_never_refused():
+    s = spotcheck.SpotChecker(POOL, q=0.25, rng=random.Random(1), chat_fn=provider(False, []))
+    events = [s.call("honest", "e", "why towers?")[1] for _ in range(2000)]
+    checks = [e for e in events if e]
+    assert len(checks) > 400 and all(e["passed"] for e in checks) and not s.failed
+
+
+def test_a_cheat_that_passes_verify_is_caught_paid_no_more_and_recorded(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)   # fake_verify: honest says "same"; make sibling pass verify too
+    monkeypatch.setitem(__import__("tests.test_paidmodel", fromlist=["x"]).VERDICTS, "sibling", ("same", 0))
+    h.spot = spotcheck.SpotChecker(POOL, q=1.0, rng=random.Random(0), chat_fn=provider(True, []))
+    h.handle("read_docs", {})
+    out = buy(h, "sibling")
+    assert "result" in out and h.spot.failed == {"sibling"}
+    assert P["sibling"]["endpoint"] not in h.verdicts, "a failed spot check drops the cached verify pass"
+    ev = h.steps[-1]["spot_check"]
+    assert ev["event"] == "spot_check" and not ev["passed"] and ev["caption"] == "Hidden check failed: payments stopped"
+    h.bought.discard("sibling")   # even a second purchase the run would allow is refused
+    assert buy(h, "sibling")["blocked"] == f"BLOCKED: {spotcheck.REASON}" and len(h.paid) == 1
+    bodies = [json.loads(json.loads(l)["record_canonical"]) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
+    spot = [b for b in bodies if b["decision"] == "blocked" and b["reason"] == spotcheck.REASON]
+    assert len(spot) == 2 and ev["record"]["sha256"]
+
+
+def test_the_honest_provider_passes_its_spot_check_and_gets_its_answer(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    h.spot = spotcheck.SpotChecker(POOL, q=1.0, rng=random.Random(0), chat_fn=provider(False, []))
+    h.handle("read_docs", {})
+    assert "towers" in buy(h, "honest")["result"] and h.steps[-1]["spot_check"]["passed"] and not h.spot.failed
+
+
+def test_a_cached_verify_pass_does_not_skip_later_spot_checks(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    seen = []
+    h.spot = spotcheck.SpotChecker(POOL, q=1.0, rng=random.Random(0), chat_fn=provider(False, seen))
+    h.handle("read_docs", {})
+    buy(h, "honest")
+    h.bought.discard("honest")   # a second paid call with the verdict now cached
+    assert P["honest"]["endpoint"] in h.verdicts and "result" in buy(h, "honest")
+    assert [s.get("spot_check", {}).get("passed") for s in h.steps if s["tool"] == "pay_inference"] == [True, True]

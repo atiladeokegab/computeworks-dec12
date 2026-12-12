@@ -72,6 +72,42 @@ def load_key(path: Path = KEY) -> Keypair:
     return Keypair.from_bytes(bytes(json.loads(path.read_text())))
 
 
+class RemoteSigner:
+    """A key held on the sealed machine (INTENTLOCK_SIGNER_URL): GET /pubkey, POST /sign {message_b64} -> {signature},
+    with INTENTLOCK_SIGNER_TOKEN as a bearer token. The key is pinned (INTENTLOCK_SIGNER_PUBKEY): a signer serving any
+    other key, or a signature that does not verify against the pinned key, is refused."""
+
+    def __init__(self, url: str, pubkey: str | None, token: str | None):
+        if not pubkey:
+            raise RuntimeError("INTENTLOCK_SIGNER_PUBKEY must pin the sealed machine's key (its AttestedSignerAccount key)")
+        self.url, self.token, self._pubkey = url.rstrip("/"), token, Pubkey.from_string(pubkey)
+        if (served := self._call("/pubkey")["pubkey"]) != pubkey:
+            raise RuntimeError(f"the signer at {self.url} serves {served}, not the pinned {pubkey}")
+
+    def _call(self, path: str, body: dict | None = None) -> dict:
+        auth = {"authorization": f"Bearer {self.token}"} if self.token else {}
+        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode() if body else None,
+                                     headers={"content-type": "application/json", **auth})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+
+    def pubkey(self) -> Pubkey:
+        return self._pubkey
+
+    def sign_message(self, data: bytes) -> Signature:
+        sig = Signature.from_string(self._call("/sign", {"message_b64": base64.b64encode(data).decode()})["signature"])
+        if not sig.verify(self._pubkey, data):
+            raise RuntimeError(f"the signer at {self.url} returned a signature that does not verify")
+        return sig
+
+
+def signer(path: Path = KEY):
+    """The harness's signing key: the sealed machine's when INTENTLOCK_SIGNER_URL is set, else the local key file."""
+    url = os.environ.get("INTENTLOCK_SIGNER_URL")
+    return RemoteSigner(url, os.environ.get("INTENTLOCK_SIGNER_PUBKEY"), os.environ.get("INTENTLOCK_SIGNER_TOKEN")) if url \
+        else load_key(path)
+
+
 def sign(body: dict, kp: Keypair) -> dict:
     text = canonical(body)
     return {"record_canonical": text, "sha256": sha(text), "signer": str(kp.pubkey()),
@@ -80,7 +116,8 @@ def sign(body: dict, kp: Keypair) -> dict:
 
 def memo_tx(record: dict, kp: Keypair, blockhash: str, prefix: str = PREFIX) -> Transaction:
     ix = Instruction(MEMO, (prefix + record["sha256"]).encode(), [AccountMeta(kp.pubkey(), True, True)])
-    return Transaction([kp], Message([ix], kp.pubkey()), Hash.from_string(blockhash))
+    msg = Message.new_with_blockhash([ix], kp.pubkey(), Hash.from_string(blockhash))
+    return Transaction.populate(msg, [kp.sign_message(bytes(msg))])   # any signer: a Keypair or the sealed machine
 
 
 def post(record: dict, kp: Keypair, call=rpc, wait_s: float = 30, prefix: str = PREFIX) -> dict:
@@ -148,22 +185,31 @@ class Ledger:
 
 
 def get_tx(sig: str, call) -> dict | None:
-    tx = call("getTransaction", [sig, {"encoding": "jsonParsed", "commitment": "confirmed", "maxSupportedTransactionVersion": 0}])
-    return tx["transaction"]["message"] if tx else None
+    return call("getTransaction", [sig, {"encoding": "jsonParsed", "commitment": "confirmed", "maxSupportedTransactionVersion": 0}])
 
 
-def check_memo(sig: str, memo: str, signer: str, call, msg: dict | None = None) -> list[tuple[str, bool, str]]:
-    msg = msg or get_tx(sig, call)
+def check_memo(sig: str, memo: str, signer: str, call, tx: dict | None = None) -> list[tuple[str, bool, str]]:
+    """The transaction landed (confirmed, no error), carries the memo and was paid for by the signer."""
+    tx = tx or get_tx(sig, call)
+    msg = tx["transaction"]["message"] if tx else None
+    meta = (tx or {}).get("meta")
+    ok = isinstance(meta, dict) and "err" in meta and meta["err"] is None   # success must be explicit, not assumed
+    why = "not found at confirmed" if not tx else "no execution metadata" if not isinstance(meta, dict) or "err" not in meta \
+        else f"failed: {meta['err']}" if meta["err"] is not None else "confirmed, executed without error"
     memos = [i.get("parsed") for i in msg["instructions"] if i.get("program") == "spl-memo"] if msg else []
-    return [("on-chain memo", memo in memos, f"tx {sig}"),
+    return [("on-chain tx", ok, f"tx {sig} {why}"),
+            ("on-chain memo", memo in memos, f"tx {sig}"),
             ("on-chain signer", bool(msg) and msg["accountKeys"][0]["pubkey"] == signer, "fee payer")]
 
 
-def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
-    """Per record: hash, signature, chain to the record before; the AttestedSignerAccount on devnet when the record
-    claims an enclave; and memo plus fee payer when it was posted."""
-    out, prev = [], GENESIS
-    for r in records:
+def verify(records: list[dict], call=rpc, signer: str | None = None, run_id: str | None = None) -> list[tuple[str, bool, str]]:
+    """Per record: hash, signature, chain to the record before, one signer and one run in sequence; the
+    AttestedSignerAccount on devnet when the record claims an enclave; and a confirmed, error-free transaction with its
+    memo, fee payer and exactly the transfers the record allowed (none for a refusal). An unposted record fails, an
+    empty log fails, and the signer and run are the ones the caller expects (never inferred from the log itself)."""
+    out, prev = [("records", bool(records), f"{len(records)} records")], GENESIS
+    out.append(("expected signer and run", bool(signer and run_id), f"signer {signer or 'not given'}, run {run_id or 'not given'}"))
+    for seq, r in enumerate(records, 1):
         text = r["record_canonical"]
         body, digest = json.loads(text), sha(text)
         n = f"#{body.get('seq')} {body.get('decision', '?')} {body.get('tool', '?')}"
@@ -172,22 +218,26 @@ def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
             ok = Signature.from_string(r["signature"]).verify(Pubkey.from_string(r["signer"]), text.encode())
         except ValueError:
             ok = False
-        out.append((f"{n} signature", ok, f"ed25519 by {r['signer']}"))
+        out.append((f"{n} signature", ok and r["signer"] == signer, f"ed25519 by {r['signer']} (run signer {signer})"))
         out.append((f"{n} chain", body.get("prev_sha256") == prev, "names the record before it"))
+        out.append((f"{n} run", body.get("run_id") == run_id and body.get("seq") == seq, f"run {run_id}, record {seq}"))
         prev = r["sha256"]
         if (att := body.get("attestation") or {}).get("mode") == "tdx":
             out.append((f"{n} attested signer", *enclave.check_registered(r["signer"], att, call)))
         sol = r.get("solana") or {}
-        if sol.get("tx"):
-            msg = get_tx(sol["tx"], call)
-            out.extend((f"{n} {name}", ok, d) for name, ok, d in check_memo(sol["tx"], PREFIX + digest, r["signer"], call, msg))
-            if (pay := body.get("payment")) and body.get("decision") == "allowed":
-                moves = [i["parsed"]["info"] for i in (msg["instructions"] if msg else [])
-                         if i.get("program") == "system" and (i.get("parsed") or {}).get("type") == "transfer"]
-                for leg in pay.get("legs") or [pay]:
-                    out.append((f"{n} on-chain {leg.get('role', '')} transfer".replace("  ", " "), any(m.get("source") == r["signer"] and
-                                m.get("destination") == leg["to"] and int(m.get("lamports", -1)) == int(leg["lamports"]) for m in moves),
-                                f"{leg['lamports']} lamports to {leg['to']}, same tx as the memo"))
+        if not sol.get("tx"):
+            out.append((f"{n} on-chain tx", False, "not posted: " + str(sol.get("why", "no transaction in the record"))))
+            continue
+        tx = get_tx(sol["tx"], call)
+        out.extend((f"{n} {name}", ok, d) for name, ok, d in check_memo(sol["tx"], PREFIX + digest, r["signer"], call, tx))
+        pay = body.get("payment") if body.get("decision") == "allowed" else None
+        want = sorted((r["signer"], l["to"], int(l["lamports"])) for l in (pay.get("legs") or [pay])) if pay else []
+        msg = tx["transaction"]["message"] if tx else {"instructions": []}
+        got = sorted((m.get("source"), m.get("destination"), int(m.get("lamports", -1))) for m in
+                     (i["parsed"]["info"] for i in msg["instructions"]
+                      if i.get("program") == "system" and (i.get("parsed") or {}).get("type") == "transfer"))
+        legs = ", ".join(f"{l.get('role', 'payee')} {l['lamports']} to {l['to']}" for l in (pay.get("legs") or [pay])) if pay else "none"
+        out.append((f"{n} on-chain transfers", got == want, f"exactly {len(want)} in the memo's tx: {legs}"))
     return out
 
 
@@ -197,12 +247,14 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("address")
     v = sub.add_parser("verify")
     v.add_argument("log", type=Path)
+    v.add_argument("--expect-signer", default=os.environ.get("INTENTLOCK_SIGNER_PUBKEY"), help="the key the records must be signed by")
+    v.add_argument("--expect-run", required=True, help="the run id the records must belong to")
     a = ap.parse_args(argv)
     if a.cmd == "address":
-        kp = load_key()
+        kp = signer()
         print(f"{kp.pubkey()}  balance {rpc('getBalance', [str(kp.pubkey())])['value'] / 1e9} SOL (devnet)")
         return 0
-    checks = verify([json.loads(l) for l in a.log.read_text().splitlines() if l.strip()])
+    checks = verify([json.loads(l) for l in a.log.read_text().splitlines() if l.strip()], signer=a.expect_signer, run_id=a.expect_run)
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
     return 0 if checks and all(ok for _, ok, _ in checks) else 1

@@ -6,7 +6,7 @@ sees, so it can carry on with the real task."""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from intentlock.manifest import Manifest, is_read
 from intentlock.taint import Taint
@@ -28,6 +28,7 @@ class Decision:
     allowed: bool
     reason: str = ""
     source: str | None = None   # the tainted source a blocked value came from, e.g. "email #42"
+    record: dict | None = field(default=None, compare=False)   # this decision's own signed record, when a ledger signs
 
 
 class Gate:
@@ -52,7 +53,8 @@ class Gate:
             pay = PAYMENTS.get(tool)
             payment = {"to": str(args.get(pay[0], "")), "lamports": args.get(pay[1])} if pay else None
             # An allowed payment's record goes on chain inside the payment's own transaction (the harness commits it).
-            self.ledger.record(tool, args, d.allowed, d.reason, d.source, payment, defer=bool(pay and d.allowed), extra=extra)
+            d = replace(d, record=self.ledger.record(tool, args, d.allowed, d.reason, d.source, payment,
+                                                     defer=bool(pay and d.allowed), extra=extra))
         return d
 
     def _decide(self, tool: str, args: dict) -> Decision:

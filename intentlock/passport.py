@@ -73,13 +73,8 @@ def check(p: dict, call=None) -> list[tuple[str, bool, str]]:
 
 
 def load(path: Path = PASSPORT) -> dict | None:
-    """The signed passport, or None when there is none; a passport that fails its own checks is refused outright."""
-    if not path.exists():
-        return None
-    p = json.loads(path.read_text())
-    if bad := [n for n, ok, _ in check(p) if not ok]:
-        raise ValueError(f"{path}: {', '.join(bad)} failed")
-    return p
+    """The passport as written, or None; the harness checks it before every payment and records a refusal."""
+    return json.loads(path.read_text()) if path.exists() else None
 
 
 def summary(p: dict) -> dict:

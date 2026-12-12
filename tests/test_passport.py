@@ -23,6 +23,13 @@ def make(tmp_path, fp=FP):
     return kp, passport.sign(passport.build(kp.pubkey(), tmp_path / "ref.json", snap), kp)
 
 
+def pinned(monkeypatch, tmp_path):
+    kp, p = make(tmp_path)
+    for prov in paidmodel.PROVIDERS:
+        monkeypatch.setitem(prov, "passport_sha256", p["sha256"])
+    return kp, p
+
+
 def test_the_passport_is_signed_by_its_owner_and_names_the_weights_and_fingerprint(tmp_path):
     kp, p = make(tmp_path)
     body = json.loads(p["passport_canonical"])
@@ -34,15 +41,11 @@ def test_the_passport_is_signed_by_its_owner_and_names_the_weights_and_fingerpri
     assert not all(ok for _, ok, _ in passport.check(forged))
     assert not passport.check({**p, "signer": str(Keypair().pubkey())})[1][1], "signed by someone else"
     assert not all(ok for _, ok, _ in passport.check(p, call=lambda m, a: None)), "not registered on devnet"
-    path = tmp_path / "p.json"
-    path.write_text(json.dumps(forged))
-    with pytest.raises(ValueError, match="passport hash"):
-        passport.load(path)
 
 
 @pytest.mark.parametrize("measured, paid", [(FP, True), ("0" * 64, False)])
 def test_the_harness_pays_only_when_the_passports_fingerprint_was_the_one_checked(tmp_path, monkeypatch, measured, paid):
-    _, p = make(tmp_path)
+    _, p = pinned(monkeypatch, tmp_path)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(kb, "bridge", lambda op, **kw: {"ok": True, "tx": "SIG", "url": "u", "confirmation": {"status": "confirmed"},
                                                          "commitment": {"commitment": "c"}})
@@ -61,7 +64,7 @@ def test_the_harness_pays_only_when_the_passports_fingerprint_was_the_one_checke
 
 
 def test_an_allowed_call_pays_provider_model_owner_and_data_owner_in_one_tx_and_verify_checks_every_leg(tmp_path, monkeypatch):
-    kp_owner, p = make(tmp_path)
+    kp_owner, p = pinned(monkeypatch, tmp_path)
     monkeypatch.chdir(tmp_path)
     calls = []
     monkeypatch.setattr(kb, "bridge", lambda op, **kw: calls.append(kw) or {"ok": True, "tx": "SIG", "url": "u",
@@ -83,10 +86,36 @@ def test_an_allowed_call_pays_provider_model_owner_and_data_owner_in_one_tx_and_
     assert sum(l["lamports"] for l in legs) == paidmodel.PRICE and min(l["lamports"] for l in legs) >= 890_880, "rent minimum"
     assert calls[0]["legs"] == [{"to": l["to"], "lamports": l["lamports"]} for l in legs] and calls[0]["memo"].endswith(rec["sha256"])
 
-    def rpc(moves):
-        return lambda m, a: {"transaction": {"message": {"accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": [
+    def rpc(moves, err=None):
+        return lambda m, a: {"meta": {"err": err}, "transaction": {"message": {"accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": [
             *({"program": "system", "parsed": {"type": "transfer", "info": {"source": str(kp.pubkey()), "destination": l["to"],
                                                                             "lamports": l["lamports"]}}} for l in moves),
             {"program": "spl-memo", "parsed": f"intentlock:v1:{rec['sha256']}"}]}}}
-    assert all(ok for _, ok, _ in chain.verify([rec], call=rpc(legs)))
-    assert not all(ok for _, ok, _ in chain.verify([rec], call=rpc(legs[:2]))), "the data owner's leg is missing"
+    assert all(ok for _, ok, _ in chain.verify([rec], signer=str(kp.pubkey()), run_id="run", call=rpc(legs)))
+    assert not all(ok for _, ok, _ in chain.verify([rec], signer=str(kp.pubkey()), run_id="run", call=rpc(legs[:2]))), "the data owner's leg is missing"
+    assert not all(ok for _, ok, _ in chain.verify([rec], signer=str(kp.pubkey()), run_id="run", call=rpc([*legs, legs[0]]))), "an extra transfer"
+    assert not all(ok for _, ok, _ in chain.verify([rec], signer=str(kp.pubkey()), run_id="run", call=rpc([{**legs[1], "lamports": legs[1]["lamports"] - 1}, legs[0], legs[2]])))
+    failed = chain.verify([rec], signer=str(kp.pubkey()), run_id="run", call=rpc(legs, err={"InstructionError": [0, "Custom"]}))
+    assert [d for n, ok, d in failed if not ok] == ["tx SIG failed: {'InstructionError': [0, 'Custom']}"]
+
+
+def test_a_forged_passport_or_another_owner_wallet_is_not_paid_and_the_refusal_is_recorded(tmp_path, monkeypatch):
+    kp_owner, p = pinned(monkeypatch, tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(kb, "bridge", lambda op, **kw: pytest.fail("no payment may be built"))
+    body = json.loads(p["passport_canonical"])
+    thief = str(Keypair().pubkey())
+    forged = {**p, "passport_canonical": json.dumps({**body, "owner": thief}, sort_keys=True, separators=(",", ":"))}
+
+    def fake_verify(endpoint, evidence):
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}}))
+        return {"verdict": "same", "exit_code": 0, "evidence_path": str(evidence)}
+    for bad in (forged, {**p, "signature": str(Keypair().sign_message(b"x"))}):
+        led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64)
+        h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "x", passport=bad)
+        prov = paidmodel.PROVIDERS[0]
+        out = h.handle("pay_inference", {"provider": "honest", "endpoint": prov["endpoint"], "claimed_model": paidmodel.CLAIMED,
+                                         "to": prov["wallet"], "lamports": paidmodel.PRICE, "question": "q"})
+        assert "BLOCKED" in out["blocked"] and not h.paid
+        rec = json.loads(json.loads((tmp_path / "r.jsonl").read_text().splitlines()[0])["record_canonical"])
+        assert rec["decision"] == "blocked" and "fails its own check" in rec["reason"] and "payment" in rec

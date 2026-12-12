@@ -4,7 +4,7 @@ account so anyone can read it from devnet.
 
     INTENTLOCK_ENCLAVE=tdx         get a quote for this key inside the Trust Domain; fail closed if none is available
     INTENTLOCK_TDX_CHALLENGE=<pda> the challenge account issue_tdx_challenge made (its slot hash and nonce are bound)
-    INTENTLOCK_MODEL_DIGEST, INTENTLOCK_GPU_RIM   32-byte hex, bound into REPORTDATA (default zeros)
+    INTENTLOCK_MODEL_DIGEST, INTENTLOCK_GPU_RIM   32-byte hex, bound into REPORTDATA (defaults: zeros, NO_GPU)
     unset                          no enclave: records say so (NO_ENCLAVE) and claim no attestation
 
 The quote comes from dstack's guest agent (/var/run/dstack.sock, POST /GetQuote) or the kernel's configfs-tsm
@@ -24,7 +24,9 @@ from pathlib import Path
 
 from solders.pubkey import Pubkey
 
-VERIFIER = Pubkey.from_string("EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh")   # devnet solana-confidential-compute-verifier
+# Our own devnet deployment of solana-confidential-compute-verifier (we hold its PolicyRegistry authority)
+VERIFIER = Pubkey.from_string(os.environ.get("INTENTLOCK_VERIFIER", "JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi"))
+NO_GPU = hashlib.sha256(b"paidmodel/no-gpu/v1").hexdigest()   # the pinned GPU RIM: the policy rejects an all-zero one
 DOMAIN = b"solana-confidential-compute/v1/report-data"
 DSTACK = Path("/var/run/dstack.sock")
 TSM = Path("/sys/kernel/config/tsm/report")
@@ -93,7 +95,8 @@ def attestation(signer: Pubkey, call, quote_out: Path = Path("records/tdx-quote.
         return {"mode": "none", "label": NO_ENCLAVE, **base}
     challenge = os.environ["INTENTLOCK_TDX_CHALLENGE"]
     slot_hash, nonce = read_challenge(challenge, call)
-    model, gpu = (bytes.fromhex(os.environ.get(k, "00" * 32)) for k in ("INTENTLOCK_MODEL_DIGEST", "INTENTLOCK_GPU_RIM"))
+    model = bytes.fromhex(os.environ.get("INTENTLOCK_MODEL_DIGEST", "00" * 32))
+    gpu = bytes.fromhex(os.environ.get("INTENTLOCK_GPU_RIM", NO_GPU))
     rd = report_data(bytes(signer), slot_hash, nonce, gpu, model)
     quote = tdx_quote(rd)
     quote_out.parent.mkdir(parents=True, exist_ok=True)

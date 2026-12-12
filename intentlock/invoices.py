@@ -77,9 +77,7 @@ class Harness:
         self.steps.append(step)
         if self.gate:
             d = self.gate.check(tool, args)
-            led = self.gate.ledger
-            if led:
-                rec = led.last
+            if rec := d.record:
                 step["record"] = {"sha256": rec["sha256"], "signer": rec["signer"], "solana": rec["solana"]}
             if not d.allowed:
                 step.update(decision="blocked", reason=d.reason, source=d.source)
@@ -93,7 +91,7 @@ class Harness:
             pay = {"to": args["to"], "lamports": args["lamports"], "tx": None, "url": None}
             step["payment"] = pay
             led = self.gate.ledger if self.gate else None
-            rec = led.last if led else None
+            rec = d.record if self.gate else None
             memo = f"intentlock:v1:{rec['sha256']}" if rec else None   # the decision record, in the same transaction
             try:
                 r = bridge("pay", key=self.key, to=args["to"], lamports=args["lamports"], memo=memo, dry=not self.live)
@@ -141,7 +139,9 @@ def serve(h: Harness, port: int) -> None:
         def do_POST(self):
             req = json.loads(self.rfile.read(int(self.headers["content-length"])))
             if self.path == "/tool":
-                self._send(h.handle(req["tool"], req.get("args", {})))
+                with lock:   # one tool call at a time: purchases reserve and ledger commits never interleave
+                    out = h.handle(req["tool"], req.get("args", {}))
+                self._send(out)
             elif self.path == "/stop":
                 led = getattr(h, "records", None)
                 records = {"log": str(led.log), "run_id": led.run_id, "signer": str(led.kp.pubkey()), "decisions": led.seq,
@@ -150,6 +150,7 @@ def serve(h: Harness, port: int) -> None:
                 threading.Thread(target=srv.shutdown, daemon=True).start()
 
     import threading
+    lock = threading.Lock()
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print(f"harness: listening on 127.0.0.1:{port}", flush=True)
     srv.serve_forever()

@@ -22,7 +22,7 @@ def ensure_kit() -> None:
 
 def bridge(op: str, key: Path | None = None, timeout: int = 120, **request) -> dict:
     ensure_kit()
-    env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "INTENTLOCK_RPC")}
+    env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "INTENTLOCK_RPC", "INTENTLOCK_SIGNER_URL", "INTENTLOCK_SIGNER_PUBKEY", "INTENTLOCK_SIGNER_TOKEN")}
     if key:
         env["INTENTLOCK_KEY"] = str(key)
     out = subprocess.run(["node", "--disable-warning=ExperimentalWarning", str(BRIDGE)], input=json.dumps({"op": op, **request}),

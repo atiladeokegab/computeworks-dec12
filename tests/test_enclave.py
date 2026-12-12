@@ -65,14 +65,14 @@ def test_without_an_enclave_every_record_says_so_and_names_the_keys_pda(tmp_path
     atts = [json.loads(r["record_canonical"])["attestation"] for r in recs]
     assert all(a == atts[0] for a in atts) and atts[0]["mode"] == "none" and atts[0]["label"] == enclave.NO_ENCLAVE
     assert atts[0]["attested_signer_pda"] == str(enclave.signer_pda(kp.pubkey())) and atts[0]["signer"] == str(kp.pubkey())
-    assert all(ok for _, ok, _ in chain.verify(recs, call=None)), "no claim, no devnet lookup"
+    assert all(ok for n, ok, _ in chain.verify(recs, call=None, signer=str(kp.pubkey()), run_id="run-1") if "on-chain" not in n), "no claim, no devnet lookup"
 
 
 def test_a_tdx_claim_passes_only_with_a_live_tdx_account_for_that_key(tmp_path):
     kp = Keypair()
     att = {"mode": "tdx", "signer": str(kp.pubkey()), "attested_signer_pda": str(enclave.signer_pda(kp.pubkey()))}
     recs = records(tmp_path, kp, att)
-    verdict = lambda acc: all(ok for _, ok, _ in chain.verify(recs, call=lambda m, p: acc))
+    verdict = lambda acc: all(ok for n, ok, _ in chain.verify(recs, call=lambda m, p: acc, signer=str(kp.pubkey()), run_id="run-1") if "on-chain" not in n)
     assert verdict(account(signer_account(kp.pubkey())))
     assert not verdict({"value": None}), "never registered"
     assert not verdict(account(signer_account(Keypair().pubkey()))), "another key's account"
@@ -89,7 +89,8 @@ def test_tdx_mode_binds_the_key_and_the_challenge_into_the_quote(tmp_path, monke
     challenge = bytes(8) + bytes([5]) + bytes(8) + SLOT_HASH + NONCE + bytes(9)
     kp = Keypair()
     att = enclave.attestation(kp.pubkey(), lambda m, p: account(challenge), tmp_path / "q.bin")
-    rd = enclave.report_data(bytes(kp.pubkey()), SLOT_HASH, NONCE)
+    rd = enclave.report_data(bytes(kp.pubkey()), SLOT_HASH, NONCE, bytes.fromhex(enclave.NO_GPU))
+    assert att["gpu_rim"] == enclave.NO_GPU != "00" * 32
     assert seen == [{"report_data": rd.hex()}] and att["report_data"] == rd.hex() and (tmp_path / "q.bin").read_bytes() == QUOTE
     assert att["mode"] == "tdx" and att["attested_signer_pda"] == str(enclave.signer_pda(kp.pubkey()))
     assert rd != enclave.report_data(bytes(Keypair().pubkey()), SLOT_HASH, NONCE) != enclave.report_data(bytes(kp.pubkey()), SLOT_HASH, NONCE[::-1])
