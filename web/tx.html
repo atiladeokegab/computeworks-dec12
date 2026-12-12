@@ -99,7 +99,6 @@ async function showRun(run) {
     el("td", (r.decision === "allowed" ? "allowed " : "blocked ") + r.tool + (r.spot_failed ? " (hidden check failed)" : ""), { class: r.decision === "allowed" && !r.spot_failed ? "ok" : "bad" }),
     el("td", r.provider || "-"), el("td", r.lamports ? X.sol(r.lamports) : "0", { class: "num" }), add(el("td"), r.tx ? txLink(r.tx, R.run, true) : el("span", "not posted", { class: "dim" }))));
   out.appendChild(add(el("div", null, { class: "scroll" }), t));
-  if (R.passport && R.passport.registered_tx) add(out, add(el("p"), "Model passport (" + R.passport.model_id + ") registered in ", txLink(R.passport.registered_tx, R.run), "."));
   const a = R.attestation;
   if (a && a.attested_signer_pda) {
     let acc = null, src = "live";
