@@ -16,7 +16,7 @@ rm -rf site && mkdir -p site
 copy zeus/arena web site && cp -a site/web/. site/ && rm -rf site/web   # arena.html with its assets/, scripts and traces/; verify.html is replaced below
 rm -f site/demo.html         # needs the local intentlock-ui server
 copy hephaestus/docs docs/deck site
-copy devin2/chain web/verify.html site
+copy zeus/verifyjs web/verify.html site   # works over plain http too (pure-JS SHA-256/Ed25519)
 copy devin2/chain records site
 copy zeus/evidence docs/evidence site
 cp docs/paidmodel.html site/   # this branch owns it
@@ -36,7 +36,7 @@ cat > site/index.html <<EOF
 <p>An agent that pays for AI inference per call on Solana devnet, and only pays when it can check it got the model it paid for.</p>
 <ul>
 <li><a href="arena.html">Arena</a>: plays a real recorded, signed run.</li>
-<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the arena running against our harness (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the arena running against our harness, and <a href="http://136.71.64.250:8080/verify.html">verify its latest run there</a>, on-chain checks included (live until 18:30 today; own Solana validator, not devnet).</li>
 <li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a></li>
 <li><a href="evidence/solana.html">Solana evidence</a>: every decision of the signed run, with its transaction and memo ($CLUSTER).</li>
 <li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN">Verify a real signed run</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain. Its transactions went to: <b>$CLUSTER</b>, so the public page cannot see them (on-chain rows show "not found"). Or <a href="verify.html">paste your own record</a>.</li>
@@ -48,7 +48,7 @@ EOF
 
 # Secret scan: refuse to publish keys, .env files or keypair JSON (public wallet addresses are fine).
 bad=$(find site -iname '.env*' -o -iname '*keypair*' -o -iname 'id.json' -o -iname '*.pem' -o -iname '*.key')
-pat='-----BEGIN [A-Z ]*PRIVATE KEY|\bsd_[A-Za-z0-9]{8,}|sk-ant-|\bsk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|\[ *([0-9]{1,3}, *){63}[0-9]{1,3} *\]|secret_?key|private_?key'
-hits=$(grep -rniEo -e "$pat" site; rc=$?; [ $rc -le 1 ] || echo "grep error $rc")
+pat='-----BEGIN [A-Z ]*PRIVATE KEY|\bsd_[A-Za-z0-9]{8,}|sk-ant-|\bsk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|\[ *([0-9]{1,3}, *){63}[0-9]{1,3} *\]|(secret_?key|private_?key)["'\'']? *[:=] *["'\''[]'   # a key name followed by a literal value, not tweetnacl's {secretKey:n}
+hits=$(grep -rniEo -e "$pat" site | grep -vE ':\[106, *9, *230, *103, *243, *188, *201, *8,'; rc=${PIPESTATUS[0]}; [ $rc -le 1 ] || echo "grep error $rc")   # 106,9,230,103,... is the public SHA-512 IV in verify.html's inlined tweetnacl
 if [ -n "$bad$hits" ]; then echo "SECRET SCAN FAILED:" >&2; echo "$bad" >&2; echo "$hits" >&2; exit 2; fi
 echo "secret scan clean"; cat site/SOURCES.txt
