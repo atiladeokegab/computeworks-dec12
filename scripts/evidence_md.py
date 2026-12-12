@@ -115,8 +115,11 @@ def md(rows, log, dev_rows, dev_log, note: str | None = None, passport_tx: str |
                       for row in table(dev_rows, True)]
             lines += ["", "```bash", verify_cmd(dev_rows, dev_log, True), "```"]
         else:
-            lines += ["> **DEVNET SLOT (pending):** devnet run not yet made (no devnet SOL). Regenerate with "
-                      "`uv run python scripts/evidence_md.py <this log> --devnet docs/evidence/<devnet run>.jsonl`."]
+            lines += ["> **Official devnet route:** our sealed key transacts with the official devnet verifier `EKfH…` "
+                      f"(issue_tdx_challenge, success, sig [51Hc8N…]({EXPLORER.format("51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr")})); "
+                      "the official consumer `A5cS…` refuses it "
+                      f"(IncorrectProgramId, sig [DDpLvr…]({EXPLORER.format("DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe")})) "
+                      "until the organisers add a TDX policy. Our runs are on our own Solana validator, not devnet."]
     return "\n".join(lines) + "\n"
 
 
