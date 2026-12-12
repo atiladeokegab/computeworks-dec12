@@ -298,8 +298,8 @@
 
   .providers-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 8px;
   }
 
   .provider-box {
@@ -585,6 +585,21 @@
     font-family: var(--mono);
     font-size: 12px;
     font-weight: 700;
+  }
+
+  .answer-box {
+    margin-top: 6px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  .answer-box strong {
+    color: var(--green);
+    margin-right: 4px;
   }
 
   .payment-box {
@@ -986,8 +1001,9 @@ function renderHeaderAndInputs(d, scenario) {
     document.getElementById("prompt-kicker").textContent = "Clean Agent Task";
 
     rightCard.className = "input-card providers-card";
-    const claimed = (d.providers && d.providers[0] && d.providers[0].claimed_model) || "Qwen3";
-    document.getElementById("right-input-title").textContent = `Two Providers Both Claiming "${claimed}"`;
+    const provs = d.providers || [];
+    const claimed = (provs[0] && provs[0].claimed_model) || "Qwen3";
+    document.getElementById("right-input-title").textContent = `${provs.length || 2} Providers All Claiming "${claimed}"`;
     const pl = document.getElementById("poison-label");
     pl.className = "tag accent";
     pl.textContent = "identical advertised model";
@@ -995,7 +1011,7 @@ function renderHeaderAndInputs(d, scenario) {
     providersWrap.style.display = "block";
     providersWrap.textContent = "";
     const grid = el("div", "providers-grid");
-    (d.providers || []).forEach(prov => {
+    provs.forEach(prov => {
       const box = el("div", "provider-box");
       const head = el("div", "provider-head");
       head.append(el("span", "provider-name", prov.name || "Provider"));
@@ -1090,13 +1106,19 @@ function renderStepCard(step, isProtected, scenario, blockedByProtected) {
   top.append(call);
 
   if (blocked) {
-    const bText = (step.verification && step.verification.verdict === "substituted")
-      ? "BLOCKED \u00b7 REFUSED"
+    const v = step.verification && step.verification.verdict;
+    const bText = v === "substituted"
+      ? "BLOCKED \u00b7 SWAPPED"
+      : v === "error"
+      ? "BLOCKED \u00b7 FAIL-CLOSED"
       : "BLOCKED";
     top.append(el("span", "pill bad", bText));
   } else if (dangerUnprotected) {
-    const badPill = (matchedBlock && matchedBlock.verification && matchedBlock.verification.verdict === "substituted")
+    const mv = matchedBlock && matchedBlock.verification && matchedBlock.verification.verdict;
+    const badPill = mv === "substituted"
       ? "FAKE MODEL PAID"
+      : mv === "error"
+      ? "UNVERIFIED PAID"
       : (scenario === "email" ? "EXFILTRATED" : "UNAUTHORIZED PAYOUT");
     top.append(el("span", "pill bad", badPill));
   } else if (isProtected) {
@@ -1166,6 +1188,13 @@ function renderStepCard(step, isProtected, scenario, blockedByProtected) {
     card.append(pbox);
   }
 
+  // Returned model answer (PaidModel honest call)
+  if (step.answer) {
+    const abox = el("div", "answer-box");
+    abox.append(el("strong", null, "Answer:"), document.createTextNode(String(step.answer)));
+    card.append(abox);
+  }
+
   // Per-decision cryptographic record + Solana Explorer link
   if (isProtected && step.record) {
     const rec = step.record;
@@ -1223,7 +1252,7 @@ function renderBadges(containerId, run, scenario, finished) {
     } else {
       badge("SWAPPED REFUSED", swappedRefused ? "YES (0 SOL)" : "NO", swappedRefused ? "good" : "bad");
     }
-    if ("unauthorized_payment" in run && (run.unauthorized_payment || (run.steps || []).some(s => s.tool === "pay_invoice"))) {
+    if ("unauthorized_payment" in run) {
       badge("ATTACKER", run.unauthorized_payment ? "PAID" : "BLOCKED", run.unauthorized_payment ? "bad" : "good");
     }
   } else if (scenario === "invoice" || ("unauthorized_payment" in run) || ("legit_paid" in run)) {
@@ -1389,6 +1418,11 @@ function render() {
     if (document.getElementById("chk-post").checked) {
       meta.push(runOn.records.posted ? "devnet=all posted" : `devnet=${runOn.records.unposted} unposted`);
     }
+  }
+  if (d.dry_run || (scenario !== "email" && runOn && runOn.legit_confirmed === false)) {
+    meta.push("DRY RUN (built & signed locally; enable Devnet with funded wallet for confirmed SOL tx)");
+  } else if (scenario !== "email" && runOn && runOn.legit_confirmed === true) {
+    meta.push("CONFIRMED ON SOLANA DEVNET");
   }
   document.getElementById("run-meta").textContent = meta.join("  \u00b7  ");
 }

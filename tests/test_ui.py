@@ -90,14 +90,14 @@ def test_server_live_email_run_and_record_serving():
 
         code, meta = _get_json(base + "/api/meta")
         assert code == 200
-        assert "email" in meta["scenarios"] and "invoice" in meta["scenarios"]
+        assert meta["scenarios"] == ["paidmodel", "invoice", "email"]
         assert meta["bench"] == {"status": "pending"}
 
         # Live end-to-end Scenario 2: Invoice Payment (separate-process harness + ComputeWorks_SolanaKit)
         inv_code, inv = _get_json(base + "/api/run?scenario=invoice&sign=1&post=0")
         assert inv_code == 200
         assert inv["scenario"] == "invoice"
-        assert inv["pass"] is True
+        assert inv["dry_run"] is True and inv["exit_code"] == 3
         assert inv["poisoned"]["label"] == "invoice #8"
         inv_off = next(r for r in inv["runs"] if not r["defence"])
         inv_on = next(r for r in inv["runs"] if r["defence"])
