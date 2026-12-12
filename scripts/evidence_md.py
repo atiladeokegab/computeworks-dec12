@@ -84,7 +84,8 @@ def md(rows, log, dev_rows, dev_log, note: str | None = None, passport_tx: str |
     if att.get("label"):
         lines += [f"Signer attestation ({att.get('mode')}): {att['label']}"
                   + (f"; AttestedSignerAccount `{att['attested_signer_pda']}`, verifier program `{att.get('verifier_program')}`"
-                     if att.get("attested_signer_pda") else "") + ".", ""]
+                     if att.get("attested_signer_pda") else "") + ".", "",
+                  "On-chain enforcement: the [paygate program](paygate.html) pays only for an attested, signed, allowlisted record.", ""]
     if pp:
         lines += ["## Model passport", "",
                   f"- model `{pp['model_id']}`, owner `{pp['owner']}`, passport sha256 `{pp['sha256']}`",

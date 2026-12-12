@@ -3,6 +3,7 @@
 <p><strong>Chain: own Solana validator (solana-test-validator 4.4.2), not devnet: devnet faucets were closed on event day; devnet run added if SOL arrives.</strong></p>
 <p>Every decision the harness made is signed by <code>4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62</code> and recorded on chain: an allowed payment is one transaction carrying the three transfer legs and the record&#x27;s hash as a memo; a refusal is a memo-only transaction (nothing transferred). Log: <a href="20261212T140608Z-paidmodel-704707.jsonl"><code>docs/evidence/20261212T140608Z-paidmodel-704707.jsonl</code></a>.</p>
 <p>Signer attestation (tdx): Intel TDX: key born in the sealed machine and enrolled; verify reads its AttestedSignerAccount; AttestedSignerAccount <code>9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R</code>, verifier program <code>JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi</code>.</p>
+<p>On-chain enforcement: the <a href="paygate.html">paygate program</a> pays only for an attested, signed, allowlisted record.</p>
 <h2>Model passport</h2>
 <ul><li>model <code>Qwen/Qwen3-1.7B</code>, owner <code>EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF</code>, passport sha256 <code>d5080b4c16a632111759bbef1ccac2d5e025e2c52635a30d3d2dfc56ae529e41</code></li>
 <li>registration tx: <code>4rXiL2xE5a9ieA1jgaa51okFgvydCeV8WUPV3tc3PVGRWHYQAKysp1goAKCXyn4Qs3WzrT8bc8Czq1JtHUF9h88p</code> (re-registered on the current ledger; the records name the first registration, since pruned)</li></ul>

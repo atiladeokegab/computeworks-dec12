@@ -6,6 +6,8 @@ Every decision the harness made is signed by `4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3p
 
 Signer attestation (tdx): Intel TDX: key born in the sealed machine and enrolled; verify reads its AttestedSignerAccount; AttestedSignerAccount `9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R`, verifier program `JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi`.
 
+On-chain enforcement: the [paygate program](paygate.html) pays only for an attested, signed, allowlisted record.
+
 ## Model passport
 
 - model `Qwen/Qwen3-1.7B`, owner `EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF`, passport sha256 `d5080b4c16a632111759bbef1ccac2d5e025e2c52635a30d3d2dfc56ae529e41`
