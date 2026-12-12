@@ -16,33 +16,35 @@ Superteam Earn, ComputeWorks hackathon, Track 3 (confidential compute on Solana)
 
 ## How it fits together
 
-C4 view: people and outside systems in grey, PaidModel's own parts in blue.
+C4 view (context and containers): people in dark blue, PaidModel's own parts in blue, outside systems in grey.
 
 ```mermaid
-flowchart LR
+flowchart TB
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef box fill:#1168bd,stroke:#0b4884,color:#fff
   classDef ext fill:#8a8a8a,stroke:#6b6b6b,color:#fff
 
-  ada["<b>Ada's support agent</b><br/>[person's software]<br/>wants model answers, pays per call"]:::person
-  shops["<b>GPU shops</b><br/>[external systems]<br/>each claims to serve Qwen3-1.7B"]:::ext
-  owner["<b>Model owner</b><br/>[person]<br/>signs the model passport"]:::person
-  dataowner["<b>Data owner</b><br/>[person]<br/>paid for the training data"]:::person
+  ada["<b>Ada's support agent</b><br/>pays per model answer"]:::person
 
   subgraph pm["PaidModel"]
-    harness["<b>IntentLock harness</b><br/>[container: Python]<br/>holds the wallet, approves payees and caps"]:::box
-    checker["<b>ModelProof checker</b><br/>[container: Python]<br/>hidden-probe fingerprint, before and after paying"]:::box
-    signer["<b>Sealed signer</b><br/>[container: Intel TDX machine]<br/>signs decisions; pays only approved payees"]:::box
-    verify["<b>Verify page and CLI</b><br/>[container: browser JS, Python]<br/>anyone re-checks every record"]:::box
+    harness["<b>IntentLock harness</b><br/>holds the wallet;<br/>approved payees and caps"]:::box
+    checker["<b>ModelProof checker</b><br/>hidden-probe fingerprint"]:::box
+    signer["<b>Sealed signer</b><br/>Intel TDX machine;<br/>signs every decision"]:::box
+    verify["<b>Verify page and CLI</b><br/>anyone re-checks records"]:::box
   end
+
+  shops["<b>GPU shops</b><br/>each claims Qwen3-1.7B"]:::ext
 
   subgraph sol["Our own Solana validator, not devnet"]
-    attest["<b>Attestation program JfLi...</b><br/>account 9arXR... says the key is sealed"]:::ext
-    tx["<b>One transaction per paid call</b><br/>3-way split plus the signed decision"]:::ext
+    attest["<b>Attestation account 9arXR...</b><br/>program JfLi...: the key is sealed"]:::ext
+    tx["<b>One transaction per paid call</b><br/>3-way split + signed decision"]:::ext
   end
 
+  owner["<b>Model owner</b><br/>signed the model passport"]:::person
+  dataowner["<b>Data owner</b><br/>supplied the training data"]:::person
+
   ada -->|"asks for an answer"| harness
-  harness -->|"is this the real model?"| checker
+  harness -->|"real model?"| checker
   checker -->|"hidden probes"| shops
   harness -->|"sign and pay"| signer
   signer -->|"posts"| tx
@@ -52,6 +54,9 @@ flowchart LR
   tx -->|"10%"| dataowner
   verify -->|"reads"| tx
   verify -->|"reads"| attest
+
+  style pm fill:#eef4fb,stroke:#1168bd
+  style sol fill:#f3f3f3,stroke:#8a8a8a
 ```
 
 ## Results
