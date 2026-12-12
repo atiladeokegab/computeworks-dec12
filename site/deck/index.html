@@ -294,13 +294,15 @@
 
 
   <!-- C3 · Judging criterion: Originality -->
-  <section class="slide" data-notes="Originality: not an allowlist; the payment itself is conditional on proof of the model.">
+  <section class="slide" data-notes="Originality: not an allowlist of hosts. Both shops have the same sign; hidden probes find the model inside, and the payment itself waits for that proof.">
     <p class="kicker">Judging criterion 03 / 05 · Originality</p>
-    <h2 class="title">Pay only if the model is proven.</h2>
-    <div class="shot" style="width:1100px;height:768px;position:absolute;left:120px;top:250px"><img src="img/testing.png" alt="" style="width:5176px;transform:translate(-1601px,-194px)"></div>
-    <p class="abs t-body" style="left:1280px;top:250px;width:520px;color:var(--ink)">Hidden probes fingerprint the model before the money moves.</p>
-    <p class="abs t-body" style="left:1280px;top:400px;width:520px;color:var(--body)">The decision rides inside the payment, signed by a sealed key.</p>
-    <p class="src">modelproof/ (behavioural fingerprint, fail-closed), intentlock/ (payment gate), village v7 cutaway.</p>
+    <h2 class="title">Same sign. The payment checks inside.</h2>
+    <div class="shot" style="width:820px;height:440px;position:absolute;left:120px;top:270px"><img src="img/verified.png" alt="" style="width:3859px;transform:translate(-1194px,-151px)"></div>
+    <p class="abs t-h3" style="left:120px;top:760px;color:var(--ours)">Qwen3-1.7B inside: paid</p>
+    <div class="shot" style="width:820px;height:440px;position:absolute;left:980px;top:270px"><img src="img/fake.png" alt="" style="width:3859px;transform:translate(-1541px,-151px)"></div>
+    <p class="abs t-h3" style="left:980px;top:760px;color:var(--risk)">Qwen3-0.6B inside: 0 SOL</p>
+    <p class="abs t-lead" style="left:120px;top:880px;width:1680px;color:var(--ink)">Not an allowlist of hosts: the payment itself waits for proof of the model.</p>
+    <p class="src">modelproof/ (behavioural fingerprint, fail-closed), intentlock/ (payment gate), village v7 cutaways (inside the shop: model running).</p>
   </section>
 
 
@@ -315,15 +317,20 @@
 
 
   <!-- C5 · Judging criterion: Commercial potential -->
-  <section class="slide" data-notes="Commercial potential: the fee is one more leg in a transaction that already happens.">
+  <section class="slide" data-notes="Commercial potential: the fee is one more leg in a transaction that already happens. One router's run-rate went from 10 million to over 100 million dollars a year in seven months; one percent of that is a million a year.">
     <p class="kicker">Judging criterion 05 / 05 · Commercial potential</p>
     <h2 class="title">Paid inside the payment, from day one.</h2>
-    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true"><line x1="120" y1="420" x2="1800" y2="420" stroke="#2FBF6C" stroke-width="3"/><circle cx="360" cy="420" r="15" fill="#2FBF6C"/><circle cx="960" cy="420" r="15" fill="#2FBF6C"/><circle cx="1560" cy="420" r="15" fill="#2FBF6C"/></svg>
-    <div class="abs" style="left:120px;top:480px;width:480px"><p class="t-h3">Agent platforms</p><p class="t-body" style="color:var(--ink);margin-top:10px">1% of verified spend, same tx</p></div>
-    <div class="abs" style="left:720px;top:480px;width:480px"><p class="t-h3">GPU marketplaces</p><p class="t-body" style="color:var(--ink);margin-top:10px">$499 a month per verified endpoint</p></div>
-    <div class="abs" style="left:1320px;top:480px;width:480px"><p class="t-h3">Model owners</p><p class="t-body" style="color:var(--ink);margin-top:10px">Passport free, paid per call</p></div>
-    <p class="abs t-body" style="left:120px;top:780px;width:1680px;color:var(--body)">For scale: 1% of one router's $100M a year run-rate is $1M a year.</p>
-    <p class="src">COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal; OpenRouter run-rate over $100M by May 2025 (OpenRouter, June 2025); arithmetic, not a forecast.</p>
+    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true"><line x1="120" y1="290" x2="1800" y2="290" stroke="#2FBF6C" stroke-width="3"/><circle cx="360" cy="290" r="15" fill="#2FBF6C"/><circle cx="960" cy="290" r="15" fill="#2FBF6C"/><circle cx="1560" cy="290" r="15" fill="#2FBF6C"/></svg>
+    <div class="abs" style="left:120px;top:330px;width:480px"><p class="t-lead" style="color:var(--ink)">Agent platforms</p><p class="t-body" style="color:var(--body)">1% of verified spend</p></div>
+    <div class="abs" style="left:720px;top:330px;width:480px"><p class="t-lead" style="color:var(--ink)">GPU marketplaces</p><p class="t-body" style="color:var(--body)">$499 a month per endpoint</p></div>
+    <div class="abs" style="left:1320px;top:330px;width:480px"><p class="t-lead" style="color:var(--ink)">Model owners</p><p class="t-body" style="color:var(--body)">Passport free</p></div>
+    <div class="abs" style="left:120px;top:560px;width:1680px">
+      <p class="mono" style="color:var(--muted)">One router's yearly run-rate, and 1% of it</p>
+      <div class="bar-row"><span class="t-body bar-name">Oct 2024</span><div class="bar" style="width:100px;background:var(--body);opacity:.55"></div><span class="t-lead bar-val" style="color:var(--ink)">$10M</span></div>
+      <div class="bar-row"><span class="t-body bar-name">May 2025</span><div class="bar" style="width:1000px;background:var(--body);opacity:.55"></div><span class="t-lead bar-val" style="color:var(--ink)">over $100M</span></div>
+      <div class="bar-row"><span class="t-body bar-name">1% of it</span><div class="bar" style="width:10px;background:var(--ours)"></div><span class="t-lead bar-val" style="color:var(--ours)">$1M a year</span></div>
+    </div>
+    <p class="src">COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal; OpenRouter run-rate about $10M in Oct 2024 and over $100M by May 2025 (OpenRouter, June 2025); 1% is arithmetic, not a forecast.</p>
   </section>
 
 

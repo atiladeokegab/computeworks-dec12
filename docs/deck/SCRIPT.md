@@ -80,11 +80,11 @@ Prototype quality: the village runs live on real decisions; the verify page re-c
 
 _Source: Village market scene end state (v7); verify page: all 15 records of run 20261212T140608Z-paidmodel-704707 verified, 179 of 179 checks._
 
-### 14. Pay only if the model is proven.
+### 14. Same sign. The payment checks inside.
 
-Originality: not an allowlist; the payment itself is conditional on proof of the model.
+Originality: not an allowlist of hosts. Both shops have the same sign; hidden probes find the model inside, and the payment itself waits for that proof.
 
-_Source: modelproof/ (behavioural fingerprint, fail-closed), intentlock/ (payment gate), village v7 cutaway._
+_Source: modelproof/ (behavioural fingerprint, fail-closed), intentlock/ (payment gate), village v7 cutaways (inside the shop: model running)._
 
 ### 15. One transaction carries the split and the proof.
 
@@ -94,6 +94,6 @@ _Source: Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator; d
 
 ### 16. Paid inside the payment, from day one.
 
-Commercial potential: the fee is one more leg in a transaction that already happens.
+Commercial potential: the fee is one more leg in a transaction that already happens. One router's run-rate went from 10 million to over 100 million dollars a year in seven months; one percent of that is a million a year.
 
-_Source: COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal; OpenRouter run-rate over $100M by May 2025 (OpenRouter, June 2025); arithmetic, not a forecast._
+_Source: COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal; OpenRouter run-rate about $10M in Oct 2024 and over $100M by May 2025 (OpenRouter, June 2025); 1% is arithmetic, not a forecast._
