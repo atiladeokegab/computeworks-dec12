@@ -25,7 +25,7 @@ from intentlock.invoices import first_line
 from intentlock.passport import check as check_passport, summary
 
 SERVER = os.environ.get("PAIDMODEL_SERVER", "http://127.0.0.1:8090")
-MODELPROOF = Path(os.environ.get("MODELPROOF_DIR", Path.home() / "work/computeworks-dec12/modelproof-hermes"))
+MODELPROOF = Path(os.environ.get("MODELPROOF_DIR", Path(__file__).resolve().parents[1] / "modelproof"))
 CLAIMED = "Qwen/Qwen3-1.7B"
 PASSPORT_SHA256 = "d5080b4c16a632111759bbef1ccac2d5e025e2c52635a30d3d2dfc56ae529e41"   # passport.json: the one each provider claims
 # Devnet wallets made for the demo (no private keys kept): each provider's, and the attacker's.
