@@ -127,7 +127,7 @@ def cmd_measure(args) -> int:
     with httpx.Client(timeout=300) as client:
         for prov in args.providers.split(","):
             url = f"{args.base}/{prov}/v1/chat/completions"
-            canary = client.post(url, json={"model": args.claimed, "messages": [{"role": "user", "content": CANARY[0]}]}).json()
+            canary = client.post(url, json={"model": args.claimed, "messages": [{"role": "user", "content": CANARY[0]}], "max_tokens": 256}).json()
             canary_ok = CANARY[1] in canary["choices"][0]["message"]["content"]
             flagged = field_flagged = 0
             t0 = time.time()
