@@ -37,6 +37,9 @@ grep -q '8080/arena\\">live box' site/arena.html || echo "WARNING: arena's canno
 copy devin2/chain records site
 copy zeus/evidence docs/evidence site
 cp docs/paidmodel.html site/   # this branch owns it
+# evidence page: scroll its wide tables inside themselves on phones, and link back home
+sed -i -e '0,/<\/style>/s|</style>|@media(max-width:700px){body{margin:1em;overflow-wrap:anywhere}table{display:block;overflow-x:auto}td,th{overflow-wrap:normal;min-width:4em}}</style>|' -e '0,/<h1/s|<h1|<p><a href="../index.html">PaidModel home</a></p><h1|' site/evidence/solana.html
+grep -q 'PaidModel home' site/evidence/solana.html || echo "WARNING: evidence page has no home link" >&2
 rm -f site/deck/SCRIPT.md site/deck/STORY.md   # speaker notes stay in the repo, not on the stage site
 touch site/.nojekyll
 
