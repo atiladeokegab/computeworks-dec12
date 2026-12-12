@@ -39,6 +39,10 @@ copy zeus/attestview web/attest.html site
 sed -i -e 's|On the live box this row|On the <a href=\\"http://136.71.64.250:8080/arena\\">live box</a> this row|' -e 's/\.textContent = NO_RPC/.innerHTML = NO_RPC/g' site/arena.html
 sed -i 's|<a class="brand" href="http://136.71.64.250:8080/"|<a class="brand" href="index.html"|' site/arena.html   # on Pages the brand goes back to the Pages index
 grep -q 'href="index.html"' site/arena.html || echo "WARNING: arena has no link back to the index" >&2
+sed -i 's|if (!Q.get("trace")) try { const rq = await fetch("/api/run"|if (!Q.get("trace") \&\& location.origin === BOX) try { const rq = await fetch("/api/run"|' site/arena.html   # Pages has no /api/run: skip the request (a console 404) and show the committed trace
+grep -q 'location.origin === BOX) try { const rq = await fetch("/api/run"' site/arena.html || echo "WARNING: arena still asks Pages for /api/run" >&2
+sed -i 's|async function rpc(method, params) { const r = await fetch(RPC,|async function rpc(method, params) { if (RPC === "/rpc" \&\& location.origin !== BOX) throw new Error("no validator here"); const r = await fetch(RPC,|' site/arena.html   # Pages has no /rpc: say NO_RPC without a failed POST
+grep -q 'throw new Error("no validator here")' site/arena.html || echo "WARNING: arena still POSTs /rpc on Pages" >&2
 grep -q '8080/arena\\">live box' site/arena.html || echo "WARNING: arena's cannot-reach message is not linked to the live box" >&2
 copy devin2/chain records site
 copy zeus/evidence docs/evidence site
