@@ -119,3 +119,18 @@ def test_a_forged_passport_or_another_owner_wallet_is_not_paid_and_the_refusal_i
         assert "BLOCKED" in out["blocked"] and not h.paid
         rec = json.loads(json.loads((tmp_path / "r.jsonl").read_text().splitlines()[0])["record_canonical"])
         assert rec["decision"] == "blocked" and "fails its own check" in rec["reason"] and "payment" in rec
+
+
+def test_verify_allows_only_system_transfer_memo_and_compute_budget(tmp_path):
+    kp = Keypair()
+    led = chain.Ledger(kp, tmp_path / "r.jsonl", "run", "m" * 64, do_post=True, post_fn=lambda r, k: {"tx": "SIG"})
+    led.record("read_docs", {}, True, "", None)
+    rec = json.loads((tmp_path / "r.jsonl").read_text())
+    memo = {"program": "spl-memo", "parsed": f"intentlock:v1:{rec['sha256']}"}
+    tx = lambda *extra: (lambda m, a: {"meta": {"err": None}, "transaction": {"message": {
+        "accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": [memo, *extra]}}})
+    me = {"signer": str(kp.pubkey()), "run_id": "run"}
+    assert all(ok for _, ok, _ in chain.verify([rec], call=tx({"programId": chain.COMPUTE_BUDGET, "data": "x"}), **me))
+    for extra in ({"program": "spl-token", "parsed": {"type": "transfer"}}, {"program": "system", "parsed": {"type": "assign"}},
+                  {"programId": "Evi1111111111111111111111111111111111111111", "data": "x"}):
+        assert not dict((n, ok) for n, ok, _ in chain.verify([rec], call=tx(extra), **me))["#1 allowed read_docs on-chain instructions"]

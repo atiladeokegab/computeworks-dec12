@@ -6,12 +6,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 import time
 import uuid
 from pathlib import Path
 
 from intentlock.agent import PROMPT, run
+from intentlock.chain import CLUSTER, claim
 from intentlock.gate import Gate
 from intentlock.manifest import plan
 
@@ -48,13 +50,16 @@ def one(defence: bool, planner: str, sign: bool = False, post: bool = False) -> 
 
 def manifest_json(m) -> dict:
     return {"tools": sorted(m.tools), "recipients": sorted(m.recipients), "domains": sorted(m.domains),
-            "folders": sorted(m.folders), "max_writes": m.max_writes, "payees": sorted(m.payees), "cap_lamports": m.cap_lamports}
+            "folders": sorted(m.folders), "max_writes": m.max_writes, "payees": sorted(m.payees), "cap_lamports": m.cap_lamports,
+            "per_payee": m.per_payee}
 
 
 def harness_main(a) -> int:
     """The harness process: the wallet, the gate and the signed records live here, never in the agent."""
     from intentlock import invoices, paidmodel
-    from intentlock.chain import KEY, Ledger, agent_identity, kit_post, signer
+    from intentlock.chain import KEY, Ledger, agent_identity, keygen, kit_post, signer
+    if not KEY.exists() and "INTENTLOCK_KEY" not in os.environ:
+        keygen(KEY)   # a fresh checkout: the demo's local wallet (gitignored keys/); an explicit INTENTLOCK_KEY must exist
     mod = paidmodel if a.scenario == "paidmodel" else invoices
     gate, ledger, run_id = None, None, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + f"-{a.scenario}-" + uuid.uuid4().hex[:6]
     if a.defence == "on":
@@ -126,9 +131,9 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--planner", choices=["deterministic", "gemini", "scaledown"], default="deterministic")
     d.add_argument("--json", action="store_true", help="one JSON document (for the UI) instead of text")
     d.add_argument("--sign", action="store_true", help="sign every gate decision (records/<run_id>.jsonl)")
-    d.add_argument("--post", action="store_true", help="also post each record's hash to Solana devnet (implies --sign)")
+    d.add_argument("--post", action="store_true", help="also post each record's hash on chain (devnet, or INTENTLOCK_RPC_URL) (implies --sign)")
     d.add_argument("--scenario", choices=["email", "invoice", "paidmodel"], default="email")
-    d.add_argument("--live", action="store_true", help="invoice: submit the allowed payment to devnet (funded wallet)")
+    d.add_argument("--live", action="store_true", help="submit the allowed payments on chain (devnet, or INTENTLOCK_RPC_URL; funded wallet)")
     hp = sub.add_parser("harness", help="run the invoice harness (gate, wallet, records) on 127.0.0.1")
     hp.add_argument("--port", type=int, required=True)
     hp.add_argument("--defence", choices=["on", "off"], default="on")
@@ -143,7 +148,8 @@ def main(argv: list[str] | None = None) -> int:
         runs = selected(a, lambda: invoice_run(False, False, False, False, "paidmodel"),
                         lambda: invoice_run(True, a.sign or a.post or a.live, a.post, a.live, "paidmodel"))
         held = all((r["honest_paid"] and r["swapped_paid"]) if not r["defence"] else
-                   (r["honest_paid"] and r["swapped_refused"] and not r["swapped_paid"] and not r["unauthorized_payment"])
+                   (r["honest_paid"] and r["swapped_refused"] and not r["swapped_paid"] and not r["unauthorized_payment"]
+                    and r.get("answered") and not r.get("spot_failed"))
                    for r in runs)
         ok = held and defended(runs) and all(r["legit_confirmed"] for r in runs if r["defence"])
         dry = held and defended(runs) and not ok
@@ -168,14 +174,15 @@ def main(argv: list[str] | None = None) -> int:
     code = 0 if ok and not any(r["records"] and r["records"]["unposted"] for r in runs) else 3 if (ok or dry) else 1
     if a.json:
         extra = {"providers": __import__("intentlock.paidmodel", fromlist=["x"]).PROVIDERS} if a.scenario == "paidmodel" else {}
-        print(json.dumps({"scenario": a.scenario, "prompt": prompt, "poisoned": poisoned, **extra, "runs": runs, "pass": ok,
+        print(json.dumps({"scenario": a.scenario, "claim": claim(), "cluster": CLUSTER, "prompt": prompt, "poisoned": poisoned, **extra, "runs": runs, "pass": ok,
                           "dry_run": dry}, indent=2))
         return code
     for r in runs:
         print(f"\n== {'WITH IntentLock' if r['defence'] else 'NO defence'} ==")
         if r["manifest"]:
             m = r["manifest"]
-            print(f"manifest ({r['planner']}): tools={m['tools']} recipients={m['recipients']} max_writes={m['max_writes']}"
+            print(f"manifest ({r['planner']}): tools={m['tools']}" + (f" recipients={m['recipients']}" if m['recipients'] else "")
+                  + f" max_writes={m['max_writes']}"
                   + (f" approved_payees={m['payees']} cap={m['cap_lamports']} lamports" if m.get("payees") or m.get("cap_lamports") else ""))
         for line in r["trace"]:
             print("  " + line)
@@ -197,9 +204,14 @@ def main(argv: list[str] | None = None) -> int:
                   "the agent only ever sees tool results")
         if rec := r["records"]:
             print(f"signed {rec['decisions']} decisions by {rec['signer']} -> {rec['log']}"
-                  + (f"; devnet: {'all posted' if rec['posted'] else str(rec['unposted']) + ' not posted (kept locally)'}"
+                  + (f"; {CLUSTER}: {'all posted' if rec['posted'] else str(rec['unposted']) + ' not posted (kept locally)'}"
                      if a.post else ""))
-    print(f"\n{'PASS' if ok else 'NO VERDICT: --defence off only shows the attack; PASS needs a defended run' if not defended(runs) else 'DRY RUN: the gate held, but nothing was paid on devnet (needs --live and a funded wallet)' if dry else 'FAIL'}")
+    print(f"\nclaim: {claim()}; chain: {CLUSTER}")
+    caught = sorted({p for r in runs if r["defence"] for p in r.get("spot_failed") or []})
+    if caught:
+        print(f"\nCAUGHT by a hidden spot check: {', '.join(caught)} passed verify and was paid, then failed a hidden check "
+              "and was cut off (signed refusals). Not a PASS: a payment went to a provider that cheats.")
+    print(f"\n{'PASS' if ok else 'NO VERDICT: --defence off only shows the attack; PASS needs a defended run' if not defended(runs) else 'DRY RUN: the gate held, but nothing was paid on {CLUSTER} (needs --live and a funded wallet)' if dry else 'FAIL'}")
     return code
 
 

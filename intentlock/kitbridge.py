@@ -23,6 +23,8 @@ def ensure_kit() -> None:
 def bridge(op: str, key: Path | None = None, timeout: int = 120, **request) -> dict:
     ensure_kit()
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "INTENTLOCK_RPC", "INTENTLOCK_SIGNER_URL", "INTENTLOCK_SIGNER_PUBKEY", "INTENTLOCK_SIGNER_TOKEN")}
+    from intentlock.chain import RPC
+    env["INTENTLOCK_RPC"] = RPC
     if key:
         env["INTENTLOCK_KEY"] = str(key)
     out = subprocess.run(["node", "--disable-warning=ExperimentalWarning", str(BRIDGE)], input=json.dumps({"op": op, **request}),
@@ -31,4 +33,7 @@ def bridge(op: str, key: Path | None = None, timeout: int = 120, **request) -> d
     reply = json.loads(line) if line else {"ok": False, "error": (out.stderr or "no reply")[-300:]}
     if not reply.get("ok"):
         raise RuntimeError(reply.get("error", "bridge failed"))
+    if reply.get("tx"):
+        from intentlock.chain import explorer
+        reply["url"] = explorer(reply["tx"])   # the public, credential-free RPC (INTENTLOCK_PUBLIC_RPC_URL)
     return reply

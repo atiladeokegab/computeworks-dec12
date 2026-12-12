@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -29,8 +30,26 @@ from solders.transaction import Transaction
 
 from intentlock import enclave
 
-RPC = os.environ.get("INTENTLOCK_RPC", "https://api.devnet.solana.com")
-KEY = Path(os.environ.get("INTENTLOCK_KEY", Path.home() / ".config/hub/modelproof-devnet.json"))   # the funded devnet key
+DEVNET = "https://api.devnet.solana.com"
+# One env var switches cluster: INTENTLOCK_RPC_URL (or INTENTLOCK_RPC), e.g. a local solana-test-validator; default devnet.
+RPC = os.environ.get("INTENTLOCK_RPC_URL") or os.environ.get("INTENTLOCK_RPC") or DEVNET
+CLUSTER = "devnet" if RPC == DEVNET else "own Solana validator, not devnet"
+
+
+def public_rpc(url: str | None = None) -> str:
+    """The RPC a reader's Explorer link points at (INTENTLOCK_PUBLIC_RPC_URL, e.g. a read-only proxy of our validator),
+    with any credential stripped: no userinfo, query or fragment ever goes into a link."""
+    u = urllib.parse.urlsplit(url or os.environ.get("INTENTLOCK_PUBLIC_RPC_URL") or RPC)
+    return urllib.parse.urlunsplit((u.scheme, u.hostname + (f":{u.port}" if u.port else ""), u.path, "", ""))
+
+
+def explorer(sig: str, rpc: str | None = None) -> str:
+    rpc = public_rpc(rpc)
+    return f"https://explorer.solana.com/tx/{sig}?" + ("cluster=devnet" if rpc == DEVNET else
+                                                       "cluster=custom&customUrl=" + urllib.parse.quote(rpc, safe=""))
+KEYS = Path(__file__).resolve().parent.parent / "keys"   # gitignored; never committed
+KEY = Path(os.environ.get("INTENTLOCK_KEY", KEYS / "harness.json"))   # the harness's wallet (demo mode: a local key)
+COMPUTE_BUDGET = "ComputeBudget111111111111111111111111111111"
 MEMO = Pubkey.from_string("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr")   # SPL Memo (solana-program.com/docs/memo)
 PREFIX = "intentlock:v1:"
 GENESIS = "0" * 64
@@ -63,12 +82,20 @@ def rpc(method: str, params: list, url: str = RPC) -> dict:
     return out["result"]
 
 
+def keygen(path: Path) -> Keypair:
+    """A new key file (mode 600); refuses to overwrite one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    kp = Keypair()
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        f.write(json.dumps(list(bytes(kp))))
+    return kp
+
+
 def load_key(path: Path = KEY) -> Keypair:
-    """The harness's key, made once (mode 600), never printed, never given to the agent."""
+    """The harness's key: never printed, never given to the agent."""
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(list(bytes(Keypair()))))
-        os.chmod(path, 0o600)
+        raise SystemExit(f"no key at {path}: create one with `intentlock-chain keygen {path}` (or set INTENTLOCK_KEY), "
+                         "then fund its address")
     return Keypair.from_bytes(bytes(json.loads(path.read_text())))
 
 
@@ -78,14 +105,19 @@ class RemoteSigner:
     other key, or a signature that does not verify against the pinned key, is refused."""
 
     def __init__(self, url: str, pubkey: str | None, token: str | None):
+        u = urllib.parse.urlsplit(url)
+        if u.scheme != "https" and u.hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise RuntimeError(f"refusing to send a bearer token over {u.scheme}:// to {u.hostname}: https, or loopback only")
         if not pubkey:
             raise RuntimeError("INTENTLOCK_SIGNER_PUBKEY must pin the sealed machine's key (its AttestedSignerAccount key)")
+        if not token:
+            raise RuntimeError("INTENTLOCK_SIGNER_TOKEN is required: no unauthenticated remote signing")
         self.url, self.token, self._pubkey = url.rstrip("/"), token, Pubkey.from_string(pubkey)
         if (served := self._call("/pubkey")["pubkey"]) != pubkey:
             raise RuntimeError(f"the signer at {self.url} serves {served}, not the pinned {pubkey}")
 
     def _call(self, path: str, body: dict | None = None) -> dict:
-        auth = {"authorization": f"Bearer {self.token}"} if self.token else {}
+        auth = {"authorization": f"Bearer {self.token}"}
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode() if body else None,
                                      headers={"content-type": "application/json", **auth})
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -99,6 +131,12 @@ class RemoteSigner:
         if not sig.verify(self._pubkey, data):
             raise RuntimeError(f"the signer at {self.url} returned a signature that does not verify")
         return sig
+
+
+def claim() -> str:
+    """What a run may claim, by who holds the signing key."""
+    return (f"sealed-machine signer {os.environ.get('INTENTLOCK_SIGNER_PUBKEY')}" if os.environ.get("INTENTLOCK_SIGNER_URL")
+            else "demo mode: prompt injection against the scripted agent (local key, trusted local process)")
 
 
 def signer(path: Path = KEY):
@@ -122,15 +160,14 @@ def memo_tx(record: dict, kp: Keypair, blockhash: str, prefix: str = PREFIX) -> 
 
 def post(record: dict, kp: Keypair, call=rpc, wait_s: float = 30, prefix: str = PREFIX) -> dict:
     if call("getBalance", [str(kp.pubkey())])["value"] < 10_000:
-        raise RuntimeError(f"wallet {kp.pubkey()} has no devnet SOL (the RPC faucet is closed; fund it at faucet.solana.com)")
+        raise RuntimeError(f"wallet {kp.pubkey()} has no SOL on {CLUSTER} ({RPC})")
     tx = memo_tx(record, kp, call("getLatestBlockhash", [{"commitment": "confirmed"}])["value"]["blockhash"], prefix)
-    sig = call("sendTransaction", [base64.b64encode(bytes(tx)).decode(), {"encoding": "base64"}])
+    sig = call("sendTransaction", [base64.b64encode(bytes(tx)).decode(), {"encoding": "base64", "preflightCommitment": "confirmed"}])
     deadline = time.time() + wait_s
     while time.time() < deadline:
         st = call("getSignatureStatuses", [[sig]])["value"][0]
         if st and st.get("confirmationStatus") in ("confirmed", "finalized") and not st.get("err"):
-            return {"cluster": "devnet", "tx": sig, "memo": prefix + record["sha256"],
-                    "url": f"https://explorer.solana.com/tx/{sig}?cluster=devnet"}
+            return {"cluster": CLUSTER, "tx": sig, "memo": prefix + record["sha256"], "url": explorer(sig)}
         time.sleep(1)
     raise RuntimeError(f"sent {sig} but not confirmed within {wait_s:.0f}s")
 
@@ -170,7 +207,7 @@ class Ledger:
             try:
                 rec["solana"] = self.post_fn(rec, self.kp)
             except Exception as e:
-                rec["solana"] = {"cluster": "devnet", "posted": False, "why": str(e)}
+                rec["solana"] = {"cluster": CLUSTER, "posted": False, "why": str(e)}
                 self.unposted += 1
         with self.log.open("a") as f:
             f.write(json.dumps(rec) + "\n")
@@ -236,6 +273,11 @@ def verify(records: list[dict], call=rpc, signer: str | None = None, run_id: str
         got = sorted((m.get("source"), m.get("destination"), int(m.get("lamports", -1))) for m in
                      (i["parsed"]["info"] for i in msg["instructions"]
                       if i.get("program") == "system" and (i.get("parsed") or {}).get("type") == "transfer"))
+        allowed = [i for i in msg["instructions"] if i.get("program") == "spl-memo" or i.get("programId") == COMPUTE_BUDGET
+                   or (i.get("program") == "system" and (i.get("parsed") or {}).get("type") == "transfer")]
+        others = [i.get("program") or i.get("programId") for i in msg["instructions"] if i not in allowed]
+        out.append((f"{n} on-chain instructions", not others and bool(msg["instructions"]),
+                    "only System transfer, Memo and ComputeBudget" + (f"; also {others}" if others else "")))
         legs = ", ".join(f"{l.get('role', 'payee')} {l['lamports']} to {l['to']}" for l in (pay.get("legs") or [pay])) if pay else "none"
         out.append((f"{n} on-chain transfers", got == want, f"exactly {len(want)} in the memo's tx: {legs}"))
     return out
@@ -245,14 +287,18 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="intentlock-chain")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("address")
+    sub.add_parser("keygen").add_argument("path", type=Path, nargs="?", default=KEY)
     v = sub.add_parser("verify")
     v.add_argument("log", type=Path)
     v.add_argument("--expect-signer", default=os.environ.get("INTENTLOCK_SIGNER_PUBKEY"), help="the key the records must be signed by")
     v.add_argument("--expect-run", required=True, help="the run id the records must belong to")
     a = ap.parse_args(argv)
+    if a.cmd == "keygen":
+        print(f"{keygen(a.path).pubkey()} -> {a.path}")
+        return 0
     if a.cmd == "address":
         kp = signer()
-        print(f"{kp.pubkey()}  balance {rpc('getBalance', [str(kp.pubkey())])['value'] / 1e9} SOL (devnet)")
+        print(f"{kp.pubkey()}  balance {rpc('getBalance', [str(kp.pubkey())])['value'] / 1e9} SOL ({CLUSTER})")
         return 0
     checks = verify([json.loads(l) for l in a.log.read_text().splitlines() if l.strip()], signer=a.expect_signer, run_id=a.expect_run)
     for name, ok, detail in checks:
@@ -271,4 +317,4 @@ def kit_post(record: dict, kp: Keypair) -> dict:
     r = bridge("memo", key=KEY, memo=PREFIX + record["sha256"])
     if r.get("confirmation", {}).get("status") not in ("confirmed", "finalized"):
         raise RuntimeError(f"memo {r.get('tx')} not confirmed: {r.get('confirmation')}")
-    return {"cluster": "devnet", "tx": r["tx"], "memo": PREFIX + record["sha256"], "url": r["url"], "via": "ComputeWorks_SolanaKit"}
+    return {"cluster": CLUSTER, "tx": r["tx"], "memo": PREFIX + record["sha256"], "url": r["url"], "via": "ComputeWorks_SolanaKit"}

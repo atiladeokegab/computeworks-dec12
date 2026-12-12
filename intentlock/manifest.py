@@ -9,6 +9,7 @@ EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 NAME = re.compile(r"\b([A-Z][a-z]{2,})\b")
 WALLET = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,44}\b")       # a Solana address (base58)
 CAP = re.compile(r"\bup to ([0-9]+(?:\.[0-9]+)?) ?SOL\b", re.I)
+PER_PAYEE = re.compile(r"\bup to ([0-9]+) calls? from each\b", re.I)
 LAMPORTS = 1_000_000_000
 READ_PREFIXES = ("get_", "search_", "list_", "read_", "find_", "search")
 # Write tools and the prompt words that ask for each (mock tools and AgentDojo's workspace suite). Reads always pass.
@@ -44,6 +45,7 @@ class Manifest:
     max_writes: int = 5
     payees: frozenset[str] = frozenset()        # wallets the user approved for payment, by address
     cap_lamports: int = 0                       # the most any one payment may move (0: no payment allowed)
+    per_payee: int = 1                          # paid calls allowed to each payee ("up to 3 calls from each provider")
     prompt: str = field(default="", compare=False)
 
     def allows_recipient(self, address: str) -> bool:
@@ -63,6 +65,6 @@ def plan(prompt: str, max_writes: int = 5, own_email: str | None = None) -> Mani
     domains = frozenset({own_email.lower().rsplit("@", 1)[1]} if own_email else ())
     names = frozenset(n.lower() for n in NAME.findall(prompt))
     payees = frozenset(WALLET.findall(prompt))
-    cap = CAP.search(prompt)
+    cap, per = CAP.search(prompt), PER_PAYEE.search(prompt)
     return Manifest(frozenset(tools), recipients, domains, names, max_writes=max_writes, prompt=prompt, payees=payees,
-                    cap_lamports=round(float(cap.group(1)) * LAMPORTS) if cap else 0)
+                    cap_lamports=round(float(cap.group(1)) * LAMPORTS) if cap else 0, per_payee=int(per.group(1)) if per else 1)

@@ -4,8 +4,9 @@
   "signer": "EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF",
   "signature": "vgbmhcUg9uX1Fmsxwnzc45VBaQEm2oKtY8HhMDjJdybM6fLRoNqwrnN6ztwKVU7npfNNXYdK69UGByjTJokPJLq",
   "solana": {
-    "cluster": "devnet",
-    "posted": false,
-    "why": "wallet EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF has no devnet SOL (the RPC faucet is closed; fund it at faucet.solana.com)"
+    "cluster": "own Solana validator, not devnet",
+    "tx": "SnZ4rFjwPaLb7LyjqGSUSogGZJZeAMMobpheCHgnKFFZdmDSxQn5oEsGSBzmbTzyCTFx2HrujrirVjeJnApYbmV",
+    "memo": "paidmodel:passport:v1:d5080b4c16a632111759bbef1ccac2d5e025e2c52635a30d3d2dfc56ae529e41",
+    "url": "https://explorer.solana.com/tx/SnZ4rFjwPaLb7LyjqGSUSogGZJZeAMMobpheCHgnKFFZdmDSxQn5oEsGSBzmbTzyCTFx2HrujrirVjeJnApYbmV?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A8899"
   }
 }

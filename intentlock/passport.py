@@ -18,7 +18,7 @@ from solders.signature import Signature
 
 from intentlock import chain
 
-OWNER_KEY = Path(os.environ.get("PAIDMODEL_OWNER_KEY", Path.home() / ".config/hub/paidmodel-owner.json"))   # never printed
+OWNER_KEY = Path(os.environ.get("PAIDMODEL_OWNER_KEY", chain.KEYS / "owner.json"))   # the model owner's wallet, never printed
 PASSPORT = Path(os.environ.get("PAIDMODEL_PASSPORT", Path(__file__).resolve().parent.parent / "passport.json"))
 SNAPSHOT = Path.home() / ".cache/huggingface/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
 PREFIX = "paidmodel:passport:v1:"
@@ -68,7 +68,7 @@ def check(p: dict, call=None) -> list[tuple[str, bool, str]]:
     if call and (p.get("solana") or {}).get("tx"):
         out.extend(chain.check_memo(p["solana"]["tx"], PREFIX + p["sha256"], p["signer"], call))
     elif call:
-        out.append(("registered on devnet", False, (p.get("solana") or {}).get("why", "not posted")))
+        out.append((f"registered on {chain.CLUSTER}", False, (p.get("solana") or {}).get("why", "not posted")))
     return out
 
 
@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="intentlock-passport")
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--reference", type=Path, default=Path.home() / "work/computeworks-dec12/modelproof-hermes/reference.json")
+    b.add_argument("--reference", type=Path, default=Path(os.environ.get("MODELPROOF_DIR", Path(__file__).resolve().parents[1] / "modelproof")) / "reference.json")
     b.add_argument("--post", action="store_true")
     sub.add_parser("verify")
     a = ap.parse_args(argv)
@@ -98,9 +98,9 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 p["solana"] = chain.post(p, kp, prefix=PREFIX)
             except Exception as e:
-                p["solana"] = {"cluster": "devnet", "posted": False, "why": str(e)}
+                p["solana"] = {"cluster": chain.CLUSTER, "posted": False, "why": str(e)}
         PASSPORT.write_text(json.dumps(p, indent=2) + "\n")
-        print(f"passport {p['sha256']} by owner {p['signer']} -> {PASSPORT}; devnet: {p['solana']}")
+        print(f"passport {p['sha256']} by owner {p['signer']} -> {PASSPORT}; {chain.CLUSTER}: {p['solana']}")
         return 0
     checks = check(json.loads(PASSPORT.read_text()), chain.rpc)
     for name, ok, detail in checks:
