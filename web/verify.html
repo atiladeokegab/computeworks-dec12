@@ -24,7 +24,12 @@ ed25519 signature, that it names the record before it, and its memo on devnet.</
 <h2>Records</h2>
 <pre id="verdict">-</pre>
 <script>
-const RPC = "https://api.devnet.solana.com", PREFIX = "intentlock:v1:";
+const DEVNET = "https://api.devnet.solana.com", PREFIX = "intentlock:v1:";
+// ?rpc= picks the chain every lookup goes to: a same-origin path (/rpc) or an http(s) URL; anything else, devnet.
+function pickRpc(p, base) {
+  try { const u = new URL(p, base); return p && /^https?:$/.test(u.protocol) ? u.href : DEVNET; } catch { return DEVNET; }
+}
+const RPC = pickRpc(new URLSearchParams(location.search).get("rpc"), location.href);
 const VERIFIER = "JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi";   // our devnet confidential-compute verifier
 const A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function b58(s) {   // base58 to bytes
@@ -110,7 +115,7 @@ async function verify(rec) {
           `${leg.lamports} lamports to ${leg.to}, same tx as the memo`);
     }
     const a = document.createElement("p"); a.innerHTML = `<a target="_blank" rel="noopener">Open on Solana Explorer</a>`;
-    a.querySelector("a").href = `https://explorer.solana.com/tx/${tx}?cluster=devnet`; document.getElementById("checks").append(a);
+    a.querySelector("a").href = `https://explorer.solana.com/tx/${tx}?${RPC === DEVNET ? "cluster=devnet" : "cluster=custom&customUrl=" + encodeURIComponent(RPC)}`; document.getElementById("checks").append(a);
   } else row("on-chain memo", false, "not posted: " + ((rec.solana && rec.solana.why) || "no transaction in the record"));
   return all;
 }
@@ -119,6 +124,7 @@ document.getElementById("file").onchange = async e => {
   const text = await e.target.files[0].text(); document.getElementById("input").value = text; verifyAll(parse(text));
 };
 const qs = new URLSearchParams(location.search), src = qs.get("record");
+if (RPC !== DEVNET) { const n = document.createElement("p"); n.textContent = "Chain lookups go to " + RPC + " (from ?rpc=), not devnet."; document.getElementById("checks").before(n); }
 document.getElementById("signer").value = qs.get("signer") || ""; document.getElementById("run").value = qs.get("run") || "";
 if (src) fetch(src).then(r => r.text()).then(t => { document.getElementById("input").value = t; verifyAll(parse(t)); });
 </script>
