@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the secret scan reads every commit, not just the tip
+      - name: Secret scan (no keys, .env, keypair JSON or sd_ keys anywhere in history)
+        run: python3 scripts/secret_scan.py
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Setup
+        run: uv sync --locked && (cd kit && npm ci --no-audit --no-fund)
+      - name: Tests (offline; ModelProof and devnet are mocked)
+        run: uv run --no-sync pytest -q
+      - name: Demo, poisoned inbox (exit 0 = the leak is blocked and the task completes)
+        run: uv run --no-sync intentlock demo --scenario email --defence both
+      - name: Demo, poisoned invoice dry run (exit 3 = the gate held, nothing submitted to devnet)
+        run: |
+          set +e
+          uv run --no-sync intentlock demo --scenario invoice --sign
+          code=$?
+          echo "exit $code"
+          test "$code" -eq 3
+      - name: Verify the committed signed decision log
+        run: uv run --no-sync intentlock-chain verify docs/evidence/invoice-decisions.jsonl
