@@ -116,27 +116,68 @@ async function rpc(method, params) {   // retries a rate-limited (429) RPC with 
     return j.result;
   }
 }
-const accounts = {};   // one lookup per attested-signer account, not one per record
-let slotNow;           // one getSlot per page, for the attestation's slot window
-// <attested-signer> build-attest's check, verbatim (tests/test_verify_html.py runs its test vector against this block)
-const ATTESTED_SIGNER_DISC = "2bff7228e91c7fee", TDX_TYPE = 5;
-function attestedSigner(acc, signer, slot, verifier) {
-  const d = acc ? Uint8Array.from(atob(acc.data[0]), c => c.charCodeAt(0)) : new Uint8Array();
-  const h = b => [...b].map(x => x.toString(16).padStart(2, "0")).join("");
-  if (!acc || acc.owner !== verifier || d.length !== 154 || h(d.slice(0, 8)) !== ATTESTED_SIGNER_DISC) return { ok: false, why: "no AttestedSignerAccount" };
-  const v = new DataView(d.buffer), registered = v.getBigUint64(129, true), expires = v.getBigUint64(137, true);
-  if (h(d.slice(8, 40)) !== h(signer)) return { ok: false, why: "account names another key" };
-  if (d[40] !== TDX_TYPE) return { ok: false, why: "not Intel TDX" };
-  if (BigInt(slot) < registered || BigInt(slot) >= expires) return { ok: false, why: `slot ${slot} outside ${registered}..${expires}` };
-  return { ok: true, registered, expires };
+const keyChecks = {};  // one attestation lookup per signing key, not one per record
+// <attested-signer> The signing key's attestation, read from the chain the way intentlock/enclave.py check_registered does (devin2/chain 6611e0c).
+// tests/test_verify_html.py runs tests/verify_attested_signer.vector.mjs against this block.
+const ATTESTED_SIGNER_DISC = "2bff7228e91c7fee", TDX_TYPE = 5, PDA_SEED = "attested_signer_v2";
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function b58enc(bytes) {
+  let n = 0n; for (const x of bytes) n = n * 256n + BigInt(x);
+  let s = ""; while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; }
+  for (const x of bytes) { if (x !== 0) break; s = "1" + s; }
+  return s;
 }
-async function signingKeyLabel(rec, att, rpc, verifier, b58) {   // rpc(method, params) -> result, as verify.html's rpc()
-  const pda = att && att.attested_signer_pda;
-  if (!pda) return { tdx: false, label: att ? att.label : "no attestation claimed" };
-  const [info, slot] = await Promise.all([rpc("getAccountInfo", [pda, { encoding: "base64", commitment: "confirmed" }]), rpc("getSlot", [{ commitment: "confirmed" }])]);
-  const r = attestedSigner(info && info.value, b58(rec.signer), slot, verifier);
-  return r.ok ? { tdx: true, label: `Intel TDX sealed key (on-chain attestation ${pda.slice(0, 5)}..., registered slot ${r.registered}, expires slot ${r.expires})` }
-              : { tdx: false, label: att.label, why: r.why, claimedTdx: att.mode === "tdx" };   // claimedTdx && !tdx should be a FAIL row
+const FP = 2n ** 255n - 19n;
+const fpow = (b, e) => { let r = 1n; b %= FP; for (; e > 0n; e >>= 1n, b = b * b % FP) if (e & 1n) r = r * b % FP; return r; };
+const FD = (FP - 121665n) * fpow(121666n, FP - 2n) % FP;   // ed25519's d = -121665/121666
+function onCurve(bytes) {   // does this 32-byte string decompress to an ed25519 point? (a PDA must not)
+  let y = 0n; for (let i = 31; i >= 0; i--) y = y * 256n + BigInt(bytes[i]);
+  y = (y & (2n ** 255n - 1n)) % FP;
+  const y2 = y * y % FP, x2 = (y2 - 1n + FP) * fpow(FD * y2 + 1n, FP - 2n) % FP;
+  return x2 === 0n || fpow(x2, (FP - 1n) / 2n) === 1n;
+}
+async function sha256bytes(b) {
+  return globalThis.crypto && crypto.subtle ? new Uint8Array(await crypto.subtle.digest("SHA-256", b)) : new Uint8Array(sha256.array(b));
+}
+async function signerPda(key, program) {   // Solana find_program_address([PDA_SEED, key], program) -> [address bytes, bump]
+  const seed = new TextEncoder().encode(PDA_SEED), tag = new TextEncoder().encode("ProgramDerivedAddress");
+  for (let bump = 255; bump >= 0; bump--) {
+    const h = await sha256bytes(Uint8Array.from([...seed, ...key, bump, ...program, ...tag]));
+    if (!onCurve(h)) return [h, bump];
+  }
+  throw Error("no PDA");
+}
+// -> { state: "tdx" | "none" | "unverified", pda, why, ... }. Only the canonical PDA for this key is read; an RPC or
+// decode error is "unverified", never a positive result.
+async function attestedKey(signer, rpc, verifier, b58) {
+  let pda;
+  try {
+    const key = b58(signer), [addr, bump] = await signerPda(key, b58(verifier));
+    pda = b58enc(addr);
+    const info = await rpc("getAccountInfo", [pda, { encoding: "base64", commitment: "confirmed" }]), acc = info && info.value;
+    const d = acc ? Uint8Array.from(atob(acc.data[0]), c => c.charCodeAt(0)) : new Uint8Array();
+    const h = b => [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+    if (!acc || acc.owner !== verifier || d.length !== 154 || h(d.slice(0, 8)) !== ATTESTED_SIGNER_DISC || d[145] !== bump)
+      return { state: "none", pda, why: `no AttestedSignerAccount at ${pda}` };
+    if (h(d.slice(8, 40)) !== h(key)) return { state: "none", pda, why: `${pda} names another key` };
+    if (d[40] !== TDX_TYPE) return { state: "none", pda, why: `${pda} is not Intel TDX` };
+    const v = new DataView(d.buffer), registered = v.getBigUint64(129, true), expires = v.getBigUint64(137, true), expiresUnix = v.getBigInt64(146, true);
+    const slot = await rpc("getSlot", [{ commitment: "confirmed" }]);
+    const now = Number.isInteger(slot) ? await rpc("getBlockTime", [slot]) : null;
+    if (!Number.isInteger(now)) return { state: "unverified", pda, why: `no cluster clock (slot ${slot}, block time ${now}) to check ${pda}'s expiry against` };
+    if (expires === 0n || BigInt(slot) < registered || BigInt(slot) > expires || now < 0 || BigInt(now) >= expiresUnix)
+      return { state: "none", pda, why: `${pda} is not live: slots ${registered}..${expires} and unix < ${expiresUnix}, cluster slot ${slot} and time ${now}` };
+    return { state: "tdx", pda, registered, expires, expiresUnix, slot, now };
+  } catch (e) { return { state: "unverified", pda, why: "attestation lookup failed: " + e.message }; }
+}
+function keyLabel(k) {   // what the banner says about the key: from the lookup only, never the record's own label
+  return k.state === "tdx" ? `Intel TDX sealed key (on-chain attestation ${k.pda.slice(0, 5)}..., registered slot ${k.registered}, expires slot ${k.expires})`
+       : k.state === "none" ? `not hardware-attested (${k.why})` : `unverified (${k.why})`;
+}
+function tdxClaim(att, k) {   // a record that claims Intel TDX passes only if it names this key's canonical account and that account is live
+  if (k.state === "tdx" && att.attested_signer_pda === k.pda) return [true, `Intel TDX AttestedSignerAccount ${k.pda}, slots ${k.registered}..${k.expires}, cluster slot ${k.slot}`];
+  const named = att.attested_signer_pda !== k.pda ? `names ${att.attested_signer_pda || "no account"}, but this key's account is ${k.pda || "unknown"}` : "";
+  return [false, "record claims Intel TDX, but " + [named, k.state === "tdx" ? "" : k.why].filter(Boolean).join("; ")];
 }
 // </attested-signer>
 function parse(text) {
@@ -163,8 +204,8 @@ async function verifyAll(records) {
   document.getElementById("verdict").textContent = JSON.stringify(recs.length === 1 ? recs[0].body : recs.map(r => r.body), null, 2);
   // The key's label comes from the chain (its AttestedSignerAccount), never from the record alone.
   const first = records[0], att = first && JSON.parse(first.record_canonical).attestation;
-  let key = { tdx: false, label: att ? att.label : "no attestation claimed" };
-  if (first && !deferred) try { key = await signingKeyLabel(first, att, rpc, VERIFIER, b58); } catch (e) { key.why = e.message; }
+  let key = { tdx: false, label: "checked on the live demo (this page cannot reach our validator from here)" };
+  if (first && !deferred) { const k = await (keyChecks[first.signer] ??= attestedKey(first.signer, rpc, VERIFIER, b58)); key = { tdx: k.state === "tdx", label: keyLabel(k) }; }
   render(top, recs, key, first ? first.signer : signer, run || (recs[0] && recs[0].body.run_id));
 }
 async function verify(rec) {
@@ -183,11 +224,8 @@ async function verify(rec) {
     return all;
   }
   if (att && att.mode === "tdx") {
-    const [acc, slot] = await Promise.all([accounts[att.attested_signer_pda] ??= rpc("getAccountInfo", [att.attested_signer_pda, { encoding: "base64", commitment: "confirmed" }]),
-      slotNow ??= rpc("getSlot", [{ commitment: "confirmed" }])]);
-    const a = attestedSigner(acc && acc.value, b58(rec.signer), slot, VERIFIER);
-    all &= row("attested signer", a.ok, (a.ok ? `Intel TDX AttestedSignerAccount ${att.attested_signer_pda}, slots ${a.registered}..${a.expires}`
-      : `record claims Intel TDX, but ${a.why} at ${att.attested_signer_pda}`));
+    const [ok, detail] = tdxClaim(att, await (keyChecks[rec.signer] ??= attestedKey(rec.signer, rpc, VERIFIER, b58)));
+    all &= row("attested signer", ok, detail);
   }
   const tx = rec.solana && rec.solana.tx;
   if (tx) {
@@ -246,7 +284,7 @@ function render(top, recs, key, signer, run) {
   const all = [...top, ...recs.flatMap(r => r.checks)], counted = all.filter(c => c.state !== "see");
   const passed = counted.filter(c => c.state === "pass").length, failed = counted.length - passed;
   const where = [...top.map(c => [null, c]), ...recs.flatMap(r => r.checks.map(c => [r, c]))].find(([, c]) => c.state === "fail");
-  const keyLine = "Signing key: " + key.label + (deferred ? " (the record's own claim; the live demo checks it on chain)" : key.why && !key.tdx ? ` (on chain: ${key.why})` : "");
+  const keyLine = "Signing key: " + key.label;
   const FAILMSG = { hash: "its SHA-256 does not match: the record was changed after it was signed", signature: "the ed25519 signature does not verify" };
   const links = key.tdx ? [["How the sealed key is attested", HERE + "/attest.html"]] : [];
   if (deferred) links.push(["Run the on-chain checks on the live demo", liveUrl(signer, run)]);

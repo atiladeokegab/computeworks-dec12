@@ -60,3 +60,11 @@ test("the validator's transaction for call 3 carries the trace's split, signer a
   assert.deepStrictEqual(f.programs, ["11111111111111111111111111111111", "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"]);
   assert.strictEqual(txFacts(null), null);
 });
+// Fixture: the AttestedSignerAccount 9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R data as our own validator returned it (getAccountInfo, 12 Dec 14:28Z).
+test("the attestation account holds the sealed signer's key, and not another key", () => {
+  const { holdsKey } = require("../web/village-records.js");
+  const data = "K/9yKOkcf+4v2o3p3ngXFqxhzo1LGCNe0BjrQ3zQY7xn7iPfyvMhxwUA7VPYaGRTWtAMosIrm7qUgY7jhiOzF9RZr+dvDb1v/wAAAAAAAAAAAAAAAAAAAABlmG17tPLmxH0VXN4irEk1siGkrcF0YwxkcR5e2o7nmAAAAAAAAAAAZAgAAAAAAAAkVAMAAAAAAP+xoh5rAAAAAA==";
+  assert.strictEqual(holdsKey(data, "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62"), true);
+  assert.strictEqual(holdsKey(data, "EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF"), false);
+  assert.strictEqual(holdsKey(null, "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62"), false);
+});

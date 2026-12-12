@@ -71,7 +71,7 @@ body.film #ctl,body.film .hint{display:none}
     <div><i style="background:#f2b632"></i>People = agents (Ada's agent buys)</div>
     <div><i style="background:#9aa3ad"></i>Gate guard = IntentLock</div>
     <div><i style="background:#7d3c2a"></i>Bank = Solana: 1 tx per paid call</div>
-    <div>Real model: paid. Fakes: 0 SOL.</div>
+    <div>Verified: paid. Unverified: out, 0 SOL.</div>
     <button id="lg-seal">Sealed signer (Intel TDX): see proof</button>
   </div>
   <button id="chip" title="Open this receipt"></button>
@@ -98,6 +98,10 @@ const RPC = Q.get("rpc") || "/rpc";   // our validator's JSON-RPC, same origin o
 // From this run's evidence (docs/evidence/SOLANA.md on main); shown next to what the validator answers live.
 const SEAL = { account: "9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R", passportTx: "4rXiL2xE5a9ieA1jgaa51okFgvydCeV8WUPV3tc3PVGRWHYQAKysp1goAKCXyn4Qs3WzrT8bc8Czq1JtHUF9h88p" };
 const PROGRAM = { "11111111111111111111111111111111": "System Program (transfers)", "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr": "Memo Program (record hash)" };
+const boxUrl = p => (location.origin === BOX ? "/" : BOX + "/") + p;   // the box's explorer and attestation pages: same origin there, absolute elsewhere
+const txLink = (sig, text) => "<a href='" + esc(boxUrl("tx.html?sig=" + encodeURIComponent(sig) + "&run=" + encodeURIComponent(REC.run || ""))) + "' target=_blank rel=noopener>" + text + "</a>";
+const signerKey = () => REC.signer || (REC.attestation || {}).signer || "";
+async function sealLookup() { const v = (await rpc("getAccountInfo", [SEAL.account, { encoding: "base64" }])).value; return v && { v, holds: VillageRecords.holdsKey(v.data[0], signerKey()) }; }   // read the attestation account
 async function rpc(method, params) { const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }); if (!r.ok) throw new Error("rpc " + r.status); return (await r.json()).result; }
 const TRUE_MODEL = { sibling: "Qwen3-0.6B", q4: "1.7B 4-bit", sneaky: "1.7B 4-bit" };
 if (Q.get("film") === "1") document.body.classList.add("film");
@@ -318,6 +322,7 @@ async function beatPaid(b, r, full) {
   bubble(s === shopOf(b.provider) ? keepers[s.i] : agent, "Match!", "ok", 1600);
   const sc = b.c.spot_check, cheat = REC.beats.some(x => x.kind === "spot_failed" && x.provider === b.provider);
   s.truth = { t: "Real", ok: true };
+  if (!s.stamped && !s.spotted) s.stamped = stamp(s.x + s.w / 2, s.y + s.h - 14, "VERIFIED", "small ok");
   if (full) caption(cheat ? ok("Passed the test.") + "&nbsp;Paid, split three ways." : ok("Real model.") + "&nbsp;Paid, split three ways.");
   const legs = pay.legs, coins = Math.max(1, Math.round(pay.lamports / 1e6));   // one coin = 0.001 SOL
   const bx = BANK.x + BANK.w / 2, by = BANK.y + BANK.h - 10;
@@ -338,11 +343,12 @@ async function beatRefused(b, r, full) {
   const s = shopOf(b.provider), d = door(s), v = b.c.verification || {};
   if (full) caption("Same sign. Is it the same model?");
   await checkAtShop(b, r, full);
-  bubble(keepers[s.i], full ? "Uh oh." : "...", "", 1200);
+  if (!s.kicked) bubble(keepers[s.i], full ? "Uh oh." : "...", "", 1200);
   const q = Number(v.queries) || 0;
   if (full) bubble(banker, "Not the same model.", "bad", 2200);
   s.truth = { t: "really " + (TRUE_MODEL[b.provider] || "another model"), ok: false };
   if (!s.stamped) { s.stamped = stamp(s.x + s.w / 2, s.y + s.h - 14, "REFUSED", "small"); shake = 1; thud(); }
+  if (!s.kicked) { s.kicked = s.boarded = true; const k = keepers[s.i]; bubble(guard, "Not verified. Out.", "bad", 1600); walkTo(k, GATE.x - 70, STREET_Y + 4, 90).then(() => { if (s.kicked) k.hidden = true; }); }   // unverified: shown the door
   catchShop(b);
   if (full) caption(bad("Fake model. Refused.") + "&nbsp;0 SOL. Caught after " + q + (q === 1 ? " test." : " tests."));
   await arc("note", d.x, d.y - 20, BOARD.x + BOARD.w / 2, BOARD.y + 20, full ? 800 : 400, 0, 40); live(r); pin(b, "#d64545");
@@ -352,7 +358,7 @@ async function beatSpot(b, r, full) {
   const s = shopOf(b.provider), d = door(s), ev = b.c.spot_check;
   if (full) { caption(b.c.decision === "allowed" ? "Inside that paid call: a hidden check." : "A normal paid call. Or is it a hidden check?"); await Promise.all([walkTo(agent, d.x - 18, d.y), walkTo(banker, d.x + 4, d.y + 2, 80)]); live(r); face(agent, "up"); face(banker, "up"); }
   if (ev) { bubble(banker, "Just a normal question...", "", full ? 1600 : 800); await arc("dot", d.x + 4, d.y - 20, s.x + 18, s.y + 58, full ? 600 : 200, 0, 14); live(r); keepers[s.i].sweat = 3.2; await wait(full ? 800 : 200); live(r); }
-  if (!s.spotted) { s.spotted = stamp(s.x + s.w / 2, s.y + s.h - 14, "CAUGHT", "small"); s.boarded = true; shake = 1; thud(); }
+  if (!s.spotted) { if (s.stamped) s.stamped.remove(); s.spotted = stamp(s.x + s.w / 2, s.y + s.h - 14, "CAUGHT", "small"); s.boarded = true; shake = 1; thud(); }
   s.truth = { t: "really " + (TRUE_MODEL[b.provider] || "another model"), ok: false };
   if (full) bubble(banker, "Hidden check failed.", "bad", 2000);
   if (!s.kicked) bubble(keepers[s.i], full ? "I can explain!" : "...", "", 1400);
@@ -436,7 +442,11 @@ async function story(scene) {
       await wait(2600); live(r); resetWorld(); caption(ok("With PaidModel:") + "&nbsp;same agent, now checked."); await wait(2200); live(r);
     }
     if (scene !== "b") { caption("Ada runs a tiny support startup. Her agent shops for her."); bubble(ada, "Buy me Qwen3-1.7B answers. Pay only the real one.", "", 3000); await wait(3200); live(r);
-      caption(["", "", "Two", "Three", "Four"][SHOPS.length] + " shops. Same sign. Which is real?"); bubble(agent, "Which shop is real?", "", 2200); await wait(2400); live(r); }
+      caption(["", "", "Two", "Three", "Four"][SHOPS.length] + " shops. Same sign. Which is real?"); bubble(agent, "Which shop is real?", "", 2200); await wait(2400); live(r);
+      // the attestation lookup: why the banker's stamp can be trusted
+      caption("First: can the banker's stamp be trusted? Read its attestation."); const L = await Promise.race([sealLookup().catch(() => null), wait(1500)]); live(r);
+      const el = $("chip"); el.innerHTML = "Attestation account <span class=mono>" + esc(short(SEAL.account)) + "</span>: " + (L && L.holds ? "<span class=ok>✓ read live, holds the banker's signing key (Intel TDX)</span>" : "the banker's signing key, sealed in Intel TDX") + " · <u>see proof</u>"; el.style.display = "block"; el.onclick = () => infoSealed();
+      bubble(banker, "My key is sealed. Check the chain.", "ok", 2400); await wait(2800); live(r); }
     else { caption("The agent pays an invoice."); await wait(1400); live(r); }
     let quickShown = false;
     for (const { b, full } of opsFor(scene)) {
@@ -502,7 +512,7 @@ function card(title, big, rows, raw) {
 }
 $("modal").onclick = e => { if (e.target === $("modal")) $("modal").style.display = "none"; };
 const roleName = r => ({ provider: "shop", model_owner: "model owner", data_owner: "data owner" })[r] || r;
-const boxVerify = () => BOX + "/verify.html?record=" + encodeURIComponent(REC.log || "") + "&signer=" + encodeURIComponent(REC.signer || "") + "&run=" + encodeURIComponent(REC.run || "") + "&rpc=/rpc";
+const boxVerify = () => BOX + "/verify.html?record=" + encodeURIComponent("/" + REC.log) + "&signer=" + encodeURIComponent(REC.signer || "") + "&run=" + encodeURIComponent(REC.run || "") + "&rpc=" + encodeURIComponent(BOX + "/rpc");
 const verifyLink = () => REC.log ? "<a href='" + esc(boxVerify()) + "' target=_blank rel=noopener>Check every signature and hash</a>"
   : "<a href='verify.html?record=" + encodeURIComponent(location.pathname.replace(/[^/]*$/, "") + TRACE) + "' target=_blank rel=noopener>Check every signature and hash</a>";
 function explorer(sv) { if (sv && sv.cluster !== "devnet" && sv.tx) return verifyLink() + " (" + esc(sv.cluster) + ")<br>" + mono(sv.tx); if (sv && sv.why) return "not posted: " + esc(sv.why);
@@ -517,7 +527,7 @@ function receipt(b) {
     ["Evidence sha256", mono(v.evidence_sha256)], ["ModelProof run", mono(v.run_id + " @ " + v.commit)]);
   const sc = c.spot_check; if (sc) rows.push(["Hidden check", "<b>" + esc(sc.passed ? "passed" : "failed") + "</b>: matched " + esc(sc.matched_prefix) + " of " + esc(sc.ref_tokens) + " fingerprint tokens, max logprob diff " + esc(sc.max_logprob_diff) + (sc.demo ? "<br>" + esc(sc.demo) : "")]);
   if (pay) rows.push(["Split", pay.legs.map(l => esc(roleName(l.role)) + " <b>" + esc(sol(l.lamports)) + "</b> " + mono(l.to)).join("<br>")]);
-  if (sv && sv.tx) rows.push(["On chain now", "<div id=live-tx class=live>Asking the validator...</div>"]);
+  if (sv && sv.tx) rows.push(["On chain now", (sv.cluster !== "devnet" ? txLink(sv.tx, "Open this transaction in the explorer") : "") + "<div id=live-tx class=live>Asking the validator...</div>"]);
   rows.push(["Record on Solana", explorer(sv)], ["Record sha256", mono(b.rec.sha256)], ["Record signature", mono(b.rec.signature)], ["Signed by", mono(b.rec.signer)], ["Harness key", esc(c.attestation ? c.attestation.label : "")], ["Verify", verifyLink()]);
   const big = c.decision === "allowed" && pay ? "<span style='color:var(--ok)'>Paid " + esc(sol(pay.lamports)) + "</span>" : pay ? "<span style='color:var(--bad)'>Not paid · 0 SOL</span>" : "";
   card(title, big, rows, b.rec.record_canonical);
@@ -536,18 +546,18 @@ async function liveTx(sig, el, b) {
     "<br>" + (f.transfers.length ? "Transfers: " + f.transfers.map(t => "<b>" + esc(sol(t.lamports)) + "</b> to <span class=mono>" + esc(short(t.to)) + "</span>").join(", ") + (same ? " <b class=ok>✓ equals the split</b>" : "") : "No SOL moved: this transaction is a record only.") +
     (f.memo ? "<br>Memo: <span class=mono>" + esc(f.memo) + "</span>" + (b && f.memo === "intentlock:v1:" + b.rec.sha256 ? " <b class=ok>✓ this record's sha256</b>" : "") : "");
 }
-const hexOf58 = s => { let n = 0n; for (const c of s) n = n * 58n + BigInt("123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".indexOf(c)); return n.toString(16).padStart(64, "0"); };
 async function infoSealed() {
-  const signer = REC.signer || (REC.attestation || {}).signer || "";
+  const signer = signerKey();
   card("Bank: the sealed signer (Intel TDX)", "The agent holds no key. The key that pays was made inside a sealed machine.", [["Signer key", mono(signer)], ["This run says", esc(REC.claim)],
-    ["Attestation account", mono(SEAL.account) + "<div id=live-acct class=live>Asking the validator...</div>"],
+    ["Attestation account", mono(SEAL.account) + " <a href='" + esc(boxUrl("attest.html")) + "' target=_blank rel=noopener>Open the attestation lookup</a><div id=live-acct class=live>Asking the validator...</div>"],
+    ["Why it matters", "Every VERIFIED and REFUSED stamp is signed by this key. The account is what lets you trust the stamp."],
     ["Model passport tx", mono(SEAL.passportTx) + "<div id=live-pass class=live>Asking the validator...</div>"],
     ["What it proves", "The signing key was made inside an Intel TDX machine. It does not measure our Python code."],
     ["Chain", esc(REC.cluster)], ["Spent so far", esc(sol(stats.spent))]]);
   const acct = $("live-acct"); liveTx(SEAL.passportTx, $("live-pass"), null);
-  try { const v = (await rpc("getAccountInfo", [SEAL.account, { encoding: "base64" }])).value; if (!acct.isConnected) return;
-    if (!v) { acct.textContent = "The validator has no such account now."; return; }
-    const hex = [...atob(v.data[0])].map(c => c.charCodeAt(0).toString(16).padStart(2, "0")).join(""), holds = signer && hex.includes(hexOf58(signer));
+  try { const L = await sealLookup(); if (!acct.isConnected) return;
+    if (!L) { acct.textContent = "The validator has no such account now."; return; }
+    const v = L.v, holds = L.holds;
     acct.innerHTML = "<b class=ok>On chain now</b>: " + esc(v.space) + " bytes, owned by the verifier program <span class=mono>" + esc(v.owner) + "</span><br>" + (holds ? "<b class=ok>✓ its data holds this run's signer key</b>" : "Its data does not hold this run's signer key.");
   } catch (e) { acct.textContent = NO_RPC; }
 }
@@ -555,7 +565,7 @@ function infoShop(s) { const bs = REC.beats.filter(b => b.provider === s.prov), 
   card("Shop " + (s.i + 1) + ": sign says " + MODEL_LABEL, paid ? "<span style='color:var(--ok)'>Real model</span>" : ref ? "<span style='color:var(--bad)'>Fake: not the same model</span>" : "", [["Calls in this run", bs.length + " (" + paid + " paid, " + ref + " refused)"], ["Shop wallet", leg ? mono(leg.to) : "none"], ["Hidden tests used", bs.map(b => b.c.verification ? b.c.verification.queries : "-").join(", ")], ["Receipts", "click its notes on the board"]]); }
 function infoBank() { if (/\.json$/.test(TRACE)) return infoSealed(); const a = REC.attestation || {}; card("Bank: the harness", "The agent has no purse. It asks the banker.", [["Signer key", mono(a.signer || "")], ["Hardware", esc(a.label || "")], ["Verifier program", mono(a.verifier_program || "")], ["Spent so far", esc(sol(stats.spent))]]); }
 function infoHouse(k) { const leg = REC.beats.map(b => b.c.payment && b.c.payment.legs.find(l => l.role === k)).find(Boolean); card(HOUSES[k].name, "Received " + esc(sol(received[k])) + " so far", [["Who", esc(leg ? leg.name : "")], ["Wallet", leg ? mono(leg.to) : ""], ["Share per paid call", leg ? esc(sol(leg.lamports)) : ""]]); }
-function infoBoard() { card("Town ledger: Solana", "Every decision is pinned here, signed", [["Run", mono(REC.run)], ["Network", esc(REC.cluster || "")], ["Decisions", REC.beats.length + " signed records"], ["File", mono(TRACE)], ["Validator now", "<span id=live-chain>Asking the validator...</span>"], ["Verify", verifyLink()]]);
+function infoBoard() { card("Town ledger: Solana", "Every decision is pinned here, signed", [["Run", mono(REC.run)], ["Network", esc(REC.cluster || "")], ["Decisions", REC.beats.length + " signed records"], ["File", mono(TRACE)], ["Validator now", "<span id=live-chain>Asking the validator...</span>"], ["Transactions", "<a href='" + esc(boxUrl("tx.html?run=" + encodeURIComponent(REC.run || ""))) + "' target=_blank rel=noopener>See all of this run's transactions</a>"], ["Verify", verifyLink()]]);
   const el = $("live-chain"); Promise.all([rpc("getSlot", []), rpc("getVersion", [])]).then(([s, v]) => { el.innerHTML = "<b class=ok>live</b>: slot " + esc(s) + ", solana-core " + esc(v["solana-core"]); }, () => { el.textContent = NO_RPC; }); }
 function infoActor(a) {
   if (a === ada) return card("Ada", "Runs a tiny support startup", [["Her agent", "buys Qwen3-1.7B answers for her, from the market"], ["What she asked", "pay only the real model"]]);

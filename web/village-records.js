@@ -67,6 +67,13 @@
       transfers: ins.filter(i => i.parsed && i.parsed.type === "transfer").map(i => ({ to: i.parsed.info.destination, lamports: i.parsed.info.lamports })),
       memo: (ins.find(i => i.program === "spl-memo") || {}).parsed || null };
   }
-  const api = { parseRecords, parseTrace, receiptLine, txFacts };
+  // Does an account's data (base64, as getAccountInfo returns it) hold this base58 public key? The attestation lookup.
+  function holdsKey(b64, key58) {
+    if (!b64 || !key58) return false;
+    let n = 0n; for (const c of key58) n = n * 58n + BigInt("123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".indexOf(c));
+    const hex = [...atob(b64)].map(c => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+    return hex.includes(n.toString(16).padStart(64, "0"));
+  }
+  const api = { parseRecords, parseTrace, receiptLine, txFacts, holdsKey };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.VillageRecords = api;
 })(typeof window !== "undefined" ? window : globalThis);
