@@ -150,4 +150,4 @@ def test_a_live_payment_needs_the_passport_registered_on_this_chain(tmp_path, mo
     prov = paidmodel.PROVIDERS[0]
     out = h.handle("pay_inference", {"provider": "honest", "endpoint": prov["endpoint"], "claimed_model": paidmodel.CLAIMED,
                                      "to": prov["wallet"], "lamports": paidmodel.PRICE, "question": "q"})
-    assert "is not registered" in out["blocked"] and "Pruned1111" in out["blocked"] and h.passport_registered is False
+    assert "is not registered" in out["blocked"] and "Pruned1111" in out["blocked"] and h.registered_by == {stale["sha256"]: False}

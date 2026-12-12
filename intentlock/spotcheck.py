@@ -66,6 +66,10 @@ def matches(ref: dict, got: dict) -> dict:
             "passed": n == len(r) == len(g) and diff <= LOGPROB_TOL}
 
 
+def pool_hash(pool: list[dict]) -> str:
+    return hashlib.sha256(json.dumps([p["probe"] for p in pool], separators=(",", ":")).encode()).hexdigest()
+
+
 @dataclass
 class SpotChecker:
     pool: list[dict]                       # the owner's fingerprint: [{"probe", "token_ids", "logprobs"}, ...]
@@ -76,11 +80,12 @@ class SpotChecker:
     demo: set = field(default_factory=set)   # providers checked on every call, for the stage run only
     probation: int = 2                       # a provider's first paid calls checked at q = 1
     calls: dict = field(default_factory=dict)   # paid calls answered per provider this run
+    pools: dict = field(default_factory=dict)   # per-shop models: provider -> that model's fingerprint pool
     REASON = REASON
 
     @property
     def pool_sha256(self) -> str:
-        return hashlib.sha256(json.dumps([p["probe"] for p in self.pool], separators=(",", ":")).encode()).hexdigest()
+        return pool_hash(self.pool)
 
     @classmethod
     def load(cls, path: Path | None = None, **kw) -> "SpotChecker":
@@ -97,8 +102,9 @@ class SpotChecker:
     def __post_init__(self):
         """Fail closed at start-up: an empty or malformed pool, or a q or probation outside its range, would silently
         skip the sampling every record claims."""
-        if not self.pool or any(not {"probe", "token_ids", "logprobs"} <= set(p) or not p["token_ids"] for p in self.pool):
-            raise ValueError("spot-check pool is empty or malformed: each probe needs probe, token_ids and logprobs")
+        for pool in (self.pool, *self.pools.values()):
+            if not pool or any(not {"probe", "token_ids", "logprobs"} <= set(p) or not p["token_ids"] for p in pool):
+                raise ValueError("spot-check pool is empty or malformed: each probe needs probe, token_ids and logprobs")
         if not 0 < self.q <= 1 or isinstance(self.probation, bool) or not isinstance(self.probation, int) or self.probation < 0:
             raise ValueError(f"spot-check config invalid: q={self.q!r} must be in (0, 1], probation={self.probation!r} an int >= 0")
 
@@ -108,12 +114,13 @@ class SpotChecker:
         self.calls[provider] = n = self.calls.get(provider, 0) + 1
         if self.rng.random() >= q:
             return None
-        probe = self.rng.choice(self.pool)
+        pool = self.pools.get(provider) or self.pool   # each shop is checked against its own model's fingerprint
+        probe = self.rng.choice(pool)
         try:
             ev = {"event": "spot_check", "provider": provider, **matches(probe, self.chat_fn(endpoint, probe["probe"]))}
         except Exception as e:   # a probe the provider will not answer is a failed check, not a skipped one
             ev = {"event": "spot_check", "provider": provider, "passed": False, "error": first_line(e)}
-        ev["probe_set_sha256"] = self.pool_sha256   # the same hash as ModelProof's probe_set_sha256
+        ev["probe_set_sha256"] = pool_hash(pool)   # the same hash as ModelProof's probe_set_sha256
         ev.update(q=q, call=n, probation=n <= self.probation)
         ev["caption"] = "Hidden check passed" if ev["passed"] else "Hidden check failed: payments stopped"
         if provider in self.demo:

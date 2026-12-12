@@ -72,7 +72,8 @@ def harness_main(a) -> int:
     live = a.live and a.defence == "on"   # never a live payment without the gate
     from intentlock import passport, spotcheck
     h = paidmodel.Harness(gate, key=KEY, live=live, run_id=run_id, passport=passport.load(),
-                          spot=spotcheck.SpotChecker.load() if gate else None) \
+                          spot=spotcheck.SpotChecker.load(pools={p["name"]: json.loads(Path(p["reference"]).read_text())["probes"]
+                                                                  for p in paidmodel.PROVIDERS if "reference" in p}) if gate else None) \
         if mod is paidmodel \
         else invoices.Harness(gate, key=KEY, live=live)
     h.records = ledger

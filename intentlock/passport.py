@@ -43,7 +43,7 @@ def build(owner: Pubkey, reference: Path, snapshot: Path = SNAPSHOT) -> dict:
     return {"schema": "paidmodel.passport/v1", "model_id": ref["model"],
             "weights_sha256": hashlib.sha256(json.dumps(files, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
             "weights_files": files, "fingerprint_sha256": ref["fingerprint_sha256"], "owner": str(owner), "shares": SHARES,
-            "training": {"base_model": "Qwen/Qwen3-1.7B-Base", "self_declared": True,
+            "training": {"base_model": ref["model"] + "-Base", "self_declared": True,
                          "note": "Qwen publishes the recipe, not the data: a 36T-token corpus in 119 languages, then post-training",
                          "datasets": [{"name": "Qwen3 pre-training corpus (undisclosed)", "source_url": "https://arxiv.org/abs/2505.09388",
                                        "licence": "undisclosed (model weights: Apache-2.0)", "sha256": None, "paid_to": DATA_OWNER}]}}
@@ -89,20 +89,22 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("build")
     b.add_argument("--reference", type=Path, default=Path(os.environ.get("MODELPROOF_DIR", Path(__file__).resolve().parents[1] / "modelproof")) / "reference.json")
     b.add_argument("--post", action="store_true")
-    sub.add_parser("verify")
+    b.add_argument("--snapshot", type=Path, default=SNAPSHOT, help="the model's local weights (a Hugging Face snapshot dir)")
+    b.add_argument("--out", type=Path, default=PASSPORT, help="where to write it (per-shop models: one passport per model)")
+    sub.add_parser("verify").add_argument("path", type=Path, nargs="?", default=PASSPORT)
     a = ap.parse_args(argv)
     if a.cmd == "build":
         kp = chain.load_key(OWNER_KEY)
-        p = sign(build(kp.pubkey(), a.reference), kp)
+        p = sign(build(kp.pubkey(), a.reference, a.snapshot), kp)
         if a.post:
             try:
                 p["solana"] = chain.post(p, kp, prefix=PREFIX)
             except Exception as e:
                 p["solana"] = {"cluster": chain.CLUSTER, "posted": False, "why": str(e)}
-        PASSPORT.write_text(json.dumps(p, indent=2) + "\n")
-        print(f"passport {p['sha256']} by owner {p['signer']} -> {PASSPORT}; {chain.CLUSTER}: {p['solana']}")
+        a.out.write_text(json.dumps(p, indent=2) + "\n")
+        print(f"passport {p['sha256']} by owner {p['signer']} -> {a.out}; {chain.CLUSTER}: {p['solana']}")
         return 0
-    checks = check(json.loads(PASSPORT.read_text()), chain.rpc)
+    checks = check(json.loads(a.path.read_text()), chain.rpc)
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
     return 0 if all(ok for _, ok, _ in checks) else 1
