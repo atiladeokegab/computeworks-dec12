@@ -1,24 +1,31 @@
-# PaidModel deck: story spine and linking plan (`docs/deck/`)
+# PaidModel deck: story spine and linking plan
 
-Seven click-cued slides for a 5-minute talk; the village plays live during slide 4, the verify and attest pages during slides 5 and 7.
-Pictures are real screenshots of the village and verify page (`img/`, from the screenshots folder at 14:19 to 15:01Z).
+Pitch: slides 0-9, about 3 minutes spoken, with about 2 minutes of live demo at slide 4. Slides 10-15 are for questions.
 
-## Story spine
+## Story spine (one sentence per slide; each follows with but / so / therefore)
 
-1. **[Ethos]** Ada's agent buys Qwen3-1.7B answers per call from GPU shops on Solana, **but** it cannot tell whether it got the model it paid for.
-2. **[Ethos]** A shop can quietly serve a cheaper model, **so** the same agent with no check paid two fakes and a stranger (real run 849fb8, dry run).
-3. **[Logos]** **Therefore** PaidModel puts four checks around every paid call: ModelProof, IntentLock, one Solana transaction, spot checks.
-4. **[Logos]** **So** in the village a real shop is paid 0.01 SOL split three ways, a fake is refused with 0 SOL, and the payment is one confirmed transaction.
-5. **[Logos]** **But** why trust the key that pays? It was born in an Intel TDX VM; its attestation is on our validator, and on devnet the official verifier accepts its challenge while the official consumer refuses it until a TDX policy exists.
-6. **[Logos]** **And** the check is measured: both substitutes mismatched 64/64 probes, the honest model was refused 0/64, and a cheat lasts 10 calls at q = 0.25 only 6.8% of the time.
-7. **[Pathos]** **So** try to trick it yourself at the live box, and your agent only pays for the model it was sold.
+| # | Act | Sentence |
+|---|---|---|
+| 0 | Ethos | The same model name is sold by many hosts, but they are not the same model: Kimi K2 scored 100% on its official API and 85.8-87.1% at some resellers, in a $106B market heading for $255B. |
+| 1 | Ethos | So meet Ada: her agent pays per answer, and every shop's sign says Qwen3-1.7B. |
+| 2 | Ethos | But with no check, the same agent paid two fake shops and a stranger (0.14 SOL, dry run). |
+| 3 | Logos | Therefore PaidModel puts four checks around every paid call: ModelProof, IntentLock, one Solana transaction, spot checks. |
+| 4 | Logos | So the real shop is paid and the fake walks out, in one transaction split three ways. |
+| 5 | Logos | But why trust the payer? Because the key that pays was born in an Intel TDX VM; our sealed key transacts with the official devnet verifier; the official consumer refuses it until the organisers add a TDX policy. |
+| 6 | Logos | And it is measured: cheaper models failed 64 of 64 probes, the honest shop was never refused, and a cheat lasting ten calls has a 6.8% chance. |
+| 7 | Pathos | So a verified tier can be sold: agent platforms first (1% of verified spend, same tx), then GPU marketplaces ($499/month per endpoint), then model owners (passport free). |
+| 8 | Pathos | Therefore, back to Ada: her agent paid the real shop, refused two fakes and caught a cheat. Your agent only pays for the model it was sold. |
+| 9 | Pathos | So try to trick it yourself (QR). |
+| 10 | After | Built open: the repo and the open pieces (Qwen3, Solana, Intel TDX, the Solana Foundation verifier). |
+| 11-15 | After | One slide per judging criterion, quoted as the kicker, each with its evidence drawn. |
 
 ## Linking plan
 
-| object | slides | what each click changes |
+| Object | Slides | What each click changes |
 |---|---|---|
-| The village (real screenshots) | 1, 2, 4 | 1: Ada and the four Qwen3-1.7B shops; 2: the same village with no check, fakes paid; 4: the real shop paid, then the fake refused, then the paid call's transaction |
-| The gold coin (SOL) | 3 | travels along the track past each check; each node turns green as it is spoken |
-| The sealed key (gold dot) | 5 | lines draw to our validator, then the official verifier (green), then the official consumer (red) |
-| Probe walls | 6 | three walls of 64 probes; the click adds the escape curve |
-| Stands alone: slide 7 | 7 | the try-it link and the verify page, then the closing line |
+| The coin (`#coin` in `#world`): Ada's money | 1-5, 7-8 | 1: appears by Ada, then moves to the shops on "did it get the model?" · 2: moves to Ada's agent, then into a fake shop and turns red · 3: back to gold at the start of the track, then stops at each check on each click · 4: into the real shop; on the receipt step it splits into three coins (shop 0.008, model owner 0.001, data owner 0.001) · 5: the three merge into the sealed key · 6: leaves (measurement slide) · 7: walks the market path, one payer per click · 8: lands in the VERIFIED shop and turns green · 9: leaves |
+| The track (line plus nodes) | 3, 7 | It fills green node by node as the coin passes. The market path on 7 repeats the shape of the checks track on 3 |
+| Kimi K2 bars | 0, 11 | 0: the bars, then the market bars on the click · 11: the same bars as criterion evidence |
+| Village screenshots | 1, 2, 4, 8, 11-13 | The same village from start (1) to without (2) to inside the shops (4) to the end (8) |
+
+Stands alone: 6 (measured; the probe walls are the object), 9 (try it), 10 (built open).

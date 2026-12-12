@@ -2,44 +2,98 @@
 
 Generated from the deck's speaker notes (press N in the deck). Each [click] is one press of Next.
 
-### 1. Ada's agent pays per answer.
+### 1. Same model name. Not the same model.
 
-Meet Ada. She runs a three-person support startup. Her AI agent buys Qwen3-1.7B answers, one call at a time, from GPU shops, and pays on Solana. Every shop's sign says Qwen3-1.7B. **[click]** But did her agent get the model it paid for?
+Open-weight models are sold by many hosts under the same name. Moonshot tested its own Kimi K2 model: the official API scored 100 percent on tool calls; some third-party providers scored about 86. **[click]** And this is a big market: 106 billion dollars of AI inference in 2025, heading for 255 billion by 2030. More and more of it is spent by agents, with no human checking which model answered.
+
+_Source: Moonshot K2 Vendor Verifier, results of 2025-11-15 (github.com/MoonshotAI/K2-Vendor-Verifier): official API 100% tool-call schema accuracy, several OpenRouter providers 85.8%–87.1%. Substitution is hard to catch from outputs alone: arXiv 2504.04715, "Are You Getting What You Pay For? Auditing Model Substitution in LLM APIs". Market: MarketsandMarkets, Feb 2025, USD 106.15B (2025) to 254.98B (2030). Via COMMERCIAL.md (devin2/commercial 49d1bf3)._
+
+### 2. Ada's agent pays per answer.
+
+Meet Ada. Her support agent buys Qwen3-1.7B answers per call from GPU shops, and pays on Solana. Every shop's sign says Qwen3-1.7B. **[click]** Did her agent get the model it paid for?
 
 _Source: Village at http://136.71.64.250:8080/arena, start screen_
 
-### 2. A shop can quietly serve a cheaper model.
+### 3. A shop can quietly serve a cheaper model.
 
-Maybe not. A shop can quietly serve a cheaper model under the same sign. Here is the same agent with our checks switched off. **[click]** It paid two fake shops and a stranger, 0.14 SOL in a dry run, and nothing told Ada.
+Not always. Here is the same agent with our checks switched off. **[click]** It paid two fake shops and a stranger: 0.14 SOL, in a dry run, and nothing told Ada.
 
 _Source: Real run 20261212T135256Z-paidmodel-849fb8: same agent, defence off, dry run (payments recorded, no SOL sent)_
 
-### 3. Four checks around every paid call.
+### 4. Four checks around every paid call.
 
-PaidModel puts four checks around every paid call. **[click]** ModelProof: before paying, hidden probes must match the real model, or no pay. **[click]** IntentLock: money goes only to an approved shop, only the agreed amount. **[click]** One Solana transaction pays the shop, the model owner and the data owner, with a memo of the signed record. **[click]** And after payment, hidden spot checks keep testing the shop.
+PaidModel puts four checks around every paid call. **[click]** ModelProof: hidden probes must match the real model before any payment. **[click]** IntentLock: money goes only to the approved shop, only the agreed amount. **[click]** One Solana transaction pays the shop, the model owner and the data owner. **[click]** After payment, hidden spot checks keep testing.
 
 _Source: modelproof/ (fingerprint, fail-closed), intentlock/ (gate), kit/ (one-tx split + Memo), spot checks after payment; pictures: village v6 start and v7 cutaway screenshots_
 
-### 4. Verified gets paid. A fake walks out.
+### 5. Verified gets paid. A fake walks out.
 
-[Switch to the village, press Play story.] A real shop passes four hidden tests: paid 0.01 SOL, split three ways. **[click]** A fake with the same sign is running Qwen3-0.6B: refused, zero SOL. **[click]** And here is the payment on chain: three transfers and a memo, signed by our sealed key, on our own validator.
+[Live demo here: open the village, press Play story.] The real shop passes and is paid 0.01 SOL. **[click]** The fake is running Qwen3-0.6B: refused, zero SOL. **[click]** On chain: one transaction, split three ways, with a memo of the signed record.
 
 _Source: Village v7 cutaways (inside the shop: model running Qwen3-1.7B vs Qwen3-0.6B); receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet_
 
-### 5. The key that pays was born sealed.
+### 6. The key that pays was born sealed.
 
-Why trust the key that pays? It was born inside an Intel TDX confidential VM; the agent holds no key. **[click]** On our own validator, the attestation account 9arX holds this key, and the verify page reads it from the chain. **[click]** On the official devnet, our sealed key ran issue_tdx_challenge on the organisers' verifier: success. **[click]** The official consumer refused it, fail-closed. Our sealed key transacts with the official devnet verifier; the official consumer refuses it until the organisers add a TDX policy.
+The key that pays was born inside an Intel TDX confidential VM; the agent holds no key. **[click]** Our own validator holds its attestation. **[click]** Our sealed key transacts with the official devnet verifier; **[click]** the official consumer refuses it until the organisers add a TDX policy.
 
 _Source: Devnet tx 51Hc8NEqXAK4…qo7tr (issue_tdx_challenge, EKfH, slot 532299025) and DDpLvr1Ron3N…7LnQe (A5cS, IncorrectProgramId): evidence/devnet-official-route.json. Own validator AttestedSignerAccount 9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R: /attest.html_
 
-### 6. Cheaper models failed every probe.
+### 7. Cheaper models failed every probe.
 
-Does the check work? A cheaper Qwen3-0.6B mismatched all 64 hidden probes; a 4-bit copy of the real model, also 64 of 64. The honest shop was wrongly refused zero times. **[click]** After payment, checking one call in four, a shop that always cheats has a 6.8 percent chance of lasting 10 calls. Each check costs about 22 tokens.
+Does it work? A cheaper Qwen3-0.6B failed all 64 hidden probes; a 4-bit copy of the real model, also 64 of 64. The honest shop was never wrongly refused. **[click]** Checking one call in four, a cheat has a 6.8 percent chance of lasting ten calls, at about 22 tokens a check.
 
 _Source: Hermes run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape = (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens_
 
-### 7. Try to trick it yourself.
+### 8. A verified tier, paid inside the payment.
 
-Try it yourself: scan this, press Try to trick it, then open the verify page, which re-checks every signature and transaction in your browser. **[click]** Agent builders pay per verified call; honest GPU shops sell a verified tier; model and data owners get paid in the same transaction. Your agent only pays for the model it was sold.
+Who pays for this? **[click]** First, agent platforms and routers: they resell inference they cannot prove, and pay 1 percent of verified spend, taken inside the same transaction. **[click]** Then GPU marketplaces: 499 dollars a month per verified endpoint. **[click]** And model owners get their passport free, and a share of every verified call.
+
+_Source: Prices are our proposal (COMMERCIAL.md, devin2/commercial 49d1bf3): agent platforms and routers 1% of verified spend as one extra leg in the same payment tx ($0.0005 minimum); GPU marketplaces and inference providers $499/month per verified endpoint; model owners passport free, private probe pool and TDX signing as an enterprise add-on. OpenRouter run-rate $10M (Oct 2024) to over $100M (May 2025), OpenRouter, June 2025._
+
+### 9. Ada's agent paid the real shop.
+
+Back to Ada. Her agent paid the real shop. Two fakes were refused at the door, and a cheat was caught by a spot check. **[click]** Your agent only pays for the model it was sold.
+
+_Source: Village market scene, end state (village v7 screenshot): one VERIFIED shop, two REFUSED, one CAUGHT by a hidden spot check after one paid call._
+
+### 10. Try to trick it yourself.
+
+Try it yourself: scan this, press Try to trick it, then open the verify page, which re-checks every signature and transaction in your browser. Thank you.
 
 _Source: github.com/atiladeokegab/computeworks-dec12 · QR encodes http://136.71.64.250:8080/ (made locally with segno)_
+
+### 11. Built open, on open pieces.
+
+Built open: the repo, and the open pieces it stands on.
+
+_Source: github.com/atiladeokegab/computeworks-dec12 (README at b018d26)_
+
+### 12. Hosts already sell a different model.
+
+Real-world importance: model owners measure substitution today, and our own run shows what an unchecked agent pays for.
+
+_Source: Moonshot K2 Vendor Verifier 2025-11-15; arXiv 2504.04715; run 20261212T135256Z-paidmodel-849fb8 (dry run, payments recorded, no SOL sent)._
+
+### 13. A live village, on real runs.
+
+Prototype quality: the village runs live on real decisions; the verify page re-checks every record.
+
+_Source: Village market scene end state (v7); verify page: all 15 records of run 20261212T140608Z-paidmodel-704707 verified, 179 of 179 checks._
+
+### 14. Pay only if the model is proven.
+
+Originality: not an allowlist; the payment itself is conditional on proof of the model.
+
+_Source: modelproof/ (behavioural fingerprint, fail-closed), intentlock/ (payment gate), village v7 cutaway._
+
+### 15. One transaction carries the split and the proof.
+
+Technical depth: Solana does the paying, the splitting and the record-keeping in one transaction.
+
+_Source: Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator; devnet: issue_tdx_challenge success, slot 532299025, on the official verifier EKfH…ZZZh._
+
+### 16. Paid inside the payment, from day one.
+
+Commercial potential: the fee is one more leg in a transaction that already happens.
+
+_Source: COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal; OpenRouter run-rate over $100M by May 2025 (OpenRouter, June 2025); arithmetic, not a forecast._

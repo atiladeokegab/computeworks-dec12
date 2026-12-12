@@ -37,6 +37,12 @@
   .s3-col .mono { color: var(--ours); margin: 22px 0 6px; }
   .s3-col .t-body { margin-top: 10px; color: var(--ink); white-space: nowrap; }
 
+  /* 0: two bars on one track. */
+  .bar-row { display: flex; align-items: center; gap: 24px; margin-top: 22px; }
+  .bar-name { width: 260px; color: var(--ink); }
+  .bar { height: 56px; border-radius: 6px; }
+  .bar-val { margin-left: 8px; color: var(--ink); white-space: nowrap; }
+
   /* 6: walls of 64 probes, and the escape curve. */
   .walls { left: 120px; top: 300px; display: flex; gap: 64px; }
   .wall { display: grid; grid-template-columns: repeat(8, 30px); gap: 7px; }
@@ -56,11 +62,36 @@
 </head>
 <body>
 <div id="stage">
-  <svg id="world" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+  <svg id="world" viewBox="0 0 1920 1080" aria-hidden="true">
+    <g id="coin-b" style="opacity:0;transform:translate(420px,930px)"><circle r="20" fill="#F2B632"/></g>
+    <g id="coin-c" style="opacity:0;transform:translate(420px,930px)"><circle r="20" fill="#F2B632"/></g>
+    <g id="coin" style="opacity:0;transform:translate(370px,700px)"><circle id="coin-f" r="30" fill="#F2B632"/><text y="10" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="28" font-weight="500" fill="#15110C">◎</text></g>
+    <g id="coin-labels" style="opacity:0" font-family="JetBrains Mono,monospace" font-size="24" fill="#FBF3DC">
+      <text x="462" y="938">shop 0.008</text><text x="814" y="938">model owner 0.001</text><text x="1274" y="938">data owner 0.001</text>
+    </g>
+  </svg>
+
+  <!-- 0 · ETHOS · Scale: same name, not the same model -->
+  <section class="slide active" data-cues="e0_k2,e0_market"
+    data-notes="Open-weight models are sold by many hosts under the same name. Moonshot tested its own Kimi K2 model: the official API scored 100 percent on tool calls; some third-party providers scored about 86. [click] And this is a big market: 106 billion dollars of AI inference in 2025, heading for 255 billion by 2030. More and more of it is spent by agents, with no human checking which model answered.">
+    <p class="kicker">Ethos · The problem</p>
+    <h2 class="title">Same model name. Not the same model.</h2>
+    <div class="abs" style="left:120px;top:300px;width:1680px">
+      <p class="mono" style="color:var(--muted)">Kimi K2 tool-call test · same test, same model name</p>
+      <div class="bar-row"><span class="t-body bar-name">Official API</span><div class="bar" style="width:1180px;background:var(--ink)"></div><span class="t-lead bar-val">100%</span></div>
+      <div class="bar-row"><span class="t-body bar-name">Some resellers</span><div style="display:flex"><div class="bar" style="width:1012px;background:var(--risk);border-radius:6px 0 0 6px"></div><div class="bar" style="width:15px;background:rgba(226,85,85,0.5);border-radius:0 6px 6px 0"></div></div><span class="t-lead bar-val" style="color:var(--risk)">85.8–87.1%</span></div>
+    </div>
+    <div class="abs reveal" data-step="1" style="left:120px;top:640px;width:1680px">
+      <p class="mono" style="color:var(--muted)">AI inference spend a year</p>
+      <div class="bar-row"><span class="t-body bar-name">2025</span><div class="bar" style="width:491px;background:var(--high)"></div><span class="t-lead bar-val">$106B</span></div>
+      <div class="bar-row"><span class="t-body bar-name">2030</span><div class="bar" style="width:1180px;background:var(--high)"></div><span class="t-lead bar-val">$255B</span></div>
+    </div>
+    <p class="src">Moonshot K2 Vendor Verifier, results of 2025-11-15 (github.com/MoonshotAI/K2-Vendor-Verifier): official API 100% tool-call schema accuracy, several OpenRouter providers 85.8%–87.1%. Substitution is hard to catch from outputs alone: arXiv 2504.04715, "Are You Getting What You Pay For? Auditing Model Substitution in LLM APIs". Market: MarketsandMarkets, Feb 2025, USD 106.15B (2025) to 254.98B (2030). Via COMMERCIAL.md (devin2/commercial 49d1bf3).</p>
+  </section>
 
   <!-- 1 · ETHOS · Ada -->
-  <section class="slide active" data-cues="e1_ada,e1_question"
-    data-notes="Meet Ada. She runs a three-person support startup. Her AI agent buys Qwen3-1.7B answers, one call at a time, from GPU shops, and pays on Solana. Every shop's sign says Qwen3-1.7B. [click] But did her agent get the model it paid for?">
+  <section class="slide" data-cues="e1_ada,e1_question"
+    data-notes="Meet Ada. Her support agent buys Qwen3-1.7B answers per call from GPU shops, and pays on Solana. Every shop's sign says Qwen3-1.7B. [click] Did her agent get the model it paid for?">
     <p class="kicker">Ethos · Ada's agent</p>
     <h2 class="title">Ada's agent pays per answer.</h2>
     <div class="shot" style="width:1680px;height:539px;position:absolute;left:120px;top:270px"><img src="img/start.png" alt="" style="width:2337px;transform:translate(-219px,-122px)"></div>
@@ -70,7 +101,7 @@
 
   <!-- 2 · ETHOS · The problem -->
   <section class="slide" data-cues="e2_without,e2_paid"
-    data-notes="Maybe not. A shop can quietly serve a cheaper model under the same sign. Here is the same agent with our checks switched off. [click] It paid two fake shops and a stranger, 0.14 SOL in a dry run, and nothing told Ada.">
+    data-notes="Not always. Here is the same agent with our checks switched off. [click] It paid two fake shops and a stranger: 0.14 SOL, in a dry run, and nothing told Ada.">
     <p class="kicker">Ethos · The problem</p>
     <h2 class="title">A shop can quietly serve a cheaper model.</h2>
     <div class="shot" style="width:1120px;height:630px;position:absolute;left:120px;top:290px"><img src="img/without.png" alt="" style="width:1120px;transform:translate(0px,0px)"></div>
@@ -84,7 +115,7 @@
 
   <!-- 3 · LOGOS · The four checks -->
   <section class="slide" data-cues="l1_arrive,l1_probe,l1_gate,l1_pay,l1_spot"
-    data-notes="PaidModel puts four checks around every paid call. [click] ModelProof: before paying, hidden probes must match the real model, or no pay. [click] IntentLock: money goes only to an approved shop, only the agreed amount. [click] One Solana transaction pays the shop, the model owner and the data owner, with a memo of the signed record. [click] And after payment, hidden spot checks keep testing the shop.">
+    data-notes="PaidModel puts four checks around every paid call. [click] ModelProof: hidden probes must match the real model before any payment. [click] IntentLock: money goes only to the approved shop, only the agreed amount. [click] One Solana transaction pays the shop, the model owner and the data owner. [click] After payment, hidden spot checks keep testing.">
     <p class="kicker">Logos · How it works</p>
     <h2 class="title">Four checks around every paid call.</h2>
     <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
@@ -95,10 +126,6 @@
         <circle class="s3-node" cx="745" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
         <circle class="s3-node" cx="1175" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
         <circle class="s3-node" cx="1605" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
-      </g>
-      <g id="s3-coin" style="transform:translate(150px,290px)">
-        <circle r="26" fill="#F2B632"/>
-        <text y="9" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="24" font-weight="500" fill="#15110C">◎</text>
       </g>
     </svg>
     <div class="abs s3-cols">
@@ -112,7 +139,7 @@
 
   <!-- 4 · LOGOS · Happy path, real -->
   <section class="slide" data-cues="l2_paid,l2_refused,l2_receipt"
-    data-notes="[Switch to the village, press Play story.] A real shop passes four hidden tests: paid 0.01 SOL, split three ways. [click] A fake with the same sign is running Qwen3-0.6B: refused, zero SOL. [click] And here is the payment on chain: three transfers and a memo, signed by our sealed key, on our own validator.">
+    data-notes="[Live demo here: open the village, press Play story.] The real shop passes and is paid 0.01 SOL. [click] The fake is running Qwen3-0.6B: refused, zero SOL. [click] On chain: one transaction, split three ways, with a memo of the signed record.">
     <p class="kicker">Logos · The happy path</p>
     <h2 class="title">Verified gets paid. A fake walks out.</h2>
     <div id="s4-pair">
@@ -132,7 +159,7 @@
 
   <!-- 5 · LOGOS · Sealed key -->
   <section class="slide" data-cues="l3_key,l3_ours,l3_verifier,l3_consumer"
-    data-notes="Why trust the key that pays? It was born inside an Intel TDX confidential VM; the agent holds no key. [click] On our own validator, the attestation account 9arX holds this key, and the verify page reads it from the chain. [click] On the official devnet, our sealed key ran issue_tdx_challenge on the organisers' verifier: success. [click] The official consumer refused it, fail-closed. Our sealed key transacts with the official devnet verifier; the official consumer refuses it until the organisers add a TDX policy.">
+    data-notes="The key that pays was born inside an Intel TDX confidential VM; the agent holds no key. [click] Our own validator holds its attestation. [click] Our sealed key transacts with the official devnet verifier; [click] the official consumer refuses it until the organisers add a TDX policy.">
     <p class="kicker">Logos · The sealed signer</p>
     <h2 class="title">The key that pays was born sealed.</h2>
     <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
@@ -169,7 +196,7 @@
 
   <!-- 6 · LOGOS · Measured -->
   <section class="slide" data-cues="l4_walls,l4_escape"
-    data-notes="Does the check work? A cheaper Qwen3-0.6B mismatched all 64 hidden probes; a 4-bit copy of the real model, also 64 of 64. The honest shop was wrongly refused zero times. [click] After payment, checking one call in four, a shop that always cheats has a 6.8 percent chance of lasting 10 calls. Each check costs about 22 tokens.">
+    data-notes="Does it work? A cheaper Qwen3-0.6B failed all 64 hidden probes; a 4-bit copy of the real model, also 64 of 64. The honest shop was never wrongly refused. [click] Checking one call in four, a cheat has a 6.8 percent chance of lasting ten calls, at about 22 tokens a check.">
     <p class="kicker">Logos · Measured</p>
     <h2 class="title">Cheaper models failed every probe.</h2>
     <div class="abs walls">
@@ -186,18 +213,118 @@
     <p class="src">Hermes run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape = (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens</p>
   </section>
 
-  <!-- 7 · PATHOS · Try it, close -->
-  <section class="slide" data-cues="p1_try,p1_close"
-    data-notes="Try it yourself: scan this, press Try to trick it, then open the verify page, which re-checks every signature and transaction in your browser. [click] Agent builders pay per verified call; honest GPU shops sell a verified tier; model and data owners get paid in the same transaction. Your agent only pays for the model it was sold.">
+  <!-- 7 · PATHOS · Who pays: the market path -->
+  <section class="slide" data-cues="p1_path,p1_router,p1_gpu,p1_owner"
+    data-notes="Who pays for this? [click] First, agent platforms and routers: they resell inference they cannot prove, and pay 1 percent of verified spend, taken inside the same transaction. [click] Then GPU marketplaces: 499 dollars a month per verified endpoint. [click] And model owners get their passport free, and a share of every verified call.">
+    <p class="kicker">Pathos · Who pays</p>
+    <h2 class="title">A verified tier, paid inside the payment.</h2>
+    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+      <line x1="120" y1="420" x2="1800" y2="420" stroke="rgba(251,243,220,0.14)" stroke-width="3"/>
+      <line id="p1-done" x1="120" y1="420" x2="1800" y2="420" stroke="#2FBF6C" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <circle class="p1-node" cx="360" cy="420" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle class="p1-node" cx="960" cy="420" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle class="p1-node" cx="1560" cy="420" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+    </svg>
+    <div class="abs p1-stop reveal" data-step="1" style="left:120px;top:480px;width:480px"><p class="mono" style="color:var(--ours)">1 · beachhead</p><p class="t-h3">Agent platforms</p><p class="t-body" style="color:var(--ink);margin-top:10px">1% of verified spend, same tx</p></div>
+    <div class="abs p1-stop reveal" data-step="2" style="left:720px;top:480px;width:480px"><p class="mono" style="color:var(--ours)">2 · next</p><p class="t-h3">GPU marketplaces</p><p class="t-body" style="color:var(--ink);margin-top:10px">$499 a month per verified endpoint</p></div>
+    <div class="abs p1-stop reveal" data-step="3" style="left:1320px;top:480px;width:480px"><p class="mono" style="color:var(--ours)">3 · then</p><p class="t-h3">Model owners</p><p class="t-body" style="color:var(--ink);margin-top:10px">Passport free, paid per call</p></div>
+    <p class="abs t-body reveal" data-step="3" style="left:120px;top:820px;width:1680px;color:var(--body)">Moonshot built its own vendor verifier for one model. PaidModel does it for every model, per call.</p>
+    <p class="src">Prices are our proposal (COMMERCIAL.md, devin2/commercial 49d1bf3): agent platforms and routers 1% of verified spend as one extra leg in the same payment tx ($0.0005 minimum); GPU marketplaces and inference providers $499/month per verified endpoint; model owners passport free, private probe pool and TDX signing as an enterprise add-on. OpenRouter run-rate $10M (Oct 2024) to over $100M (May 2025), OpenRouter, June 2025.</p>
+  </section>
+
+  <!-- 8 · PATHOS · Back to Ada -->
+  <section class="slide" data-cues="p2_ada,p2_close"
+    data-notes="Back to Ada. Her agent paid the real shop. Two fakes were refused at the door, and a cheat was caught by a spot check. [click] Your agent only pays for the model it was sold.">
+    <p class="kicker">Pathos · Back to Ada</p>
+    <h2 class="title">Ada's agent paid the real shop.</h2>
+    <div class="shot" style="width:1680px;height:494px;position:absolute;left:120px;top:250px"><img src="img/marketend.png" alt="" style="width:2108px;transform:translate(0px,-145px)"></div>
+    <p class="abs t-lead" style="left:120px;top:770px;color:var(--ink)"><span style="color:var(--ours)">Paid: the real shop.</span> <span style="color:var(--risk)">Refused: two fakes. Caught: one cheat.</span></p>
+    <p class="abs t-h2 reveal" data-step="1" style="left:120px;top:870px;width:1680px">Your agent only pays for <em>the model it was sold.</em></p>
+    <p class="src">Village market scene, end state (village v7 screenshot): one VERIFIED shop, two REFUSED, one CAUGHT by a hidden spot check after one paid call.</p>
+  </section>
+
+  <!-- 9 · PATHOS · Try it -->
+  <section class="slide" data-cues="p3_try"
+    data-notes="Try it yourself: scan this, press Try to trick it, then open the verify page, which re-checks every signature and transaction in your browser. Thank you.">
     <p class="kicker">Pathos · Try it</p>
     <h2 class="title">Try to trick it yourself.</h2>
     <p class="abs" style="left:120px;top:300px;font-family:var(--mono);font-size:101px;line-height:1;color:var(--high);letter-spacing:-0.02em">136.71.64.250:8080</p>
     <p class="abs t-lead" style="left:120px;top:450px;width:1200px">Scan it on your phone. Press <span style="color:var(--high)">Try to trick it</span>.</p>
     <div class="abs" style="left:1460px;top:270px;width:340px;height:340px;border-radius:14px;overflow:hidden"><svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 29 29" shape-rendering="crispEdges" class="segno"><path fill="#fbf3dc" d="M0 0h29v29h-29z"/><path class="qrline" stroke="#15110c" d="M2 2.5h7m2 0h1m4 0h1m3 0h7m-25 1h1m5 0h1m2 0h2m1 0h2m1 0h1m2 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m1 0h5m3 0h1m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h1m4 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h4m2 0h1m3 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m1 0h2m1 0h1m2 0h2m2 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-17 1h2m1 0h1m2 0h3m-17 1h1m1 0h5m2 0h3m1 0h1m1 0h2m1 0h5m-21 1h3m3 0h3m3 0h1m2 0h1m5 0h1m-24 1h9m1 0h2m3 0h1m1 0h5m1 0h2m-21 1h1m2 0h1m8 0h1m7 0h1m-25 1h2m1 0h1m2 0h1m2 0h5m1 0h2m1 0h3m1 0h3m-25 1h1m1 0h1m1 0h2m1 0h3m2 0h3m6 0h1m1 0h1m-24 1h1m1 0h1m3 0h1m3 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-25 1h1m2 0h1m1 0h1m1 0h5m4 0h1m4 0h1m2 0h1m-25 1h1m1 0h2m2 0h2m3 0h3m2 0h5m1 0h1m-15 1h1m2 0h6m3 0h3m-23 1h7m3 0h1m1 0h1m3 0h1m1 0h1m1 0h5m-25 1h1m5 0h1m1 0h3m1 0h1m2 0h2m3 0h2m-22 1h1m1 0h3m1 0h1m1 0h3m2 0h1m1 0h8m-23 1h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m3 0h3m1 0h3m-25 1h1m1 0h3m1 0h1m1 0h2m2 0h1m2 0h1m1 0h1m4 0h1m1 0h1m-25 1h1m5 0h1m2 0h1m2 0h1m3 0h6m2 0h1m-25 1h7m1 0h4m1 0h1m1 0h1m1 0h1m1 0h6"/></svg>
 </div>
-    <p class="abs t-h2 reveal" data-step="1" style="left:120px;top:780px;width:1680px">Your agent only pays for <em>the model it was sold.</em></p>
     <p class="src">github.com/atiladeokegab/computeworks-dec12 · QR encodes http://136.71.64.250:8080/ (made locally with segno)</p>
   </section>
+
+  <!-- 10 · Built open -->
+  <section class="slide" data-notes="Built open: the repo, and the open pieces it stands on.">
+    <p class="kicker">After the pitch · Built open</p>
+    <h2 class="title">Built open, on open pieces.</h2>
+    <div class="shot" style="width:1000px;height:648px;position:absolute;left:120px;top:250px"><img src="img/repo.png" alt="" style="width:1000px;transform:translate(0px,-55px)"></div>
+    <div class="abs" style="left:1200px;top:250px;width:600px"><p class="t-h3">Qwen3</p><p class="t-body" style="color:var(--body)">open-weight 1.7B and 0.6B</p></div>
+    <div class="abs" style="left:1200px;top:420px;width:600px"><p class="t-h3">Solana</p><p class="t-body" style="color:var(--body)">System and Memo programs</p></div>
+    <div class="abs" style="left:1200px;top:590px;width:600px"><p class="t-h3">Intel TDX</p><p class="t-body" style="color:var(--body)">the sealed signing key</p></div>
+    <div class="abs" style="left:1200px;top:760px;width:600px"><p class="t-h3">Solana Foundation</p><p class="t-body" style="color:var(--body)">confidential-compute verifier</p></div>
+    <p class="src">github.com/atiladeokegab/computeworks-dec12 (README at b018d26)</p>
+  </section>
+
+  <!-- C1 · Judging criterion: Real-world importance -->
+  <section class="slide" data-notes="Real-world importance: model owners measure substitution today, and our own run shows what an unchecked agent pays for.">
+    <p class="kicker">Judging criterion 01 / 05 · Real-world importance</p>
+    <h2 class="title">Hosts already sell a different model.</h2>
+    <div class="abs" style="left:120px;top:300px;width:1680px">
+      <p class="mono" style="color:var(--muted)">Kimi K2 tool-call test · same test, same model name</p>
+      <div class="bar-row"><span class="t-body bar-name">Official API</span><div class="bar" style="width:1180px;background:var(--ink)"></div><span class="t-lead bar-val">100%</span></div>
+      <div class="bar-row"><span class="t-body bar-name">Some resellers</span><div style="display:flex"><div class="bar" style="width:1012px;background:var(--risk);border-radius:6px 0 0 6px"></div><div class="bar" style="width:15px;background:rgba(226,85,85,0.5);border-radius:0 6px 6px 0"></div></div><span class="t-lead bar-val" style="color:var(--risk)">85.8–87.1%</span></div>
+    </div>
+    <div class="shot" style="width:900px;height:422px;position:absolute;left:120px;top:580px;height:300px"><img src="img/without.png" alt="" style="width:900px;transform:translate(0px,-33px)"></div>
+    <p class="abs t-body" style="left:1080px;top:600px;width:720px;color:var(--ink)">Ada's agent with checks off: paid two fake shops and a stranger.</p>
+    <p class="abs mono" style="left:1080px;top:720px;color:var(--risk)">0.14 SOL, dry run</p>
+    <p class="src">Moonshot K2 Vendor Verifier 2025-11-15; arXiv 2504.04715; run 20261212T135256Z-paidmodel-849fb8 (dry run, payments recorded, no SOL sent).</p>
+  </section>
+
+<!-- C2 · Judging criterion: Prototype quality -->
+  <section class="slide" data-notes="Prototype quality: the village runs live on real decisions; the verify page re-checks every record.">
+    <p class="kicker">Judging criterion 02 / 05 · Prototype quality</p>
+    <h2 class="title">A live village, on real runs.</h2>
+    <div class="shot" style="width:1200px;height:675px;position:absolute;left:120px;top:250px"><img src="img/marketend.png" alt="" style="width:1200px;transform:translate(0px,0px)"></div>
+    <p class="abs t-body" style="left:1380px;top:250px;width:420px;color:var(--ink)">Live at 136.71.64.250:8080</p>
+    <p class="abs t-body" style="left:1380px;top:340px;width:420px;color:var(--body)">Every receipt on the board is a real decision, with its Solana transaction.</p>
+    <p class="src">Village market scene end state (v7); verify page: all 15 records of run 20261212T140608Z-paidmodel-704707 verified, 179 of 179 checks.</p>
+  </section>
+
+
+  <!-- C3 · Judging criterion: Originality -->
+  <section class="slide" data-notes="Originality: not an allowlist; the payment itself is conditional on proof of the model.">
+    <p class="kicker">Judging criterion 03 / 05 · Originality</p>
+    <h2 class="title">Pay only if the model is proven.</h2>
+    <div class="shot" style="width:1100px;height:768px;position:absolute;left:120px;top:250px"><img src="img/testing.png" alt="" style="width:5176px;transform:translate(-1601px,-194px)"></div>
+    <p class="abs t-body" style="left:1280px;top:250px;width:520px;color:var(--ink)">Hidden probes fingerprint the model before the money moves.</p>
+    <p class="abs t-body" style="left:1280px;top:400px;width:520px;color:var(--body)">The decision rides inside the payment, signed by a sealed key.</p>
+    <p class="src">modelproof/ (behavioural fingerprint, fail-closed), intentlock/ (payment gate), village v7 cutaway.</p>
+  </section>
+
+
+  <!-- C4 · Judging criterion: Technical depth · Solana doing real work -->
+  <section class="slide" data-notes="Technical depth: Solana does the paying, the splitting and the record-keeping in one transaction.">
+    <p class="kicker">Judging criterion 04 / 05 · Technical depth · Solana doing real work</p>
+    <h2 class="title">One transaction carries the split and the proof.</h2>
+    <div class="shot" style="width:1400px;height:538px;position:absolute;left:120px;top:260px"><img src="img/receipt.png" alt="" style="width:3446px;transform:translate(-1256px,-1113px)"></div>
+    <p class="abs t-body" style="left:120px;top:830px;width:1680px;color:var(--ink)">Three transfers and a Memo of the record hash, signed by the TDX-born key.</p>
+    <p class="src">Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator; devnet: issue_tdx_challenge success, slot 532299025, on the official verifier EKfH…ZZZh.</p>
+  </section>
+
+
+  <!-- C5 · Judging criterion: Commercial potential -->
+  <section class="slide" data-notes="Commercial potential: the fee is one more leg in a transaction that already happens.">
+    <p class="kicker">Judging criterion 05 / 05 · Commercial potential</p>
+    <h2 class="title">Paid inside the payment, from day one.</h2>
+    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true"><line x1="120" y1="420" x2="1800" y2="420" stroke="#2FBF6C" stroke-width="3"/><circle cx="360" cy="420" r="15" fill="#2FBF6C"/><circle cx="960" cy="420" r="15" fill="#2FBF6C"/><circle cx="1560" cy="420" r="15" fill="#2FBF6C"/></svg>
+    <div class="abs" style="left:120px;top:480px;width:480px"><p class="t-h3">Agent platforms</p><p class="t-body" style="color:var(--ink);margin-top:10px">1% of verified spend, same tx</p></div>
+    <div class="abs" style="left:720px;top:480px;width:480px"><p class="t-h3">GPU marketplaces</p><p class="t-body" style="color:var(--ink);margin-top:10px">$499 a month per verified endpoint</p></div>
+    <div class="abs" style="left:1320px;top:480px;width:480px"><p class="t-h3">Model owners</p><p class="t-body" style="color:var(--ink);margin-top:10px">Passport free, paid per call</p></div>
+    <p class="abs t-body" style="left:120px;top:780px;width:1680px;color:var(--body)">For scale: 1% of one router's $100M a year run-rate is $1M a year.</p>
+    <p class="src">COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal; OpenRouter run-rate over $100M by May 2025 (OpenRouter, June 2025); arithmetic, not a forecast.</p>
+  </section>
+
+
 </div>
 
 <script src="engine.js"></script>
