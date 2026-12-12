@@ -16,7 +16,7 @@ declare -A PIN=(
   [zeus/explorer]=9adfc42c5d0c935e844ea774afeb04368c3ee408
   [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
-  [zeus/evidence]=ae3d93a3cbf8ee18c104a1f76269a88d78119497
+  [zeus/evidence]=6715e5d2df65d9f69c772e4ec14c74d3a2b37798
 )
 # copy <branch> <path in it> <dest dir>: export a file or directory from the branch's pinned commit without checking it out
 copy() { local r=${PIN[$1]}; git merge-base --is-ancestor "$r" "$REMOTE/main" || echo "WARNING: pin $1 ${r:0:7} is not on $REMOTE/main" >&2
