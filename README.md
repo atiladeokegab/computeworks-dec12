@@ -26,7 +26,7 @@ With PaidModel, her agent pays only for the model it was sold: every node is fin
 <!-- VILLAGE GIF SLOT: build-film adds docs/media/village.gif, then uncomment the next line. -->
 <!-- ![The village: the real model is paid, the fakes are refused](docs/media/village.gif) -->
 
-**Try it:** [live demo, the village arena](http://136.71.64.250:8080/arena) · [Solana evidence](docs/evidence/SOLANA.md) · [Deck](docs/deck/index.html) ([PDF](docs/paidmodel.pdf)) · [Spoken script](docs/deck/SCRIPT.md) · [Browser verifier](web/verify.html)
+**Try it:** [live demo, the village arena](http://136.71.64.250:8080/arena) · [Solana evidence](docs/evidence/SOLANA.md) · [Deck](docs/deck/index.html) ([PDF](docs/paidmodel.pdf)) · [Spoken script](docs/deck/SCRIPT.md) · [Verify in your browser](http://136.71.64.250:8080/verify.html?record=/records/20261212T140608Z-paidmodel-704707.jsonl&rpc=/rpc&signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&run=20261212T140608Z-paidmodel-704707) · [Verify with the CLI](#verify-it-yourself-one-command-any-laptop-with-uv)
 
 ## How it works
 
@@ -35,6 +35,51 @@ With PaidModel, her agent pays only for the model it was sold: every node is fin
 3. **Agent proof:** Was it the actual agent? Agent and harness run in **separate OS processes** (the agent holds zero keys). Every chained decision record carries an **Agent Passport** and honest Mode A Intel TDX enclave status (`att.label` + target `AttestedSignerAccount` PDA).
 
 [Stage run-of-show + Q&A](docs/demo-script.md) · [Signed decision log](docs/evidence/20261212T140608Z-paidmodel-704707.jsonl)
+
+## Who it is for
+
+- **Ada, and teams like hers:** a small company whose agent buys inference per call and cannot inspect the machine that answers.
+- **Agent builders** who buy open-weight inference on decentralised GPU marketplaces on Solana, where any node can claim any model.
+- **The marketplaces themselves,** as their trust layer: honest nodes get paid, and a swapped model is refused before money moves.
+
+## How it runs in production
+
+PaidModel is a drop-in payment gate between an agent and its wallet. Each paid call goes through four steps:
+
+1. **Fingerprint before the first payment:** hidden behavioural probes check that the node serves the model it claims.
+2. **Spot checks after:** some paid calls are secretly probes; one failure stops all payment to that node for the run.
+3. **A sealed signer:** the key that pays lives inside an Intel TDX machine. It pays only approved payees, up to the per-call cap, and only with System transfer, Memo and ComputeBudget instructions.
+4. **On-chain receipts:** every decision, paid or refused, is signed, chained to the one before it, and its hash is posted on Solana.
+
+What changes from this demo to production:
+
+- payments in mainnet SOL or USDC instead of our own validator;
+- the signer attested on the organisers' official verifier, once it has a TDX policy (today our key is enrolled on our own copy of the verifier, `JfLi...`);
+- private probe pools that rotate, instead of the public reference probes.
+
+## Try it yourself
+
+- **[The live village](http://136.71.64.250:8080/arena):** watch the real model get paid and the fakes get refused. Its **Try attack** box takes your own poisoned text (max 500 characters, rate-limited) and shows the gate's decision.
+- **[Verify every decision in your browser](http://136.71.64.250:8080/verify.html?record=/records/20261212T140608Z-paidmodel-704707.jsonl&rpc=/rpc&signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&run=20261212T140608Z-paidmodel-704707):** the live demo's page re-checks all 15 records of run `20261212T140608Z-paidmodel-704707` (hash, signature, chain link and the transaction on our own validator, 179 checks, all pass in headless Chrome).
+- **Verify with the CLI:** one command, below.
+
+## Verify it yourself (one command, any laptop with uv)
+
+```sh
+uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@devin2/chain intentlock-chain verify https://raw.githubusercontent.com/atiladeokegab/computeworks-dec12/devin2/chain/records/20261212T140608Z-paidmodel-704707.jsonl --rpc http://136.71.64.250:8080/rpc --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707
+```
+
+It checks every record's hash, signature, chain link, signer and run, and that the signer has a live Intel TDX
+`AttestedSignerAccount` (`9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R`). For each transaction it checks that it confirmed, carries the record's memo, was paid for by the signer, uses only allowed instructions, and moves exactly the amounts the record names. It reads our own validator's read-only RPC, not devnet. Exit 0 means every check passed (our run on 12 Dec: exit 0, 152 PASS, 0 FAIL, about 30 s).
+
+## Security
+
+- **The IntentLock gate:** approved payees and per-call caps are frozen from the user's own prompt before the agent reads anything untrusted. A payee that comes from a document, or that the user never named, is refused, and the reason says where it came from.
+- **The sealed signer enforces it again:** it refuses any payee not on its list, any amount over the cap, and any other program, even if the host is compromised.
+- **Fail closed:** a verifier with no verdict, an unanswered probe or an unconfirmed payment counts as a failure, never a pass.
+- **Not yet proven:** spot checks are probabilistic (a node that always cheats survives 3 calls 42% of the time at the default rate); the reference probes are public; everything runs on our own validator, not devnet or mainnet; verify trusts the one RPC it asks.
+
+Full threat model, with the code and test for each claim: [SECURITY.md](SECURITY.md).
 
 ## Why now
 
