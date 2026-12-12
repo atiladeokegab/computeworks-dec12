@@ -226,3 +226,10 @@ def test_a_same_verdict_on_fewer_probes_or_with_a_mismatch_is_not_payable(monkey
         h.verify_fn = fail_open
         out = buy(h, "honest")
         assert "not payable (fail closed)" in out["blocked"] and not h.paid
+
+
+def test_a_verifier_error_without_evidence_says_error_not_measured_against_none(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    h.verify_fn = lambda e, ev: {"verdict": "error", "exit_code": 2, "why": "timed out after 300 s"}   # no evidence file
+    out = buy(h, "honest")
+    assert out["blocked"] == "BLOCKED: provider honest failed ModelProof: verdict error: timed out after 300 s" and not h.paid
