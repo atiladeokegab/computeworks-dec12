@@ -19,6 +19,8 @@ copy zeus/arena web/traces site
 copy hephaestus/docs docs/deck site
 copy devin2/chain web/verify.html site
 copy devin2/chain records site
+copy zeus/evidence docs/evidence site
+cp docs/paidmodel.html site/   # this branch owns it
 rm -f site/deck/SCRIPT.md site/deck/STORY.md   # speaker notes stay in the repo, not on the stage site
 touch site/.nojekyll
 
@@ -36,7 +38,8 @@ cat > site/index.html <<EOF
 <p>An agent that pays for AI inference per call on Solana devnet, and only pays when it can check it got the model it paid for.</p>
 <ul>
 <li><a href="arena.html?trace=$TRACE">Arena</a>: plays a real recorded run (<code>$TRACE</code>). <a href="arena.html?trace=$TRACE&amp;mode=off">Same run without the harness</a>.</li>
-<li><a href="deck/index.html">Deck</a></li>
+<li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a></li>
+<li><a href="evidence/solana.html">Solana evidence</a>: every decision of the signed run, with its transaction and memo ($CLUSTER).</li>
 <li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN">Verify a real signed run</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain. Its transactions went to: <b>$CLUSTER</b>, so the public page cannot see them (on-chain rows show "not found"). Or <a href="verify.html">paste your own record</a>.</li>
 <li><a href="https://github.com/atiladeokegab/computeworks-dec12">Source on GitHub</a></li>
 </ul>
