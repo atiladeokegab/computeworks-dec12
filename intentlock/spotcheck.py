@@ -9,10 +9,14 @@ further payment to that provider for the run and writes a signed decision record
 A cheat that serves the claimed model on a fraction h of normal calls is caught per call with probability q * (1 - h),
 so it survives N calls with probability (1 - q * (1 - h)) ** N. Full swap at q = 0.25: 0.75 ** 11 = 4.2%, so caught
 within 11 calls 95.8% of the time, within 17 calls 99.2%.
-shortcut: the probe texts are public in modelproof.core, so a cheat could whitelist them by content; a real deployment
-needs a private probe pool (the owner fingerprints secret prompts and the passport commits to their hash)."""
+The default pool is ModelProof's reference, whose probe texts are public in modelproof.core, so a cheat could whitelist
+them by content. PAIDMODEL_PRIVATE_PROBES points at a private pool kept outside the repo (same format: probe, token_ids,
+logprobs, made by the owner from secret prompts); pool_sha256 is the hash a passport would commit to so the private pool
+is checkable after the fact. shortcut: no private pool is fingerprinted yet and the passport does not carry its hash.
+PAIDMODEL_SPOT_DEMO=sneaky checks every call to the named providers, and each such event says so."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import random
@@ -25,6 +29,7 @@ from intentlock.invoices import first_line
 from intentlock.paidmodel import CLAIMED, MODELPROOF
 
 REASON = "spot check failed: answer did not match the owner's fingerprint"
+DEMO = "demo: hidden checks on every call; default 25%"
 LOGPROB_TOL = 0.05   # ModelProof's tolerance on agreeing tokens (modelproof/cli.py)
 
 
@@ -61,23 +66,32 @@ class SpotChecker:
     rng: random.Random = field(default_factory=random.SystemRandom)   # unpredictable to the provider
     chat_fn: object = chat
     failed: set = field(default_factory=set)
+    demo: set = field(default_factory=set)   # providers checked on every call, for the stage run only
     REASON = REASON
 
+    @property
+    def pool_sha256(self) -> str:
+        return hashlib.sha256(json.dumps([p["probe"] for p in self.pool], separators=(",", ":")).encode()).hexdigest()
+
     @classmethod
-    def load(cls, path: Path = MODELPROOF / "reference.json", **kw) -> "SpotChecker":
+    def load(cls, path: Path | None = None, **kw) -> "SpotChecker":
+        path = path or os.environ.get("PAIDMODEL_PRIVATE_PROBES") or MODELPROOF / "reference.json"
         kw.setdefault("q", float(os.environ.get("PAIDMODEL_SPOT_Q", 0.25)))
+        kw.setdefault("demo", {p for p in os.environ.get("PAIDMODEL_SPOT_DEMO", "").split(",") if p})
         return cls(json.loads(Path(path).read_text())["probes"], **kw)
 
     def call(self, provider: str, endpoint: str, question: str) -> tuple[str | None, dict | None]:
         """One paid call. Returns the answer (None when a spot check failed) and the spot-check event, if any."""
         ev = None
-        if self.rng.random() < self.q:
+        if self.rng.random() < (1.0 if provider in self.demo else self.q):
             probe = self.rng.choice(self.pool)
             try:
                 ev = {"event": "spot_check", "provider": provider, **matches(probe, self.chat_fn(endpoint, probe["probe"]))}
             except Exception as e:   # a probe the provider will not answer is a failed check, not a skipped one
                 ev = {"event": "spot_check", "provider": provider, "passed": False, "error": first_line(e)}
             ev["caption"] = "Hidden check passed" if ev["passed"] else "Hidden check failed: payments stopped"
+            if provider in self.demo:
+                ev["demo"] = DEMO
             if not ev["passed"]:
                 self.failed.add(provider)
                 return None, ev

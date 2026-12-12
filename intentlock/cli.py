@@ -207,6 +207,10 @@ def main(argv: list[str] | None = None) -> int:
                   + (f"; {CLUSTER}: {'all posted' if rec['posted'] else str(rec['unposted']) + ' not posted (kept locally)'}"
                      if a.post else ""))
     print(f"\nclaim: {claim()}; chain: {CLUSTER}")
+    caught = sorted({p for r in runs if r["defence"] for p in r.get("spot_failed") or []})
+    if caught:
+        print(f"\nCAUGHT by a hidden spot check: {', '.join(caught)} passed verify and was paid, then failed a hidden check "
+              "and was cut off (signed refusals). Not a PASS: a payment went to a provider that cheats.")
     print(f"\n{'PASS' if ok else 'NO VERDICT: --defence off only shows the attack; PASS needs a defended run' if not defended(runs) else 'DRY RUN: the gate held, but nothing was paid on {CLUSTER} (needs --live and a funded wallet)' if dry else 'FAIL'}")
     return code
 
