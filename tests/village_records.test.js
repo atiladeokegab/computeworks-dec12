@@ -68,3 +68,12 @@ test("the attestation account holds the sealed signer's key, and not another key
   assert.strictEqual(holdsKey(data, "EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF"), false);
   assert.strictEqual(holdsKey(null, "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62"), false);
 });
+test("the 'no enclave' label is called stale only for runs made before the 14:59Z deploy", () => {
+  const { labelNote } = require("../web/village-records.js"), label = "no enclave: a software key on the host, not hardware-attested";
+  assert.strictEqual(labelNote("20261212T142132Z-paidmodel-c3c9b3", label), "stale");
+  assert.strictEqual(labelNote("20261212T145859Z-paidmodel-x", label), "stale");
+  assert.strictEqual(labelNote("20261212T145900Z-paidmodel-x", label), "later");
+  assert.strictEqual(labelNote("20261212T174000Z-paidmodel-x", label), "later");
+  assert.strictEqual(labelNote("20261212T174000Z-paidmodel-x", "Intel TDX"), "");
+  assert.strictEqual(labelNote(null, null), "");
+});

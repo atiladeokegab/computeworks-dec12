@@ -139,6 +139,18 @@ class PublicHandler(ui.DemoHandler):
         except OSError:
             return self._send_json(HTTPStatus.BAD_GATEWAY, {"error": "chain unreachable"})
 
+    def do_OPTIONS(self):  # noqa: N802  a cross-origin verify page preflights its JSON POST to /rpc
+        if not allowed(self.client_address[0]):
+            return self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "slow down"})
+        if urlparse(self.path).path != "/rpc":
+            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.send_header("Access-Control-Allow-Methods", "POST")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def log_message(self, format, *args):  # noqa: A002
         sys.stderr.write(f"{time.strftime('%H:%M:%S')} {self.client_address[0]} {self.command} {urlparse(self.path).path}\n")
 
@@ -146,6 +158,8 @@ class PublicHandler(ui.DemoHandler):
         sys.stderr.write(f"{time.strftime('%H:%M:%S')} {self.client_address[0]} {self.command} {urlparse(self.path).path} {code}\n")
 
     def end_headers(self):
+        if urlparse(self.path).path == "/rpc" or self.path.startswith("/records/"):   # public read-only data: verify pages hosted elsewhere may read it
+            self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")   # the presenter URL carries the token; never leak it outbound
         super().end_headers()
