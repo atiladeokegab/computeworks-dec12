@@ -150,6 +150,8 @@ class Harness:
     steps: list[dict] = field(default_factory=list)
     paid: list[dict] = field(default_factory=list)
     verdicts: dict = field(default_factory=dict)
+    rpc_fn: object = None             # chain.rpc unless a test gives one
+    passport_registered: bool | None = None   # None: check the registration memo on first live payment
     bought: dict = field(default_factory=dict)   # paid calls per provider this run, against the manifest's per_payee
 
     def handle(self, tool: str, args: dict) -> dict:
@@ -180,6 +182,9 @@ class Harness:
             elif bad := [n for n, ok, _ in check_passport(self.passport) if not ok]:
                 override = Decision(False, f"model passport {self.passport['sha256'][:16]} fails its own check ({', '.join(bad)}): "
                                     "the owner is not paid, nor anyone")
+            elif self.live and not self.registered():
+                override = Decision(False, f"model passport {self.passport['sha256'][:16]} is not registered on {CLUSTER} "
+                                    f"(its registered_tx {summary(self.passport)['registered_tx']} does not check out): not paid")
             elif self.spot and bound["name"] in self.spot.failed:
                 override = Decision(False, self.spot.REASON)
             elif self.bought.get(bound["name"], 0) >= self.gate.manifest.per_payee:
@@ -256,6 +261,17 @@ class Harness:
         step["answer"] = answer
         step.setdefault("answered", bool(answer) and not (self.spot and bound and bound["name"] in self.spot.failed))
         return {"result": f"paid ({CLUSTER + ' ' + r['url'] if self.live else 'dry run'}); answer: {str(answer)[:80]}"}
+
+    def registered(self) -> bool:
+        """Live payments need the passport's registration memo on this chain (checked once per run): a stale passport.json
+        citing a pruned or foreign tx pays no one."""
+        if self.passport_registered is None:
+            from intentlock.chain import rpc
+            try:
+                self.passport_registered = all(ok for _, ok, _ in check_passport(self.passport, call=self.rpc_fn or rpc))
+            except RuntimeError:
+                self.passport_registered = False
+        return self.passport_registered
 
     def summary(self) -> dict:
         by = lambda name: [p for p in self.paid if p.get("provider") == name]

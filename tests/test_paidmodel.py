@@ -42,7 +42,7 @@ def harness(monkeypatch, tmp_path, gated=True):
     monkeypatch.setattr(kb, "bridge", lambda op, **kw: {"ok": True, "tx": "SIG", "url": "u", "confirmation": {"status": "confirmed"},
                                                          "commitment": {"commitment": "c"}})
     led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64) if gated else None
-    return paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led) if gated else None, live=True, passport=pin(monkeypatch, tmp_path),
+    return paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led) if gated else None, live=True, passport_registered=True, passport=pin(monkeypatch, tmp_path),
                              verify_fn=fake_verify, ask_fn=lambda e, q: "towers carry the cables")
 
 
@@ -144,7 +144,7 @@ def test_a_payment_needs_the_configured_provider_binding_and_a_passing_verdict(m
 
 def test_a_live_payment_without_a_signed_record_is_refused(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT)), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "x",
+    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT)), live=True, passport_registered=True, verify_fn=fake_verify, ask_fn=lambda e, q: "x",
                           passport=pin(monkeypatch, tmp_path))
     assert "signed decision record" in buy(h, "honest")["blocked"]
 
