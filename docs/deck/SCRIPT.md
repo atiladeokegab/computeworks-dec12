@@ -30,7 +30,7 @@ _Source: modelproof/ (fingerprint, fail-closed), intentlock/ (gate), kit/ (one-t
 
 Follow one real paid call, record 3 of run 704707, through every part. **[click]** IntentLock freezes the approved payees and the cap from the task. **[click]** ModelProof checks hidden probes against the real model's fingerprint. **[click]** Spot checks keep testing: every call at first, then one in four. **[click]** A key born sealed in an Intel TDX machine signs the decision. **[click]** One Solana transaction pays shop, model owner and data owner, with the record's hash. **[click]** And the verify page re-checks it all in your browser.
 
-_Source: Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet. IntentLock: intentlock/ gate, decisions signed and chained; memo intentlock:v1:<sha256>. ModelProof: 16-probe private pool, probe_set_sha256 d1657dc2…, hashed inside the TD for the v2 quote (offline/SECURITY.md; not sealed from our own root); 64/64 from Hermes run 791bdd. Spot checks: intentlock/spotcheck.py, q = 0.25, probation 2 calls; 95.8% within 11 calls is modelled (0.75^11 = 4.2%). Sealed signer: AttestedSignerAccount 9arXR… on our own validator; official devnet verifier tx 51Hc8NEqXAK4…qo7tr issue_tdx_challenge success; the official consumer refuses it until the organisers add a TDX policy. Verify: verifyjs 99ce5d3 (deploy/tests/test_verify_html.py: a tampered record fails)._
+_Source: Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet. IntentLock: intentlock/ gate, decisions signed and chained; memo intentlock:v1:<sha256>. ModelProof: 16-probe private pool, probe_set_sha256 d1657dc2…, hashed inside the TD for the v2 quote (offline/SECURITY.md; not sealed from our own root); 64/64 from Hermes run 791bdd. Spot checks: intentlock/spotcheck.py, q = 0.25, probation 2 calls; 95.8% within 11 calls is modelled (0.75^11 = 4.2%). Sealed signer: AttestedSignerAccount 9arXR… on our own validator; official devnet verifier tx 51Hc8NEqXAK4…qo7tr issue_tdx_challenge success; the official consumer fails closed, because the official verifier has no TDX policy yet. Verify: verifyjs 99ce5d3 (deploy/tests/test_verify_html.py: a tampered record fails)._
 
 ### 6. Verified gets paid. A fake walks out.
 
@@ -40,7 +40,7 @@ _Source: Village v7 cutaways (inside the shop: model running Qwen3-1.7B vs Qwen3
 
 ### 7. The key that pays was born sealed.
 
-The key that pays was born inside an Intel TDX confidential VM; the agent holds no key. **[click]** Our own validator holds its attestation. **[click]** Our sealed key transacts with the official devnet verifier; **[click]** the official consumer refuses it until the organisers add a TDX policy.
+The key that pays was born inside an Intel TDX confidential VM; the agent holds no key. **[click]** Our own validator holds its attestation. **[click]** Our sealed key transacts with the official devnet verifier; **[click]** the official consumer fails closed, because the official verifier has no TDX policy yet.
 
 _Source: Devnet tx 51Hc8NEqXAK4…qo7tr (issue_tdx_challenge, EKfH, slot 532299025) and DDpLvr1Ron3N…7LnQe (A5cS, IncorrectProgramId): evidence/devnet-official-route.json. Own validator AttestedSignerAccount 9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R: /attest.html_
 
@@ -102,10 +102,10 @@ _Source: modelproof/ (behavioural fingerprint, fail-closed), intentlock/ (paymen
 
 Technical depth: Solana does the paying, the splitting and the record-keeping in one transaction.
 
-_Source: Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator; devnet: issue_tdx_challenge success, slot 532299025, on the official verifier EKfH…ZZZh._
+_Source: Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator; devnet: issue_tdx_challenge success, slot 532299025, on the official verifier EKfH…ZZZh. Devnet anchor: Memo tx 4QvNaM17HhfZgSiAWGpHYBat2RXcDu5CmEBbdg16h4EyxH7ghYBMRbCa4SvcXWhASY1aHmKVpUYXRwFaZFLV8Kc carries the 704707 run hash; paid call 24pWRJTM4uPe3xJbtB5qBCLwYjCHUesr7jN2cixfpviQk9GKrc4JF1hKo35SGcgwJ1gqrFdVRiUH3K6xHrfcr2vC, shop 0.008 + model owner 0.001 + data owner 0.001 SOL, signed by a demo payer key, not the sealed key (evidence/devnet-anchor.json, records/20261212T164538Z-paidmodel-devnet-7dd841.jsonl, scripts/devnet_anchor.py). Paygate: native program paygate/ on our own validator; pay() moves lamports only with the attested signer's allow, listed payees and amounts within the cap, otherwise a named error and 0 lamports; enforcement demo with a test signer (evidence/paygate.json, paygate/test_paygate.py, docs/evidence/paygate.html)._
 
 ### 18. Paid inside the payment, from day one.
 
 Commercial potential: the fee is one more leg in a transaction that already happens. One router's run-rate went from 10 million to over 100 million dollars a year in seven months; 1 percent of that is a million a year.
 
-_Source: OpenRouter run-rate: about $10M in Oct 2024, over $100M by May 2025 (OpenRouter press release, GlobeNewswire, 2025-06-25, globenewswire.com/news-release/2025/06/25/3105125). 1% is arithmetic, not a forecast. Prices are our proposal (COMMERCIAL.md, devin2/commercial 49d1bf3). Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator._
+_Source: OpenRouter run-rate: about $10M in Oct 2024, over $100M by May 2025 (OpenRouter press release, GlobeNewswire, 2025-06-25, globenewswire.com/news-release/2025/06/25/3105125). 1% is arithmetic for scale, not a forecast (COMMERCIAL.md line 36). Prices are our proposal (COMMERCIAL.md, devin2/commercial 49d1bf3). Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator._
