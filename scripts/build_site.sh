@@ -36,7 +36,7 @@ cat > site/index.html <<EOF
 <p>An agent that pays for AI inference per call on Solana devnet, and only pays when it can check it got the model it paid for.</p>
 <ul>
 <li><a href="arena.html">Arena</a>: plays a real recorded, signed run.</li>
-<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the arena running against our harness, and <a href="http://136.71.64.250:8080/verify.html">verify its latest run there</a>, on-chain checks included (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the arena running against our harness, and <a href="http://136.71.64.250:8080/verify.html?record=/records/20261212T142132Z-paidmodel-c3c9b3.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T142132Z-paidmodel-c3c9b3&amp;rpc=http://136.71.64.250:8080/rpc">verify its run there</a>, on-chain checks included (live until 18:30 today; own Solana validator, not devnet).</li>
 <li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a></li>
 <li><a href="evidence/solana.html">Solana evidence</a>: every decision of the signed run, with its transaction and memo ($CLUSTER).</li>
 <li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN">Verify a real signed run</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain. Its transactions went to: <b>$CLUSTER</b>, so the public page cannot see them (on-chain rows show "not found"). Or <a href="verify.html">paste your own record</a>.</li>
