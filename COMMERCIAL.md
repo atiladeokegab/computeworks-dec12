@@ -2,7 +2,7 @@
 
 **The problem is documented.** An inference API can quietly serve a cheaper model than the one it advertises. Quantized
 weights, a smaller sibling or random substitution are all hard to catch from text outputs alone
-([Cai et al., *Are You Getting What You Pay For?*, arXiv 2504.04715](https://arxiv.org/abs/2504.04715)). Model owners
+([*Are You Getting What You Pay For? Auditing Model Substitution in LLM APIs*, arXiv 2504.04715](https://arxiv.org/abs/2504.04715)). Model owners
 see it in the field. On Moonshot's tool-call test for Kimi K2 Thinking, the official API scored 100% schema accuracy.
 Several third-party providers reached through OpenRouter scored 85.8%–87.1% on the same test
 ([K2 Vendor Verifier, results of 2025-11-15](https://github.com/MoonshotAI/K2-Vendor-Verifier)). Moonshot's own summary:
