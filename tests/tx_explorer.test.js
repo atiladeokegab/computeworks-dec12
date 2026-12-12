@@ -32,6 +32,8 @@ test("a blocked call moves only the fee; the passport memo is recognised; bad in
   const sig = R.rows.find(r => r.provider === "sibling").tx, s = X.summarizeTx(EX[sig], R.labels, R.bySha);
   assert.deepStrictEqual(s.changes.map(c => [c.label, c.delta]), [["IntentLock agent signer (fee payer)", -5000]]);
   assert.match(s.memos[0].meaning, /blocked \(sibling\)$/);
+  assert.strictEqual(s.refused, true);
+  assert.strictEqual(X.summarizeTx(EX[R.rows.find(r => r.provider === "honest").tx], R.labels, R.bySha).refused, false);
   const pp = Object.keys(EX).find(k => EX[k].transaction && !R.rows.some(r => r.tx === k));
   assert.match(X.summarizeTx(EX[pp], R.labels, R.bySha).memos[0].meaning, /^Model passport registered/);
   assert.ok(!X.SIG.test("../../etc/passwd") && !X.RUN.test("../x") && X.SIG.test(sig));

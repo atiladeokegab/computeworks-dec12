@@ -73,7 +73,7 @@ async function showTx(sig, run) {
   out.appendChild(kv([
     ["Signature", code(sig)],
     ["Network", NET],
-    ["Result", el("span", s.ok ? "Success" : "Failed: " + s.err, { class: s.ok ? "ok" : "bad" })],
+    ["Result", [el("span", s.ok ? "Success" : "Failed: " + s.err, { class: s.ok ? "ok" : "bad" }), s.ok && s.refused ? el("span", "  Refused: memo only, 0 SOL moved", { class: "bad" }) : null, s.ok && s.refused ? el("div", "Success = the refusal record landed on chain", { class: "dim" }) : null]],
     ["Slot", el("span", String(s.slot), { class: "num" })],
     ["Block time", s.blockTime ? s.blockTime + " (UTC)" : "not recorded"],
     ["Fee", el("span", X.sol(s.fee), { class: "num" })],
@@ -83,12 +83,13 @@ async function showTx(sig, run) {
     ...s.memos.map(m => ["Memo", [code(m.text), m.meaning ? el("div", m.meaning) : null]]),
     ...(R ? [["Run", el("a", R.run, { href: "?run=" + encodeURIComponent(R.run) })]] : []),
   ]));
-  out.appendChild(el("h2", "SOL balance changes"));
+  const bal = out.appendChild(el("h2", "SOL balance changes"));
   if (!s.changes.length) out.appendChild(el("p", "None besides the fee.", { class: "dim" }));
   else { const t = add(el("table"), add(el("tr"), el("th", "Account"), el("th", "Who"), el("th", "Before"), el("th", "After"), el("th", "Change")));
     for (const c of s.changes) t.appendChild(add(el("tr"), add(el("td"), code(c.pubkey)), el("td", c.label || "-"), el("td", X.sol(c.pre), { class: "num" }), el("td", X.sol(c.post), { class: "num" }), el("td", X.signedSol(c.delta), { class: "num " + (c.delta > 0 ? "ok" : "bad") })));
     out.appendChild(add(el("div", null, { class: "scroll" }), t)); }
   note(source);
+  if (Q.get("autoplay") === "1" || window.self !== window.top) bal.scrollIntoView({ block: "start" });   // the walkthrough shows where the SOL went
 }
 
 async function showRun(run) {
