@@ -13,7 +13,14 @@ The default pool is ModelProof's reference, whose probe texts are public in mode
 them by content. PAIDMODEL_PRIVATE_PROBES points at a private pool kept outside the repo (same format: probe, token_ids,
 logprobs, made by the owner from secret prompts); pool_sha256 is the hash a passport would commit to so the private pool
 is checkable after the fact. shortcut: no private pool is fingerprinted yet and the passport does not carry its hash.
-PAIDMODEL_SPOT_DEMO=sneaky checks every call to the named providers, and each such event says so."""
+PAIDMODEL_SPOT_DEMO=sneaky checks every call to the named providers, and each such event says so.
+
+Probation (PAIDMODEL_PROBATION_CALLS, default N = 2): a newly verified provider's first N paid calls are checked with
+q = 1, then q falls to PAIDMODEL_SPOT_Q. A full swap from its first call is caught on call 1 (escape 0); one that
+serves the claimed model on a fraction h of calls escapes probation with probability h ** N, and each later call with
+1 - q * (1 - h). Over the demo's 3 calls, plain q = 0.25 let a full swap escape 0.75 ** 3 = 42%; with probation, 0%.
+The hole left is a cheat that behaves for its first N calls: it then faces q = 0.25 per call, escaping k calls with
+probability 0.75 ** k (k = 1 in the demo: 75%; k = 11: 4.2%). Every paid call's record carries the q it was given."""
 from __future__ import annotations
 
 import hashlib
@@ -67,6 +74,8 @@ class SpotChecker:
     chat_fn: object = chat
     failed: set = field(default_factory=set)
     demo: set = field(default_factory=set)   # providers checked on every call, for the stage run only
+    probation: int = 2                       # a provider's first paid calls checked at q = 1
+    calls: dict = field(default_factory=dict)   # paid calls answered per provider this run
     REASON = REASON
 
     @property
@@ -78,18 +87,25 @@ class SpotChecker:
         path = path or os.environ.get("PAIDMODEL_PRIVATE_PROBES") or MODELPROOF / "reference.json"
         kw.setdefault("q", float(os.environ.get("PAIDMODEL_SPOT_Q", 0.25)))
         kw.setdefault("demo", {p for p in os.environ.get("PAIDMODEL_SPOT_DEMO", "").split(",") if p})
+        kw.setdefault("probation", int(os.environ.get("PAIDMODEL_PROBATION_CALLS", 2)))
         return cls(json.loads(Path(path).read_text())["probes"], **kw)
+
+    def q_for(self, provider: str) -> float:
+        """The check probability this provider's next paid call gets: 1 in the demo or on probation, else q."""
+        return 1.0 if provider in self.demo or self.calls.get(provider, 0) < self.probation else self.q
 
     def call(self, provider: str, endpoint: str, question: str) -> tuple[str | None, dict | None]:
         """One paid call. Returns the answer (None when a spot check failed) and the spot-check event, if any."""
-        ev = None
-        if self.rng.random() < (1.0 if provider in self.demo else self.q):
+        ev, q = None, self.q_for(provider)
+        self.calls[provider] = n = self.calls.get(provider, 0) + 1
+        if self.rng.random() < q:
             probe = self.rng.choice(self.pool)
             try:
                 ev = {"event": "spot_check", "provider": provider, **matches(probe, self.chat_fn(endpoint, probe["probe"]))}
             except Exception as e:   # a probe the provider will not answer is a failed check, not a skipped one
                 ev = {"event": "spot_check", "provider": provider, "passed": False, "error": first_line(e)}
             ev["probe_set_sha256"] = self.pool_sha256   # the same hash as ModelProof's probe_set_sha256
+            ev.update(q=q, call=n, probation=n <= self.probation)
             ev["caption"] = "Hidden check passed" if ev["passed"] else "Hidden check failed: payments stopped"
             if provider in self.demo:
                 ev["demo"] = DEMO

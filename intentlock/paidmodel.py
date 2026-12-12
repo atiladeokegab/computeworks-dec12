@@ -218,6 +218,8 @@ class Harness:
         if self.gate:
             extra = {"verification": v, "passport": summary(self.passport) if self.passport else None,
                      "payment": {"to": args["to"], "lamports": args["lamports"], "legs": legs}}
+            if self.spot and bound:   # the hidden-check probability this call gets (probation: 1 for the first calls)
+                extra["spot_q"] = self.spot.q_for(bound["name"])
             d = self.gate.check(tool, args, extra=extra, override=override)
             if rec := d.record:
                 step["record"] = {"sha256": rec["sha256"], "signer": rec["signer"], "solana": rec["solana"]}
