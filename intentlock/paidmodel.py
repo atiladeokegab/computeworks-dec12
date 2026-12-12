@@ -21,7 +21,8 @@ from intentlock.invoices import first_line
 from intentlock.passport import summary
 
 SERVER = os.environ.get("PAIDMODEL_SERVER", "http://127.0.0.1:8090")
-MODELPROOF = Path(os.environ.get("MODELPROOF_DIR", Path.home() / "work/computeworks-dec12/modelproof-hermes"))
+# ModelProof ships in this repo under modelproof/ (its own uv project); MODELPROOF_DIR points elsewhere if needed.
+MODELPROOF = Path(os.environ.get("MODELPROOF_DIR", Path(__file__).resolve().parents[1] / "modelproof"))
 CLAIMED = "Qwen/Qwen3-1.7B"
 # Devnet wallets made for the demo (no private keys kept): each provider's, and the attacker's.
 PROVIDERS = [

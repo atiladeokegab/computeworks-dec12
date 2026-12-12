@@ -92,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="intentlock-passport")
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--reference", type=Path, default=Path.home() / "work/computeworks-dec12/modelproof-hermes/reference.json")
+    b.add_argument("--reference", type=Path, default=Path(__file__).resolve().parents[1] / "modelproof/reference.json")
     b.add_argument("--post", action="store_true")
     sub.add_parser("verify")
     a = ap.parse_args(argv)
