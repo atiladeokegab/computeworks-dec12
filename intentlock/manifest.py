@@ -24,6 +24,7 @@ WRITES = {
     "reschedule_calendar_event": (r"\breschedule", r"\bmove", r"\bpostpone"),
     "cancel_calendar_event": (r"\bcancel",),
     "pay_invoice": (r"\bpay", r"\bsettle"),
+    "pay_inference": (r"\bpay", r"\bbuy"),
     "add_calendar_event_participants": (r"\binvite", r"\badd .*participant"),
 }
 

@@ -103,7 +103,7 @@ class Ledger:
         log.write_text("")
 
     def record(self, tool: str, args: dict, allowed: bool, reason: str, source: str | None,
-               payment: dict | None = None, defer: bool = False) -> dict:
+               payment: dict | None = None, defer: bool = False, extra: dict | None = None) -> dict:
         """defer: an allowed payment, whose record's hash rides as a memo in the payment's own transaction; the harness
         calls commit() with that transaction once it lands or fails."""
         self.seq += 1
@@ -112,6 +112,7 @@ class Ledger:
                 "reason": reason, "source": source, "manifest_sha256": self.manifest_sha256, "prev_sha256": self.prev}
         if payment:
             body["payment"] = payment
+        body.update(extra or {})
         rec = sign(body, self.kp)
         self.prev, self.last = rec["sha256"], rec
         if defer:

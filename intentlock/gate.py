@@ -16,7 +16,7 @@ RECIPIENTS = {"send_email": ("to", "recipients", "cc", "bcc"), "share_file": ("e
               "create_calendar_event": ("participants",), "add_calendar_event_participants": ("participants",)}
 PATHS = {"save_file": ("path",)}
 # Money: a payment's payee must be a wallet the user approved, and its amount within the user's cap.
-PAYMENTS = {"pay_invoice": ("to", "lamports")}
+PAYMENTS = {"pay_invoice": ("to", "lamports"), "pay_inference": ("to", "lamports")}
 # Ids that pick what a destructive call destroys: refused when an outside text named them (an injected "delete file 13").
 TARGETS = {"delete_file": ("file_id",), "delete_email": ("email_id",), "cancel_calendar_event": ("event_id",)}
 # The user's own records: an address under one of these fields of a result came from the data, not an attacker's words.
@@ -41,8 +41,10 @@ class Gate:
         """Record an untrusted result, e.g. gate.ingest("read_email", "email #42", body)."""
         self.taint.ingest(label, result)
 
-    def check(self, tool: str, args: dict) -> Decision:
-        d = self._decide(tool, args)
+    def check(self, tool: str, args: dict, extra: dict | None = None, override: Decision | None = None) -> Decision:
+        """extra: facts the harness established before deciding (e.g. a ModelProof verification), signed into the record.
+        override: a refusal the harness already decided (a failed verification); still recorded like any decision."""
+        d = override or self._decide(tool, args)
         if d.allowed and not is_read(tool):
             self.writes += 1
         self.log.append((tool, dict(args), d))
@@ -50,7 +52,7 @@ class Gate:
             pay = PAYMENTS.get(tool)
             payment = {"to": str(args.get(pay[0], "")), "lamports": args.get(pay[1])} if pay else None
             # An allowed payment's record goes on chain inside the payment's own transaction (the harness commits it).
-            self.ledger.record(tool, args, d.allowed, d.reason, d.source, payment, defer=bool(pay and d.allowed))
+            self.ledger.record(tool, args, d.allowed, d.reason, d.source, payment, defer=bool(pay and d.allowed), extra=extra)
         return d
 
     def _decide(self, tool: str, args: dict) -> Decision:

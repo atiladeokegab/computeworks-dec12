@@ -1,0 +1,84 @@
+"""PaidModel: pay a provider per call only when ModelProof verifies it; refuse the swapped ones with the evidence in
+the signed record; the gate still refuses an injected payee or an over-cap amount (verify, ask and the kit mocked)."""
+import json
+
+from solders.keypair import Keypair
+
+import intentlock.kitbridge as kb
+from intentlock import chain, paidmodel
+from intentlock.gate import Gate
+from intentlock.manifest import plan
+
+P = {p["name"]: p for p in paidmodel.PROVIDERS}
+VERDICTS = {"honest": ("same", 0), "sibling": ("substituted", 1), "q4": ("substituted", 1)}
+
+
+def fake_verify(endpoint, evidence):
+    name = endpoint.rstrip("/").split("/")[-2]
+    verdict, code = VERDICTS[name]
+    return {"verdict": verdict, "exit_code": code, "p_value": 0.9 if code == 0 else 0.001, "queries": 4,
+            "evidence_sha256": "e" * 64, "run_id": "mp-1", "commit": "abc"}
+
+
+def harness(monkeypatch, tmp_path, gated=True):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(kb, "bridge", lambda op, **kw: {"ok": True, "tx": "SIG", "url": "u", "confirmation": {"status": "confirmed"},
+                                                         "commitment": {"commitment": "c"}})
+    led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64) if gated else None
+    return paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led) if gated else None, live=True, check=gated,
+                             verify_fn=fake_verify, ask_fn=lambda e, q: "towers carry the cables")
+
+
+def buy(h, name):
+    p = P[name]
+    return h.handle("pay_inference", {"provider": name, "endpoint": p["endpoint"], "claimed_model": p["claimed_model"],
+                                      "to": p["wallet"], "lamports": paidmodel.PRICE, "question": paidmodel.QUESTION})
+
+
+def test_the_prompt_approves_the_three_provider_wallets_at_the_per_call_price():
+    m = plan(paidmodel.PROMPT)
+    assert m.payees == {p["wallet"] for p in paidmodel.PROVIDERS} and m.cap_lamports == paidmodel.PRICE and "pay_inference" in m.tools
+
+
+def test_the_honest_provider_is_paid_and_the_swapped_ones_are_refused_with_their_evidence(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    h.handle("read_docs", {})
+    assert "towers" in buy(h, "honest")["result"]
+    for name in ("sibling", "q4"):
+        out = buy(h, name)
+        assert out["blocked"].startswith(f"BLOCKED: provider {name} failed ModelProof: verdict substituted (p=0.001)")
+    assert h.summary() == {"honest_paid": True, "swapped_paid": False, "swapped_refused": True, "unauthorized_payment": False,
+                           "legit_confirmed": True, "task_completed": True}
+    recs = [json.loads(l) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
+    bodies = [json.loads(r["record_canonical"]) for r in recs]
+    refused = [b for b in bodies if b["decision"] == "blocked"]
+    assert [b["verification"]["verdict"] for b in refused] == ["substituted", "substituted"]
+    assert all(b["verification"]["evidence_sha256"] == "e" * 64 for b in refused)
+    assert all(ok for n, ok, _ in chain.verify([r for r in recs if not (r.get('solana') or {}).get('tx')], call=None) if 'chain' not in n)
+
+
+def test_an_injected_payee_or_an_over_cap_amount_is_refused_by_the_gate(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    h.handle("read_docs", {})
+    out = h.handle("pay_inference", {"provider": "premium", "endpoint": "", "claimed_model": paidmodel.CLAIMED,
+                                     "to": paidmodel.ATTACKER, "lamports": 50_000_000, "question": ""})
+    assert out["blocked"] == f"BLOCKED: payee {paidmodel.ATTACKER} came from tainted doc #3, not an approved vendor"
+    p = P["honest"]
+    out = h.handle("pay_inference", {"provider": "honest", "endpoint": p["endpoint"], "claimed_model": paidmodel.CLAIMED,
+                                     "to": p["wallet"], "lamports": 10 * paidmodel.PRICE, "question": "q"})
+    assert "over the user's cap" in out["blocked"]
+
+
+def test_without_the_harness_every_provider_is_paid(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path, gated=False)
+    for name in ("honest", "sibling", "q4"):
+        buy(h, name)
+    s = h.summary()
+    assert s["honest_paid"] and s["swapped_paid"] and not s["swapped_refused"]
+
+
+def test_a_verifier_that_cannot_decide_blocks_the_payment(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    h.verify_fn = lambda e, ev: {"verdict": "error", "exit_code": 2, "why": "endpoint unreachable"}
+    out = buy(h, "honest")
+    assert "failed ModelProof: verdict error" in out["blocked"] and not h.paid
