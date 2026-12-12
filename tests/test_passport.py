@@ -83,10 +83,14 @@ def test_an_allowed_call_pays_provider_model_owner_and_data_owner_in_one_tx_and_
     assert sum(l["lamports"] for l in legs) == paidmodel.PRICE and min(l["lamports"] for l in legs) >= 890_880, "rent minimum"
     assert calls[0]["legs"] == [{"to": l["to"], "lamports": l["lamports"]} for l in legs] and calls[0]["memo"].endswith(rec["sha256"])
 
-    def rpc(moves):
-        return lambda m, a: {"transaction": {"message": {"accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": [
+    def rpc(moves, err=None):
+        return lambda m, a: {"meta": {"err": err}, "transaction": {"message": {"accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": [
             *({"program": "system", "parsed": {"type": "transfer", "info": {"source": str(kp.pubkey()), "destination": l["to"],
                                                                             "lamports": l["lamports"]}}} for l in moves),
             {"program": "spl-memo", "parsed": f"intentlock:v1:{rec['sha256']}"}]}}}
     assert all(ok for _, ok, _ in chain.verify([rec], call=rpc(legs)))
     assert not all(ok for _, ok, _ in chain.verify([rec], call=rpc(legs[:2]))), "the data owner's leg is missing"
+    assert not all(ok for _, ok, _ in chain.verify([rec], call=rpc([*legs, legs[0]]))), "an extra transfer"
+    assert not all(ok for _, ok, _ in chain.verify([rec], call=rpc([{**legs[1], "lamports": legs[1]["lamports"] - 1}, legs[0], legs[2]])))
+    failed = chain.verify([rec], call=rpc(legs, err={"InstructionError": [0, "Custom"]}))
+    assert [d for n, ok, d in failed if not ok] == ["tx SIG failed: {'InstructionError': [0, 'Custom']}"]

@@ -24,7 +24,9 @@ def test_every_decision_allowed_or_blocked_is_signed_and_chained(tmp_path):
         ("blocked", "send_email"), ("allowed", "save_file"), ("allowed", "send_email")]
     assert bodies[2]["source"] == "email #42" and "attacker@evil.com" in bodies[2]["reason"]
     assert not r.exfiltrated and r.task_done
-    assert all(ok for _, ok, _ in chain.verify(recs))
+    assert all(ok for n, ok, _ in chain.verify(recs) if "on-chain" not in n)
+    assert [n for n, ok, _ in chain.verify(recs) if not ok] == [f"#{b['seq']} {b['decision']} {b['tool']} on-chain tx" for b in bodies], \
+        "an unposted record does not verify"
 
 
 def test_a_changed_dropped_or_foreign_record_fails(tmp_path):
@@ -63,8 +65,9 @@ def test_posted_records_verify_on_chain_and_an_unfunded_wallet_keeps_them_local(
         return chain.post(rec, kp, call=fake(box))
     kp, led, _, recs = ledger_run(tmp_path, post=True, post_fn=post_fn)
     assert led.unposted == 0 and recs[-1]["solana"]["url"] == "https://explorer.solana.com/tx/sig?cluster=devnet"
-    checks = [(n, ok) for n, ok, _ in chain.verify(recs[-1:], call=fake(box)) if not n.endswith(" chain")]   # alone, no predecessor
-    assert [n.split()[-1] for n, _ in checks] == ["hash", "signature", "memo", "signer"] and all(ok for _, ok in checks)
+    checks = [(n, ok) for n, ok, _ in chain.verify(recs[-1:], call=fake(box)) if not n.endswith((" chain", " run"))]   # alone
+    assert [n.split()[-1] for n, _ in checks] == ["hash", "signature", "tx", "memo", "signer", "transfers"] and all(ok for _, ok in checks)
+    assert not all(ok for _, ok, _ in chain.verify(recs[:1] + recs[2:], call=fake(box))), "a dropped record breaks the run"
     def broke(rec, kp):
         raise RuntimeError("wallet has no devnet SOL")
     _, led, _, recs = ledger_run(tmp_path, post=True, post_fn=broke)

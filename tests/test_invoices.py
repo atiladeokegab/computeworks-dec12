@@ -84,4 +84,4 @@ def test_an_allowed_payment_carries_its_own_signed_decision_as_a_memo_in_the_sam
                                                                            "lamports": 1_000_000}}},
             {"program": "spl-memo", "parsed": f"intentlock:v1:{paid['sha256']}"}]}}}
     checks = {n.split()[-1]: ok for n, ok, _ in chain.verify(recs, call=rpc) if n.startswith(f"#{body['seq']}")}
-    assert checks["transfer"] and checks["memo"] and checks["signer"]
+    assert checks["transfers"] and checks["tx"] and checks["memo"] and checks["signer"]

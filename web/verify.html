@@ -58,6 +58,9 @@ async function verifyAll(records) {
     document.getElementById("checks").append(head);
     all &= await verify(rec);
     all &= row("chain", body.prev_sha256 === prev, "names the record before it"); prev = rec.sha256;
+    const first = records[0], run = JSON.parse(first.record_canonical).run_id;
+    all &= row("run", rec.signer === first.signer && body.run_id === run && body.seq === shown.length + 1,
+      `record ${shown.length + 1} of run ${run}, signer ${first.signer}`);
     shown.push(body);
   }
   document.getElementById("verdict").textContent = JSON.stringify(shown.length === 1 ? shown[0] : shown, null, 2);
@@ -87,12 +90,14 @@ async function verify(rec) {
   if (tx) {
     const t = await rpc("getTransaction", [tx, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]);
     const msg = t && t.transaction.message;
+    all &= row("on-chain tx", !!t && !(t.meta && t.meta.err), t ? (t.meta && t.meta.err ? "failed: " + JSON.stringify(t.meta.err) : "confirmed") : "not found");
     const memos = msg ? msg.instructions.filter(i => i.program === "spl-memo").map(i => i.parsed) : [];
     all &= row("on-chain memo", memos.includes(PREFIX + digest), "tx " + tx);
     all &= row("on-chain signer", !!msg && msg.accountKeys[0].pubkey === rec.signer, "fee payer " + (msg ? msg.accountKeys[0].pubkey : "none"));
-    const body = JSON.parse(rec.record_canonical), pay = body.payment;
-    if (pay && body.decision === "allowed") {
-      const moves = msg ? msg.instructions.filter(i => i.program === "system" && i.parsed && i.parsed.type === "transfer").map(i => i.parsed.info) : [];
+    const body = JSON.parse(rec.record_canonical), pay = body.decision === "allowed" ? body.payment : null;
+    const moves = msg ? msg.instructions.filter(i => i.program === "system" && i.parsed && i.parsed.type === "transfer").map(i => i.parsed.info) : [];
+    all &= row("on-chain transfer count", moves.length === (pay ? (pay.legs || [pay]).length : 0), `${moves.length} transfers in the tx`);
+    if (pay) {
       for (const leg of pay.legs || [pay])
         all &= row(`on-chain ${leg.role || ""} transfer`, moves.some(m => m.source === rec.signer && m.destination === leg.to && Number(m.lamports) === Number(leg.lamports)),
           `${leg.lamports} lamports to ${leg.to}, same tx as the memo`);

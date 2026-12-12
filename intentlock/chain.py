@@ -148,22 +148,27 @@ class Ledger:
 
 
 def get_tx(sig: str, call) -> dict | None:
-    tx = call("getTransaction", [sig, {"encoding": "jsonParsed", "commitment": "confirmed", "maxSupportedTransactionVersion": 0}])
-    return tx["transaction"]["message"] if tx else None
+    return call("getTransaction", [sig, {"encoding": "jsonParsed", "commitment": "confirmed", "maxSupportedTransactionVersion": 0}])
 
 
-def check_memo(sig: str, memo: str, signer: str, call, msg: dict | None = None) -> list[tuple[str, bool, str]]:
-    msg = msg or get_tx(sig, call)
+def check_memo(sig: str, memo: str, signer: str, call, tx: dict | None = None) -> list[tuple[str, bool, str]]:
+    """The transaction landed (confirmed, no error), carries the memo and was paid for by the signer."""
+    tx = tx or get_tx(sig, call)
+    msg, err = (tx["transaction"]["message"], (tx.get("meta") or {}).get("err")) if tx else (None, "not found at confirmed")
     memos = [i.get("parsed") for i in msg["instructions"] if i.get("program") == "spl-memo"] if msg else []
-    return [("on-chain memo", memo in memos, f"tx {sig}"),
+    return [("on-chain tx", err is None, f"tx {sig}" + (f" failed: {err}" if err is not None else " confirmed")),
+            ("on-chain memo", memo in memos, f"tx {sig}"),
             ("on-chain signer", bool(msg) and msg["accountKeys"][0]["pubkey"] == signer, "fee payer")]
 
 
-def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
-    """Per record: hash, signature, chain to the record before; the AttestedSignerAccount on devnet when the record
-    claims an enclave; and memo plus fee payer when it was posted."""
+def verify(records: list[dict], call=rpc, signer: str | None = None, run_id: str | None = None) -> list[tuple[str, bool, str]]:
+    """Per record: hash, signature, chain to the record before, one signer and one run in sequence; the
+    AttestedSignerAccount on devnet when the record claims an enclave; and a confirmed, error-free transaction with its
+    memo, fee payer and exactly the transfers the record allowed (none for a refusal). An unposted record fails."""
     out, prev = [], GENESIS
-    for r in records:
+    signer = signer or (records[0]["signer"] if records else None)
+    run_id = run_id or (json.loads(records[0]["record_canonical"]).get("run_id") if records else None)
+    for seq, r in enumerate(records, 1):
         text = r["record_canonical"]
         body, digest = json.loads(text), sha(text)
         n = f"#{body.get('seq')} {body.get('decision', '?')} {body.get('tool', '?')}"
@@ -172,22 +177,26 @@ def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
             ok = Signature.from_string(r["signature"]).verify(Pubkey.from_string(r["signer"]), text.encode())
         except ValueError:
             ok = False
-        out.append((f"{n} signature", ok, f"ed25519 by {r['signer']}"))
+        out.append((f"{n} signature", ok and r["signer"] == signer, f"ed25519 by {r['signer']} (run signer {signer})"))
         out.append((f"{n} chain", body.get("prev_sha256") == prev, "names the record before it"))
+        out.append((f"{n} run", body.get("run_id") == run_id and body.get("seq") == seq, f"run {run_id}, record {seq}"))
         prev = r["sha256"]
         if (att := body.get("attestation") or {}).get("mode") == "tdx":
             out.append((f"{n} attested signer", *enclave.check_registered(r["signer"], att, call)))
         sol = r.get("solana") or {}
-        if sol.get("tx"):
-            msg = get_tx(sol["tx"], call)
-            out.extend((f"{n} {name}", ok, d) for name, ok, d in check_memo(sol["tx"], PREFIX + digest, r["signer"], call, msg))
-            if (pay := body.get("payment")) and body.get("decision") == "allowed":
-                moves = [i["parsed"]["info"] for i in (msg["instructions"] if msg else [])
-                         if i.get("program") == "system" and (i.get("parsed") or {}).get("type") == "transfer"]
-                for leg in pay.get("legs") or [pay]:
-                    out.append((f"{n} on-chain {leg.get('role', '')} transfer".replace("  ", " "), any(m.get("source") == r["signer"] and
-                                m.get("destination") == leg["to"] and int(m.get("lamports", -1)) == int(leg["lamports"]) for m in moves),
-                                f"{leg['lamports']} lamports to {leg['to']}, same tx as the memo"))
+        if not sol.get("tx"):
+            out.append((f"{n} on-chain tx", False, "not posted: " + str(sol.get("why", "no transaction in the record"))))
+            continue
+        tx = get_tx(sol["tx"], call)
+        out.extend((f"{n} {name}", ok, d) for name, ok, d in check_memo(sol["tx"], PREFIX + digest, r["signer"], call, tx))
+        pay = body.get("payment") if body.get("decision") == "allowed" else None
+        want = sorted((r["signer"], l["to"], int(l["lamports"])) for l in (pay.get("legs") or [pay])) if pay else []
+        msg = tx["transaction"]["message"] if tx else {"instructions": []}
+        got = sorted((m.get("source"), m.get("destination"), int(m.get("lamports", -1))) for m in
+                     (i["parsed"]["info"] for i in msg["instructions"]
+                      if i.get("program") == "system" and (i.get("parsed") or {}).get("type") == "transfer"))
+        legs = ", ".join(f"{l.get('role', 'payee')} {l['lamports']} to {l['to']}" for l in (pay.get("legs") or [pay])) if pay else "none"
+        out.append((f"{n} on-chain transfers", got == want, f"exactly {len(want)} in the memo's tx: {legs}"))
     return out
 
 
