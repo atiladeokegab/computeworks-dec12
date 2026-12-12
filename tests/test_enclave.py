@@ -65,14 +65,14 @@ def test_without_an_enclave_every_record_says_so_and_names_the_keys_pda(tmp_path
     atts = [json.loads(r["record_canonical"])["attestation"] for r in recs]
     assert all(a == atts[0] for a in atts) and atts[0]["mode"] == "none" and atts[0]["label"] == enclave.NO_ENCLAVE
     assert atts[0]["attested_signer_pda"] == str(enclave.signer_pda(kp.pubkey())) and atts[0]["signer"] == str(kp.pubkey())
-    assert all(ok for n, ok, _ in chain.verify(recs, call=None) if "on-chain" not in n), "no claim, no devnet lookup"
+    assert all(ok for n, ok, _ in chain.verify(recs, call=None, signer=str(kp.pubkey()), run_id="run-1") if "on-chain" not in n), "no claim, no devnet lookup"
 
 
 def test_a_tdx_claim_passes_only_with_a_live_tdx_account_for_that_key(tmp_path):
     kp = Keypair()
     att = {"mode": "tdx", "signer": str(kp.pubkey()), "attested_signer_pda": str(enclave.signer_pda(kp.pubkey()))}
     recs = records(tmp_path, kp, att)
-    verdict = lambda acc: all(ok for n, ok, _ in chain.verify(recs, call=lambda m, p: acc) if "on-chain" not in n)
+    verdict = lambda acc: all(ok for n, ok, _ in chain.verify(recs, call=lambda m, p: acc, signer=str(kp.pubkey()), run_id="run-1") if "on-chain" not in n)
     assert verdict(account(signer_account(kp.pubkey())))
     assert not verdict({"value": None}), "never registered"
     assert not verdict(account(signer_account(Keypair().pubkey()))), "another key's account"

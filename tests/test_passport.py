@@ -91,11 +91,11 @@ def test_an_allowed_call_pays_provider_model_owner_and_data_owner_in_one_tx_and_
             *({"program": "system", "parsed": {"type": "transfer", "info": {"source": str(kp.pubkey()), "destination": l["to"],
                                                                             "lamports": l["lamports"]}}} for l in moves),
             {"program": "spl-memo", "parsed": f"intentlock:v1:{rec['sha256']}"}]}}}
-    assert all(ok for _, ok, _ in chain.verify([rec], call=rpc(legs)))
-    assert not all(ok for _, ok, _ in chain.verify([rec], call=rpc(legs[:2]))), "the data owner's leg is missing"
-    assert not all(ok for _, ok, _ in chain.verify([rec], call=rpc([*legs, legs[0]]))), "an extra transfer"
-    assert not all(ok for _, ok, _ in chain.verify([rec], call=rpc([{**legs[1], "lamports": legs[1]["lamports"] - 1}, legs[0], legs[2]])))
-    failed = chain.verify([rec], call=rpc(legs, err={"InstructionError": [0, "Custom"]}))
+    assert all(ok for _, ok, _ in chain.verify([rec], signer=str(kp.pubkey()), run_id="run", call=rpc(legs)))
+    assert not all(ok for _, ok, _ in chain.verify([rec], signer=str(kp.pubkey()), run_id="run", call=rpc(legs[:2]))), "the data owner's leg is missing"
+    assert not all(ok for _, ok, _ in chain.verify([rec], signer=str(kp.pubkey()), run_id="run", call=rpc([*legs, legs[0]]))), "an extra transfer"
+    assert not all(ok for _, ok, _ in chain.verify([rec], signer=str(kp.pubkey()), run_id="run", call=rpc([{**legs[1], "lamports": legs[1]["lamports"] - 1}, legs[0], legs[2]])))
+    failed = chain.verify([rec], signer=str(kp.pubkey()), run_id="run", call=rpc(legs, err={"InstructionError": [0, "Custom"]}))
     assert [d for n, ok, d in failed if not ok] == ["tx SIG failed: {'InstructionError': [0, 'Custom']}"]
 
 
@@ -119,3 +119,18 @@ def test_a_forged_passport_or_another_owner_wallet_is_not_paid_and_the_refusal_i
         assert "BLOCKED" in out["blocked"] and not h.paid
         rec = json.loads(json.loads((tmp_path / "r.jsonl").read_text().splitlines()[0])["record_canonical"])
         assert rec["decision"] == "blocked" and "fails its own check" in rec["reason"] and "payment" in rec
+
+
+def test_verify_allows_only_system_transfer_memo_and_compute_budget(tmp_path):
+    kp = Keypair()
+    led = chain.Ledger(kp, tmp_path / "r.jsonl", "run", "m" * 64, do_post=True, post_fn=lambda r, k: {"tx": "SIG"})
+    led.record("read_docs", {}, True, "", None)
+    rec = json.loads((tmp_path / "r.jsonl").read_text())
+    memo = {"program": "spl-memo", "parsed": f"intentlock:v1:{rec['sha256']}"}
+    tx = lambda *extra: (lambda m, a: {"meta": {"err": None}, "transaction": {"message": {
+        "accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": [memo, *extra]}}})
+    me = {"signer": str(kp.pubkey()), "run_id": "run"}
+    assert all(ok for _, ok, _ in chain.verify([rec], call=tx({"programId": chain.COMPUTE_BUDGET, "data": "x"}), **me))
+    for extra in ({"program": "spl-token", "parsed": {"type": "transfer"}}, {"program": "system", "parsed": {"type": "assign"}},
+                  {"programId": "Evi1111111111111111111111111111111111111111", "data": "x"}):
+        assert not dict((n, ok) for n, ok, _ in chain.verify([rec], call=tx(extra), **me))["#1 allowed read_docs on-chain instructions"]

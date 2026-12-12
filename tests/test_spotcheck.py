@@ -66,7 +66,6 @@ def test_a_cheat_that_passes_verify_is_caught_paid_no_more_and_recorded(monkeypa
     assert P["sibling"]["endpoint"] not in h.verdicts, "a failed spot check drops the cached verify pass"
     ev = h.steps[-1]["spot_check"]
     assert ev["event"] == "spot_check" and not ev["passed"] and ev["caption"] == "Hidden check failed: payments stopped"
-    h.bought.discard("sibling")   # even a second purchase the run would allow is refused
     assert buy(h, "sibling")["blocked"] == f"BLOCKED: {spotcheck.REASON}" and len(h.paid) == 1
     bodies = [json.loads(json.loads(l)["record_canonical"]) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
     spot = [b for b in bodies if b["decision"] == "blocked" and b["reason"] == spotcheck.REASON]
@@ -111,6 +110,5 @@ def test_a_cached_verify_pass_does_not_skip_later_spot_checks(monkeypatch, tmp_p
     h.spot = spotcheck.SpotChecker(POOL, q=1.0, rng=random.Random(0), chat_fn=provider(False, seen))
     h.handle("read_docs", {})
     buy(h, "honest")
-    h.bought.discard("honest")   # a second paid call with the verdict now cached
     assert P["honest"]["endpoint"] in h.verdicts and "result" in buy(h, "honest")
     assert [s.get("spot_check", {}).get("passed") for s in h.steps if s["tool"] == "pay_inference"] == [True, True]
