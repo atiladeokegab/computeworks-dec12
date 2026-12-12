@@ -1,12 +1,14 @@
 // IntentLock's harness-side bridge to ComputeWorks_SolanaKit (vendored in ./vendor at ccee555, MIT / Apache-2.0).
 // Only the harness runs this: it reads the wallet from INTENTLOCK_KEY, which the agent process never has.
 // stdin: one JSON request; stdout: one JSON reply. Ops: address, pay, memo, inspect.
-import { address, appendTransactionMessageInstruction, getBase58Encoder, getBase64Encoder, type TransactionPartialSigner } from '@solana/kit';
+import {
+  address, appendTransactionMessageInstruction, createTransactionMessage, getBase58Encoder, getBase64Encoder, pipe,
+  setTransactionMessageFeePayerSigner, setTransactionMessageLifetimeUsingBlockhash, type TransactionPartialSigner,
+} from '@solana/kit';
 import { getAddMemoInstruction } from '@solana-program/memo';
 import { getTransferSolInstruction } from '@solana-program/system';
 import { readFileSync } from 'node:fs';
 import {
-  buildMemo,
   buildSolTransfer,
   confirmTransaction,
   createRpc,
@@ -20,6 +22,8 @@ import { computeCommitment, getSlotHashNonce, hashCompiledAction, inspectTransac
 
 const RPC_URL = process.env.INTENTLOCK_RPC ?? 'https://api.devnet.solana.com';
 const SYSTEM_PROGRAM = address('11111111111111111111111111111111');
+// SPL Memo v2, which every cluster has (the memo package's default is a newer program id that not all clusters run).
+const MEMO_PROGRAM = address('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 const replacer = (_k: string, v: unknown) => (typeof v === 'bigint' ? v.toString() : v);
 
@@ -34,8 +38,8 @@ async function remoteSigner(url: string, pinned: string | undefined, token: stri
     throw new Error(`refusing to send a bearer token over ${u.protocol}// to ${u.hostname}: https, or loopback only`);
   const call = async (path: string, body?: unknown) => {
     const headers: Record<string, string> = { 'content-type': 'application/json', authorization: `Bearer ${token}` };
-    const r = await fetch(url.replace(/\/$/, '') + path, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
-    if (!r.ok) throw new Error(`signer ${path}: HTTP ${r.status}`);
+    const r = await fetch(url.replace(/\/$/, '') + path, body ? { method: 'POST', headers, body: JSON.stringify(body), redirect: 'error' } : { headers, redirect: 'error' });
+    if (!r.ok) throw new Error(`signer ${path}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
     return r.json();
   };
   const served = (await call('/pubkey')).pubkey;
@@ -66,12 +70,15 @@ async function main(): Promise<unknown> {
   // decision that allowed it land (or fail) together; the memo lists the signer, so the Memo program logs who approved it.
   // A split payment (req.legs: [{to, lamports}]) is one transaction: the first leg builds it, the others append to it.
   const legs: { to: string; lamports: number }[] = req.legs ?? [{ to: req.to, lamports: req.lamports }];
+  const memoIx = getAddMemoInstruction({ memo: String(req.memo), signers: [signer] }, { programAddress: MEMO_PROGRAM });
+  const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
   let transfer = req.op === 'pay' ? await buildSolTransfer(rpc, signer, legs[0].to, String(legs[0].lamports)) : null;
   for (const leg of req.op === 'pay' ? legs.slice(1) : [])
     transfer = appendTransactionMessageInstruction(getTransferSolInstruction({ source: signer, destination: address(leg.to), amount: BigInt(leg.lamports) }), transfer!);
   const message = transfer
-    ? (req.memo ? appendTransactionMessageInstruction(getAddMemoInstruction({ memo: String(req.memo), signers: [signer] }), transfer) : transfer)
-    : await buildMemo(rpc, signer, req.memo);
+    ? (req.memo ? appendTransactionMessageInstruction(memoIx, transfer) : transfer)
+    : pipe(createTransactionMessage({ version: 0 }), (m) => setTransactionMessageFeePayerSigner(signer, m),
+        (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m), (m) => appendTransactionMessageInstruction(memoIx, m));
   const signed = await signTransaction(message);
   // The commitment a Mode B attestation would bind for this exact action: SHA-256(slot hash || action hash || program).
   // The kit's README says no attested signer exists on devnet today, so it is shown, not attested.

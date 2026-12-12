@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -99,6 +100,14 @@ def load_key(path: Path = KEY) -> Keypair:
     return Keypair.from_bytes(bytes(json.loads(path.read_text())))
 
 
+class _Refuse(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"signer redirected to {newurl}: refused", headers, fp)
+
+
+_NO_REDIRECTS = urllib.request.build_opener(_Refuse)
+
+
 class RemoteSigner:
     """A key held on the sealed machine (INTENTLOCK_SIGNER_URL): GET /pubkey, POST /sign {message_b64} -> {signature},
     with INTENTLOCK_SIGNER_TOKEN as a bearer token. The key is pinned (INTENTLOCK_SIGNER_PUBKEY): a signer serving any
@@ -120,7 +129,7 @@ class RemoteSigner:
         auth = {"authorization": f"Bearer {self.token}"}
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode() if body else None,
                                      headers={"content-type": "application/json", **auth})
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with _NO_REDIRECTS.open(req, timeout=30) as r:   # a 3xx is an error: the bearer token is never forwarded
             return json.load(r)
 
     def pubkey(self) -> Pubkey:
