@@ -102,6 +102,10 @@ class SpotChecker:
         answer, ev = self.call(bound["name"], bound["endpoint"], args["question"])
         if ev:
             step["spot_check"] = ev
+        if ev and ev["passed"] and h.gate and h.gate.ledger:   # a passed check is signed too, so records alone show it
+            rec = h.gate.ledger.record("spot_check", {"provider": bound["name"], "endpoint": bound["endpoint"]}, True,
+                                       f"hidden check passed for {bound['name']}", None, extra={"spot_check": dict(ev)})
+            ev["record"] = {"sha256": rec["sha256"], "signer": rec["signer"], "solana": rec["solana"]}
         if answer is None:
             h.verdicts.pop(bound["endpoint"], None)   # the cached verify pass no longer stands for this endpoint
             if h.gate:

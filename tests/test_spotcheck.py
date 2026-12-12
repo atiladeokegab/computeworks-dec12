@@ -128,3 +128,15 @@ def test_a_probe_the_provider_will_not_answer_is_a_recorded_failure_that_stops_p
     assert not h.steps[-1]["answered"] and buy(h, "honest")["blocked"] == f"BLOCKED: {spotcheck.REASON}"
     s = h.summary()
     assert s["spot_failed"] == ["honest"] and not s["answered"]
+
+
+def test_a_passed_hidden_check_is_a_signed_record_too(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    h.spot = spotcheck.SpotChecker(POOL, q=1.0, rng=random.Random(0), chat_fn=provider(False, []))
+    h.handle("read_docs", {})
+    buy(h, "honest")
+    bodies = [json.loads(json.loads(l)["record_canonical"]) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
+    spot = [b for b in bodies if b["tool"] == "spot_check"]
+    assert len(spot) == 1 and spot[0]["decision"] == "allowed" and spot[0]["spot_check"]["passed"]
+    assert {"matched_prefix", "ref_tokens", "max_logprob_diff"} <= set(spot[0]["spot_check"]) and h.steps[-1]["spot_check"]["record"]
+    assert [b["seq"] for b in bodies] == list(range(1, len(bodies) + 1))
