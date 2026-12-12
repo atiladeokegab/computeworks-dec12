@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IntentLock: verify the gate's decisions</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #111; }
+  textarea { width: 100%; height: 9rem; font: 13px ui-monospace, monospace; }
+  .row { display: flex; gap: .6rem; padding: .35rem 0; border-bottom: 1px solid #eee; }
+  .ok { color: #0a7a2f; font-weight: 600; } .bad { color: #b00020; font-weight: 600; }
+  code, pre { font: 13px ui-monospace, monospace; word-break: break-all; white-space: pre-wrap; }
+  button { font: inherit; padding: .4rem 1rem; }
+</style>
+<h1>Verify IntentLock's decisions</h1>
+<p>Every tool call the agent tried went through the IntentLock gate, and the harness signed each decision (allowed or
+blocked, with the reason) with its key and anchored its hash on Solana devnet. Paste a run's <code>records/&lt;run&gt;.jsonl</code>
+or open this page with <code>?record=&lt;url&gt;</code>. Everything is checked in your browser: each record's SHA-256, its
+ed25519 signature, that it names the record before it, and its memo on devnet.</p>
+<textarea id="input" placeholder='{"record_canonical": "...", "sha256": "...", "signer": "...", "signature": "...", "solana": {...}} (one per line)'></textarea>
+<p><label>Expected signer <input id="signer" size="46" placeholder="the harness's (or sealed machine's) public key"></label>
+<label>Expected run <input id="run" size="34" placeholder="run id"></label> (or <code>?signer=&amp;run=</code>)</p>
+<p><button id="go">Verify</button> <input type="file" id="file" accept=".json"></p>
+<div id="checks"></div>
+<h2>Records</h2>
+<pre id="verdict">-</pre>
+<script>
+// ?rpc=<url> checks against another cluster (e.g. our own solana-test-validator); default devnet.
+const DEVNET = "https://api.devnet.solana.com", RPC = new URLSearchParams(location.search).get("rpc") || DEVNET, PREFIX = "intentlock:v1:";
+const CLUSTER = RPC === DEVNET ? "cluster=devnet" : "cluster=custom&customUrl=" + encodeURIComponent(RPC);
+const VERIFIER = "JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi";   // our devnet confidential-compute verifier
+const A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function b58(s) {   // base58 to bytes
+  let n = 0n; for (const c of s) { const i = A.indexOf(c); if (i < 0) throw Error("bad base58"); n = n * 58n + BigInt(i); }
+  const out = []; while (n > 0n) { out.unshift(Number(n % 256n)); n /= 256n; }
+  for (const c of s) { if (c !== "1") break; out.unshift(0); }
+  return new Uint8Array(out);
+}
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+function row(name, ok, detail) {
+  const d = document.createElement("div"); d.className = "row";
+  d.innerHTML = `<span class="${ok ? "ok" : "bad"}">${ok ? "PASS" : "FAIL"}</span><b>${name}</b><code></code>`;
+  d.querySelector("code").textContent = detail; document.getElementById("checks").append(d); return ok;
+}
+async function rpc(method, params) {
+  const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  return (await r.json()).result;
+}
+function parse(text) {
+  try { const j = JSON.parse(text); return Array.isArray(j) ? j : [j]; }
+  catch { return text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l)); }
+}
+async function verifyAll(records) {
+  document.getElementById("checks").innerHTML = "";
+  let prev = "0".repeat(64), all = true;
+  const shown = [], signer = document.getElementById("signer").value.trim(), run = document.getElementById("run").value.trim();
+  all &= row("records", records.length > 0, `${records.length} records`);
+  all &= row("expected signer and run", !!signer && !!run, `signer ${signer || "not given"}, run ${run || "not given"}`);
+  for (const rec of records) {
+    const body = JSON.parse(rec.record_canonical);
+    const head = document.createElement("h3");
+    head.className = body.decision === "blocked" ? "bad" : "ok";
+    head.textContent = `#${body.seq} ${body.decision.toUpperCase()} ${body.tool}` + (body.reason ? `: ${body.reason}` : "");
+    document.getElementById("checks").append(head);
+    all &= await verify(rec);
+    all &= row("chain", body.prev_sha256 === prev, "names the record before it"); prev = rec.sha256;
+    all &= row("signer", rec.signer === signer, `signed by ${rec.signer}, expected ${signer || "not given"}`);
+    all &= row("run", body.run_id === run && body.seq === shown.length + 1, `record ${shown.length + 1} of run ${run || "not given"}`);
+    shown.push(body);
+  }
+  document.getElementById("verdict").textContent = JSON.stringify(shown.length === 1 ? shown[0] : shown, null, 2);
+  const end = document.createElement("p"); end.className = all ? "ok" : "bad";
+  end.textContent = all ? "Every check passed." : "Some checks failed."; document.getElementById("checks").append(end);
+}
+async function verify(rec) {
+  const bytes = new TextEncoder().encode(rec.record_canonical);
+  const digest = hex(await crypto.subtle.digest("SHA-256", bytes));
+  let all = row("hash", digest === rec.sha256, digest);
+  try {
+    const key = await crypto.subtle.importKey("raw", b58(rec.signer), { name: "Ed25519" }, false, ["verify"]);
+    all &= row("signature", await crypto.subtle.verify({ name: "Ed25519" }, key, b58(rec.signature), bytes), "ed25519 by " + rec.signer);
+  } catch (e) { all &= row("signature", false, "this browser can't check Ed25519 (" + e.message + "); use intentlock-chain verify"); }
+  const att = JSON.parse(rec.record_canonical).attestation;
+  if (att && att.mode === "tdx") {
+    const acc = (await rpc("getAccountInfo", [att.attested_signer_pda, { encoding: "base64", commitment: "confirmed" }]) || {}).value;
+    const d = acc ? Uint8Array.from(atob(acc.data[0]), c => c.charCodeAt(0)) : new Uint8Array();
+    const ok = !!acc && acc.owner === VERIFIER && d.length === 154 && hex(d.slice(8, 40)) === hex(b58(rec.signer)) && d[40] === 5
+      && new DataView(d.buffer).getBigUint64(137, true) !== 0n;
+    all &= row("attested signer", ok, (ok ? "Intel TDX AttestedSignerAccount " : "no live TDX AttestedSignerAccount for this key at ") + att.attested_signer_pda);
+  } else {
+    const p = document.createElement("p"); p.textContent = "Signing key: " + (att ? att.label : "no attestation claimed");
+    document.getElementById("checks").append(p);
+  }
+  const tx = rec.solana && rec.solana.tx;
+  if (tx) {
+    const t = await rpc("getTransaction", [tx, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]);
+    const msg = t && t.transaction.message;
+    const meta = t && t.meta, done = !!meta && "err" in meta;   // success must be explicit, never assumed
+    all &= row("on-chain tx", done && meta.err === null, !t ? "not found" : !done ? "no execution metadata" : meta.err ? "failed: " + JSON.stringify(meta.err) : "confirmed, executed without error");
+    const memos = msg ? msg.instructions.filter(i => i.program === "spl-memo").map(i => i.parsed) : [];
+    all &= row("on-chain memo", memos.includes(PREFIX + digest), "tx " + tx);
+    all &= row("on-chain signer", !!msg && msg.accountKeys[0].pubkey === rec.signer, "fee payer " + (msg ? msg.accountKeys[0].pubkey : "none"));
+    const body = JSON.parse(rec.record_canonical), pay = body.decision === "allowed" ? body.payment : null;
+    const ins = msg ? msg.instructions : [], CB = "ComputeBudget111111111111111111111111111111";
+    const others = ins.filter(i => !(i.program === "spl-memo" || i.programId === CB || (i.program === "system" && i.parsed && i.parsed.type === "transfer")));
+    all &= row("on-chain instructions", ins.length > 0 && others.length === 0,
+      "only System transfer, Memo and ComputeBudget" + (others.length ? "; also " + others.map(i => i.program || i.programId).join(", ") : ""));
+    const moves = msg ? msg.instructions.filter(i => i.program === "system" && i.parsed && i.parsed.type === "transfer").map(i => i.parsed.info) : [];
+    const key = (src, to, l) => `${src}>${to}:${Number(l)}`;
+    const got = moves.map(m => key(m.source, m.destination, m.lamports)).sort().join(" ");
+    const want = (pay ? pay.legs || [pay] : []).map(l => key(rec.signer, l.to, l.lamports)).sort().join(" ");
+    all &= row("on-chain transfers (exact)", got === want, `${moves.length} transfers in the tx, ${pay ? (pay.legs || [pay]).length : 0} allowed`);
+    if (pay) {
+      for (const leg of pay.legs || [pay])
+        all &= row(`on-chain ${leg.role || ""} transfer`, moves.some(m => m.source === rec.signer && m.destination === leg.to && Number(m.lamports) === Number(leg.lamports)),
+          `${leg.lamports} lamports to ${leg.to}, same tx as the memo`);
+    }
+    const a = document.createElement("p"); a.innerHTML = `<a target="_blank" rel="noopener">Open on Solana Explorer</a>`;
+    a.querySelector("a").href = `https://explorer.solana.com/tx/${tx}?${CLUSTER}`; document.getElementById("checks").append(a);
+  } else all &= row("on-chain tx", false, "not posted: " + ((rec.solana && rec.solana.why) || "no transaction in the record"));
+  return all;
+}
+document.getElementById("go").onclick = () => verifyAll(parse(document.getElementById("input").value));
+document.getElementById("file").onchange = async e => {
+  const text = await e.target.files[0].text(); document.getElementById("input").value = text; verifyAll(parse(text));
+};
+const qs = new URLSearchParams(location.search), src = qs.get("record");
+document.getElementById("signer").value = qs.get("signer") || ""; document.getElementById("run").value = qs.get("run") || "";
+if (src) fetch(src).then(r => r.text()).then(t => { document.getElementById("input").value = t; verifyAll(parse(t)); });
+</script>
+</html>

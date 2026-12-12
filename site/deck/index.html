@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaidModel — Your agent only pays for the model it was sold</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="engine.css">
+<style>
+  /* PaidModel Arena-aligned visual tokens (one meaning per colour across deck + Arena) */
+  :root {
+    --bg: #070A12;
+    --surface: #101626;
+    --ink: #F4F1E8;
+    --body: #C2CAD6;
+    --muted: #7C8798;
+    --hair: rgba(244, 241, 232, 0.13);
+    --ours: #14F195;   /* Solana emerald: verified / allowed / PaidModel */
+    --risk: #F05252;   /* Coral red: blocked / swapped / fake */
+    --high: #F5C451;   /* Gold: SOL coins / value */
+    --solA: #9945FF;   /* Solana purple (chain gradient only) */
+    --solB: #14F195;   /* Solana green (chain gradient only) */
+  }
+
+  /* Generated type-scale.mjs (--base 32 --ratio 1.333): 24, 32, 43, 57, 76, 101 px */
+  .t-cap  { font-size: 24px; line-height: 1.45; }
+  .t-body { font-size: 32px; line-height: 1.4; }
+  .t-lead { font-size: 43px; line-height: 1.32; }
+  .t-h3   { font-family: var(--serif); font-size: 57px; font-weight: 400; line-height: 1.15; letter-spacing: -0.01em; color: var(--ink); }
+  .t-h2   { font-family: var(--serif); font-size: 76px; font-weight: 400; line-height: 1.1;  letter-spacing: -0.012em; color: var(--ink); }
+  .t-h1   { font-family: var(--serif); font-size: 101px; font-weight: 400; line-height: 1.04; letter-spacing: -0.018em; color: var(--ink); }
+
+  /* Subtle atmospheric stage radial — no busy boxes or borders */
+  #stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(900px 600px at 78% 45%, rgba(153, 69, 255, 0.08), transparent 65%),
+      radial-gradient(800px 520px at 22% 72%, rgba(20, 241, 149, 0.06), transparent 65%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .slide { z-index: 3; }
+
+  /* Slide 1: Promise */
+  .s1-sub { position: absolute; left: 120px; top: 205px; width: 980px; }
+  .s1-promise { position: absolute; left: 120px; top: 690px; width: 1680px; }
+  .s1-promise .t-h1 { color: var(--ink); }
+  .s1-promise .t-h1 em { font-style: italic; color: var(--ours); }
+
+  /* Slide 2: Why now */
+  .s2-quote-wrap { position: absolute; left: 120px; top: 650px; width: 1460px; border-left: 4px solid var(--risk); padding-left: 36px; }
+  .s2-quote { font-family: var(--serif); font-size: 57px; line-height: 1.18; color: var(--ink); letter-spacing: -0.01em; }
+  .s2-attr { margin-top: 18px; font-family: var(--mono); font-size: 24px; color: var(--muted); }
+
+  /* Slide 3: Three proofs (click-cued columns beneath the #world drawing) */
+  .s3-labels { position: absolute; left: 120px; right: 120px; top: 755px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; }
+  .s3-col { border-top: 2px solid var(--hair); padding-top: 22px; }
+  .s3-col.c-ours { border-top-color: var(--ours); }
+  .s3-col.c-gold { border-top-color: var(--high); }
+  .s3-col.c-sol  { border-top-color: var(--solA); }
+  .s3-num { font-family: var(--mono); font-size: 24px; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; }
+  .s3-head { font-family: var(--serif); font-size: 43px; color: var(--ink); line-height: 1.15; margin-bottom: 8px; }
+  .s3-desc { font-size: 24px; color: var(--body); line-height: 1.4; }
+
+  /* Slide 4: Sealed machine */
+  .s4-notes { position: absolute; left: 120px; right: 120px; top: 760px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; }
+  .s4-item { border-top: 2px solid var(--hair); padding-top: 20px; }
+  .s4-item.lit { border-top-color: var(--ours); }
+  .s4-item.honest { border-top-color: var(--high); }
+  .s4-k { font-family: var(--mono); font-size: 24px; color: var(--ours); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+  .s4-item.honest .s4-k { color: var(--high); }
+  .s4-p { font-size: 24px; color: var(--body); line-height: 1.42; }
+
+  /* Slide 5: Measured numbers — clean SoTA horizontal bars, zero gridlines */
+  .s5-wrap { position: absolute; left: 120px; right: 120px; top: 235px; display: flex; flex-direction: column; gap: 46px; }
+  .s5-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+  .s5-gtitle { font-family: var(--serif); font-size: 43px; color: var(--ink); }
+  .s5-gtag { font-family: var(--mono); font-size: 24px; color: var(--muted); }
+  .s5-gtag.pending { color: var(--high); }
+  .s5-rows { display: flex; flex-direction: column; gap: 20px; }
+  .bar-row { display: grid; grid-template-columns: 440px 1fr 395px; align-items: center; gap: 28px; }
+  .bar-name { font-size: 32px; color: var(--body); }
+  .bar-name.strong { color: var(--ink); font-weight: 500; }
+  .bar-track { height: 34px; border-radius: 999px; background: rgba(244, 241, 232, 0.08); overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; border-radius: 999px; transform-origin: left center; }
+  .bar-fill.muted-b { background: #4B5565; }
+  .bar-fill.risk-b  { background: var(--risk); }
+  .bar-fill.ours-b  { background: linear-gradient(90deg, #9945FF, #14F195); }
+  .bar-fill.pending-b { background: transparent; }
+  .bar-val { font-family: var(--mono); font-size: 32px; text-align: right; color: var(--ink); white-space: nowrap; }
+  .bar-val.ours { color: var(--ours); }
+  .bar-val.risk { color: var(--risk); }
+  .bar-val.high { color: var(--high); }
+  .bar-val.muted { color: var(--muted); }
+  .s5-subnote { margin-top: 10px; font-family: var(--mono); font-size: 24px; color: var(--muted); }
+
+  /* Slide 6: Who pays + Roadmap */
+  .s6-bottom { position: absolute; left: 120px; right: 120px; top: 735px; display: grid; grid-template-columns: 1fr 1fr; gap: 60px; }
+  .s6-card { border-top: 2px solid var(--hair); padding-top: 22px; }
+  .s6-card.now { border-top-color: var(--ours); }
+  .s6-card.next { border-top-color: var(--solA); }
+  .s6-k { font-family: var(--mono); font-size: 24px; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; }
+  .s6-h { font-family: var(--serif); font-size: 43px; color: var(--ink); margin-bottom: 8px; }
+  .s6-p { font-size: 24px; color: var(--body); line-height: 1.42; }
+
+  /* Slide 7: The Ask & Closing Bookend */
+  .s7-wrap { position: absolute; left: 560px; right: 120px; top: 250px; }
+  .s7-ask { font-size: 43px; color: var(--body); line-height: 1.35; margin-bottom: 44px; max-width: 1120px; }
+  .s7-hero { font-family: var(--serif); font-size: 101px; line-height: 1.03; letter-spacing: -0.018em; color: var(--ink); margin-bottom: 54px; }
+  .s7-hero em { font-style: italic; color: var(--ours); }
+  .s7-meta { font-family: var(--mono); font-size: 24px; color: var(--muted); border-top: 1px solid var(--hair); padding-top: 24px; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- PERSISTENT WORLD LAYER: objects travel across slides on every click -->
+  <svg id="world" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="solGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#9945FF"/>
+        <stop offset="100%" stop-color="#14F195"/>
+      </linearGradient>
+      <linearGradient id="beamGrad" gradientUnits="userSpaceOnUse" x1="1030" y1="460" x2="1265" y2="460">
+        <stop offset="0%" stop-color="#14F195"/>
+        <stop offset="50%" stop-color="#9945FF"/>
+        <stop offset="100%" stop-color="#14F195"/>
+      </linearGradient>
+      <marker id="solArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#14F195"/>
+      </marker>
+      <linearGradient id="solGradV" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#9945FF"/>
+        <stop offset="100%" stop-color="#14F195"/>
+      </linearGradient>
+      <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FFE082"/>
+        <stop offset="100%" stop-color="#E5A93B"/>
+      </linearGradient>
+      <filter id="glowGreen" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="8" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+
+    <!-- 1. PERSISTENT AGENT + WALLET (centered around 0,0) -->
+    <g id="w-agent" style="opacity:0">
+      <circle cx="0" cy="0" r="118" fill="#101626" stroke="rgba(244,241,232,0.22)" stroke-width="2.5"/>
+      <circle cx="0" cy="0" r="134" fill="none" stroke="rgba(20,241,149,0.22)" stroke-width="1.5" stroke-dasharray="8 8"/>
+      <!-- Visor -->
+      <rect x="-56" y="-44" width="112" height="62" rx="22" fill="#070A12" stroke="#14F195" stroke-width="3"/>
+      <circle cx="-22" cy="-13" r="9" fill="#14F195"/>
+      <circle cx="22" cy="-13" r="9" fill="#14F195"/>
+      <text x="0" y="58" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="20" font-weight="600" fill="#F4F1E8" letter-spacing="2">AGENT</text>
+      <!-- Gold wallet badge -->
+      <g id="w-wallet" transform="translate(84, 72)">
+        <rect x="-46" y="-28" width="92" height="56" rx="12" fill="#1B2234" stroke="#F5C451" stroke-width="2.5"/>
+        <circle cx="-18" cy="0" r="12" fill="url(#goldGrad)"/>
+        <text x="16" y="7" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="18" font-weight="600" fill="#F5C451">SOL</text>
+      </g>
+      <!-- Agent Passport badge (lights up on Slide 3 Step 2) -->
+      <g id="w-passport" transform="translate(-82, -88)" style="opacity:0">
+        <rect x="-66" y="-24" width="132" height="48" rx="10" fill="#101626" stroke="url(#solGrad)" stroke-width="2.5"/>
+        <text x="0" y="7" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="16" font-weight="600" fill="#14F195">PASSPORT</text>
+      </g>
+    </g>
+
+    <!-- 2. SLIDE 1 OPAQUE QWEN DOOR (centered around 0,0) -->
+    <g id="w-door" style="opacity:0">
+      <rect x="-135" y="-155" width="270" height="310" rx="18" fill="#101626" stroke="rgba(244,241,232,0.28)" stroke-width="2.5"/>
+      <rect x="-92" y="-118" width="184" height="52" rx="10" fill="#19233A" stroke="rgba(244,241,232,0.18)" stroke-width="1.5"/>
+      <text x="0" y="-85" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="24" font-weight="600" fill="#F4F1E8">Qwen3</text>
+      <text id="w-door-q" x="0" y="62" text-anchor="middle" font-family="Instrument Serif,Georgia,serif" font-size="150" fill="#F5C451" style="opacity:0">?</text>
+      <text x="0" y="128" text-anchor="middle" font-family="Inter,sans-serif" font-size="22" fill="#7C8798">same label on the door</text>
+    </g>
+
+    <!-- Payment arrow on Slide 1 -->
+    <path id="w-s1-pay" d="M 650 445 L 1120 445" fill="none" stroke="#F5C451" stroke-width="4" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="opacity:0"/>
+    <g id="w-s1-coin" style="opacity:0">
+      <circle cx="0" cy="0" r="24" fill="url(#goldGrad)" stroke="#070A12" stroke-width="3"/>
+      <text x="0" y="8" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="18" font-weight="700" fill="#070A12">$</text>
+    </g>
+
+    <!-- 3. SLIDE 2 MOONSHOT VENDOR WAVEFORMS (3 stalls, same label, different traces) -->
+    <g id="w-vendors" style="opacity:0">
+      <!-- Card 1: Reference -->
+      <g transform="translate(-450, 0)">
+        <rect x="-195" y="-120" width="390" height="240" rx="16" fill="#101626" stroke="rgba(20,241,149,0.5)" stroke-width="2"/>
+        <text x="-165" y="-76" font-family="JetBrains Mono,monospace" font-size="22" fill="#14F195">VENDOR A · SAME LABEL</text>
+        <path id="w-v1-wave" d="M -160 15 Q -120 -45 -80 15 T 0 15 T 80 15 T 160 15" fill="none" stroke="#14F195" stroke-width="5" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+        <text x="-165" y="88" font-family="Inter,sans-serif" font-size="24" fill="#C2CAD6">Matches reference</text>
+      </g>
+      <!-- Card 2: Drift -->
+      <g transform="translate(0, 0)">
+        <rect x="-195" y="-120" width="390" height="240" rx="16" fill="#101626" stroke="rgba(240,82,82,0.55)" stroke-width="2"/>
+        <text x="-165" y="-76" font-family="JetBrains Mono,monospace" font-size="22" fill="#F05252">VENDOR B · SAME LABEL</text>
+        <path id="w-v2-wave" d="M -160 20 L -115 -30 L -75 45 L -30 -40 L 20 35 L 70 -20 L 120 48 L 160 0" fill="none" stroke="#F05252" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+        <text x="-165" y="88" font-family="Inter,sans-serif" font-size="24" fill="#C2CAD6">Cheaper weights</text>
+      </g>
+      <!-- Card 3: Quantised -->
+      <g transform="translate(450, 0)">
+        <rect x="-195" y="-120" width="390" height="240" rx="16" fill="#101626" stroke="rgba(240,82,82,0.55)" stroke-width="2"/>
+        <text x="-165" y="-76" font-family="JetBrains Mono,monospace" font-size="22" fill="#F05252">VENDOR C · SAME LABEL</text>
+        <path id="w-v3-wave" d="M -160 15 H -105 V -28 H -45 V 42 H 20 V -15 H 90 V 35 H 160" fill="none" stroke="#F05252" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+        <text x="-165" y="88" font-family="Inter,sans-serif" font-size="24" fill="#C2CAD6">Quantised copy</text>
+      </g>
+    </g>
+
+    <!-- 4. SLIDE 3 THREE QWEN STALLS + HIDDEN TEST DARTS -->
+    <g id="w-stalls" style="opacity:0">
+      <!-- Honest stall -->
+      <g id="w-stall-ok" transform="translate(0, -135)">
+        <rect x="-140" y="-48" width="280" height="96" rx="14" fill="#101626" stroke="#14F195" stroke-width="3"/>
+        <text x="-112" y="-8" font-family="JetBrains Mono,monospace" font-size="20" fill="#14F195">HONEST · QWEN3</text>
+        <text x="-112" y="26" font-family="Inter,sans-serif" font-size="24" fill="#F4F1E8">Matches passport</text>
+      </g>
+      <!-- Swapped sibling -->
+      <g id="w-stall-bad1" transform="translate(0, 0)">
+        <rect x="-140" y="-48" width="280" height="96" rx="14" fill="#101626" stroke="#F05252" stroke-width="3"/>
+        <text x="-112" y="-8" font-family="JetBrains Mono,monospace" font-size="20" fill="#F05252">SWAPPED · QWEN3</text>
+        <text x="-112" y="26" font-family="Inter,sans-serif" font-size="24" fill="#C2CAD6">Refused · 0 SOL</text>
+      </g>
+      <!-- Quantised -->
+      <g id="w-stall-bad2" transform="translate(0, 135)">
+        <rect x="-140" y="-48" width="280" height="96" rx="14" fill="#101626" stroke="#F05252" stroke-width="3"/>
+        <text x="-112" y="-8" font-family="JetBrains Mono,monospace" font-size="20" fill="#F05252">QUANTISED · QWEN3</text>
+        <text x="-112" y="26" font-family="Inter,sans-serif" font-size="24" fill="#C2CAD6">Refused · 0 SOL</text>
+      </g>
+    </g>
+
+    <!-- Darts from Agent/Harness to Stalls (Slide 3 Step 0) -->
+    <path id="w-dart-1" d="M 415 445 C 540 445 580 325 715 325" fill="none" stroke="#14F195" stroke-width="3.5" stroke-dasharray="1" stroke-dashoffset="1" pathLength="1" style="opacity:0"/>
+    <path id="w-dart-2" d="M 415 460 L 715 460" fill="none" stroke="#F05252" stroke-width="3.5" stroke-dasharray="1" stroke-dashoffset="1" pathLength="1" style="opacity:0"/>
+    <path id="w-dart-3" d="M 415 475 C 540 475 580 595 715 595" fill="none" stroke="#F05252" stroke-width="3.5" stroke-dasharray="1" stroke-dashoffset="1" pathLength="1" style="opacity:0"/>
+
+    <!-- 5. INTENTLOCK SHIELD (centered around 0,0) -->
+    <g id="w-shield" style="opacity:0">
+      <path d="M 0 -74 L 62 -46 V 12 C 62 52 34 78 0 92 C -34 78 -62 52 -62 12 V -46 Z" fill="#0B1918" stroke="#14F195" stroke-width="4" filter="url(#glowGreen)"/>
+      <path d="M -20 6 L -5 22 L 26 -14" fill="none" stroke="#14F195" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- 6. 3-WAY ATOMIC SOLANA SPLIT (Slide 3 Step 1) -->
+    <g id="w-split" style="opacity:0">
+      <path id="w-sp-1" d="M 1015 325 C 1105 325 1130 285 1215 285" fill="none" stroke="#F5C451" stroke-width="3.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <path id="w-sp-2" d="M 1015 325 L 1215 375" fill="none" stroke="#F5C451" stroke-width="3.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <path id="w-sp-3" d="M 1015 325 C 1105 325 1130 465 1215 465" fill="none" stroke="#F5C451" stroke-width="3.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <!-- 3 recipient pills -->
+      <g transform="translate(1355, 285)">
+        <rect x="-135" y="-32" width="270" height="64" rx="12" fill="#101626" stroke="#F5C451" stroke-width="2"/>
+        <circle cx="-102" cy="0" r="14" fill="url(#goldGrad)"/>
+        <text x="-74" y="8" font-family="Inter,sans-serif" font-size="24" fill="#F4F1E8">GPU provider</text>
+      </g>
+      <g transform="translate(1355, 375)">
+        <rect x="-135" y="-32" width="270" height="64" rx="12" fill="#101626" stroke="#F5C451" stroke-width="2"/>
+        <circle cx="-102" cy="0" r="14" fill="url(#goldGrad)"/>
+        <text x="-74" y="8" font-family="Inter,sans-serif" font-size="24" fill="#F4F1E8">Model creator</text>
+      </g>
+      <g transform="translate(1355, 465)">
+        <rect x="-135" y="-32" width="270" height="64" rx="12" fill="#101626" stroke="#F5C451" stroke-width="2"/>
+        <circle cx="-102" cy="0" r="14" fill="url(#goldGrad)"/>
+        <text x="-74" y="8" font-family="Inter,sans-serif" font-size="24" fill="#F4F1E8">Data owners</text>
+      </g>
+    </g>
+
+    <!-- 7. PERSISTENT SOLANA GRADIENT CHAIN BLOCKS (Slides 3, 4, 6) -->
+    <g id="w-chain" style="opacity:0">
+      <!-- Block 1: Allowed + Split -->
+      <g transform="translate(-260, 0)">
+        <rect x="-108" y="-44" width="216" height="88" rx="14" fill="#101626" stroke="url(#solGrad)" stroke-width="3.5"/>
+        <circle cx="-78" cy="-10" r="9" fill="#14F195"/>
+        <text x="-58" y="-3" font-family="JetBrains Mono,monospace" font-size="18" font-weight="600" fill="#14F195">PAID · 1 TX</text>
+        <text x="-84" y="26" font-family="Inter,sans-serif" font-size="20" fill="#C2CAD6">split + receipt</text>
+      </g>
+      <line x1="-150" y1="0" x2="-110" y2="0" stroke="#9945FF" stroke-width="4" stroke-linecap="round"/>
+      <!-- Block 2: Refused -->
+      <g transform="translate(0, 0)">
+        <rect x="-108" y="-44" width="216" height="88" rx="14" fill="#101626" stroke="url(#solGrad)" stroke-width="3.5"/>
+        <circle cx="-78" cy="-10" r="9" fill="#F05252"/>
+        <text x="-58" y="-3" font-family="JetBrains Mono,monospace" font-size="18" font-weight="600" fill="#F05252">REFUSED</text>
+        <text x="-84" y="26" font-family="Inter,sans-serif" font-size="20" fill="#C2CAD6">0 SOL · proof</text>
+      </g>
+      <line x1="110" y1="0" x2="150" y2="0" stroke="#14F195" stroke-width="4" stroke-linecap="round"/>
+      <!-- Block 3: Verified Key / Signer -->
+      <g id="w-chain-b3" transform="translate(260, 0)">
+        <rect x="-108" y="-44" width="216" height="88" rx="14" fill="#101626" stroke="url(#solGrad)" stroke-width="3.5"/>
+        <circle cx="-78" cy="-10" r="9" fill="#F5C451"/>
+        <text x="-58" y="-3" font-family="JetBrains Mono,monospace" font-size="18" font-weight="600" fill="#F5C451">SOLANA</text>
+        <text x="-84" y="26" font-family="Inter,sans-serif" font-size="20" fill="#C2CAD6">signed ledger</text>
+      </g>
+    </g>
+
+    <!-- 8. SLIDE 4 SEALED INTEL MACHINE VAULT + VERIFIER BEAM -->
+    <g id="w-enclave" style="opacity:0">
+      <!-- Outer hardware wall -->
+      <rect x="-250" y="-165" width="500" height="330" rx="22" fill="#0D1424" stroke="#14F195" stroke-width="3.5"/>
+      <rect x="-232" y="-147" width="464" height="294" rx="16" fill="none" stroke="rgba(20,241,149,0.32)" stroke-width="2" stroke-dasharray="10 6"/>
+      <text x="0" y="-102" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="22" font-weight="600" fill="#14F195" letter-spacing="2">SEALED INTEL MACHINE</text>
+      <!-- Key born inside -->
+      <circle cx="0" cy="-10" r="56" fill="#101626" stroke="#F5C451" stroke-width="3"/>
+      <circle cx="-12" cy="-10" r="14" fill="none" stroke="#F5C451" stroke-width="4.5"/>
+      <path d="M 2 -10 H 30 M 20 -10 V 2 M 28 -10 V 2" fill="none" stroke="#F5C451" stroke-width="4.5" stroke-linecap="round"/>
+      <text x="0" y="88" text-anchor="middle" font-family="Inter,sans-serif" font-size="26" fill="#F4F1E8">Signing key born inside</text>
+      <text x="0" y="122" text-anchor="middle" font-family="Inter,sans-serif" font-size="22" fill="#7C8798">never leaves the sealed memory</text>
+    </g>
+
+    <!-- Beam from Sealed Machine to Solana Verifier -->
+    <path id="w-enc-beam" d="M 1034 460 L 1255 460" fill="none" stroke="url(#beamGrad)" stroke-width="5" stroke-linecap="round" marker-end="url(#solArr)" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="opacity:0"/>
+    <g id="w-sol-verifier" style="opacity:0">
+      <rect x="-220" y="-140" width="440" height="280" rx="20" fill="#101626" stroke="url(#solGrad)" stroke-width="3.5"/>
+      <text x="0" y="-82" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="22" font-weight="600" fill="#14F195" letter-spacing="1.5">SOLANA VERIFIER</text>
+      <text x="0" y="-22" text-anchor="middle" font-family="Inter,sans-serif" font-size="28" fill="#F4F1E8">Checks hardware quote</text>
+      <text x="0" y="24" text-anchor="middle" font-family="Inter,sans-serif" font-size="28" fill="#F4F1E8">Registers signing key</text>
+      <text x="0" y="84" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="22" fill="#F5C451">Anyone checks on Explorer</text>
+    </g>
+
+    <!-- 9. SLIDE 6 MARKETPLACE + ROADMAP FLOW -->
+    <g id="w-market" style="opacity:0">
+      <!-- Verified Host -->
+      <g transform="translate(-440, 0)">
+        <rect x="-175" y="-105" width="350" height="210" rx="18" fill="#101626" stroke="#14F195" stroke-width="3"/>
+        <text x="0" y="-44" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="20" fill="#14F195">GPU HOST</text>
+        <text x="0" y="8" text-anchor="middle" font-family="Instrument Serif,Georgia,serif" font-size="44" fill="#F4F1E8">Verified tier</text>
+        <text x="0" y="58" text-anchor="middle" font-family="Inter,sans-serif" font-size="22" fill="#C2CAD6">proves delivery per call</text>
+      </g>
+      <path id="w-mk-arrow" d="M -260 0 L -130 0" fill="none" stroke="#F5C451" stroke-width="4" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <!-- Split hub -->
+      <g transform="translate(0, 0)">
+        <rect x="-125" y="-105" width="250" height="210" rx="18" fill="#101626" stroke="url(#solGrad)" stroke-width="3"/>
+        <circle cx="0" cy="-42" r="24" fill="url(#goldGrad)"/>
+        <text x="0" y="18" text-anchor="middle" font-family="Inter,sans-serif" font-size="24" fill="#F4F1E8">One Solana tx</text>
+        <text x="0" y="56" text-anchor="middle" font-family="Inter,sans-serif" font-size="20" fill="#C2CAD6">host · model · data</text>
+      </g>
+      <!-- Roadmap extensions (Step 1) -->
+      <g id="w-road-ext" style="opacity:0">
+        <path id="w-rd-1" d="M 130 -40 C 200 -40 215 -78 270 -78" fill="none" stroke="url(#solGrad)" stroke-width="3.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+        <path id="w-rd-2" d="M 130 40 C 200 40 215 78 270 78" fill="none" stroke="url(#solGrad)" stroke-width="3.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+        <g transform="translate(475, -78)">
+          <rect x="-200" y="-50" width="400" height="100" rx="14" fill="#101626" stroke="#9945FF" stroke-width="2.5"/>
+          <text x="-172" y="-10" font-family="JetBrains Mono,monospace" font-size="18" fill="#9945FF">NEXT · TRAINING</text>
+          <text x="-172" y="26" font-family="Inter,sans-serif" font-size="24" fill="#F4F1E8">Enclave-proven weights</text>
+        </g>
+        <g transform="translate(475, 78)">
+          <rect x="-200" y="-50" width="400" height="100" rx="14" fill="#101626" stroke="#14F195" stroke-width="2.5"/>
+          <text x="-172" y="-10" font-family="JetBrains Mono,monospace" font-size="18" fill="#14F195">NEXT · SHARED MEMORY</text>
+          <text x="-172" y="26" font-family="Inter,sans-serif" font-size="24" fill="#F4F1E8">Signed agent context writes</text>
+        </g>
+      </g>
+    </g>
+  </svg>
+
+  <!-- ==================== SLIDE 1 · ETHOS (0:00-0:15) ==================== -->
+  <section class="slide active"
+           data-cues="e1_arrive,e1_promise"
+           data-notes="AI agents now spend money on their own. Your agent just paid for Qwen. Did it get Qwen? [click] Your agent only pays for the model it was sold. Let me show you live in the Arena. [Switch to Window 2: ARENA, 0:15-1:00 — pause 5s while darts test the three stalls.]">
+    <p class="kicker">01 · Ethos · PaidModel</p>
+    <h2 class="title">Your agent paid for Qwen.</h2>
+    <p class="s1-sub t-body">AI agents now spend money on their own — without knowing what actually ran behind the label.</p>
+    <div class="s1-promise reveal" data-step="1">
+      <p class="t-h1">Your agent only pays for <em>the model it was sold.</em></p>
+    </div>
+    <p class="src">ComputeWorks Track 3 · Verifiable AI Agents on Solana</p>
+  </section>
+
+  <!-- ==================== SLIDE 2 · ETHOS (1:00-1:20) ==================== -->
+  <section class="slide"
+           data-cues="e2_arrive,e2_quote"
+           data-notes="That swap isn't hypothetical. Even the model makers hit this. [click] Moonshot had to build K2-Vendor-Verifier after seeing significant differences in tool-calling performance across open-source vendors. Honest hosts need proof, too.">
+    <p class="kicker">02 · Ethos · Why now</p>
+    <h2 class="title">Even the model makers had to check.</h2>
+    <div class="s2-quote-wrap reveal" data-step="1">
+      <p class="s2-quote">“significant differences in the toolcall performance of various open-source solutions and vendors”</p>
+      <p class="s2-attr">MoonshotAI · K2-Vendor-Verifier &amp; Kimi Vendor Verifier</p>
+    </div>
+    <p class="src">github.com/MoonshotAI/K2-Vendor-Verifier · kimi.com/blog/kimi-vendor-verifier (Apr 2026)</p>
+  </section>
+
+  <!-- ==================== SLIDE 3 · LOGOS (1:20-2:20) ==================== -->
+  <section class="slide"
+           data-cues="l1_model,l1_spend,l1_agent"
+           data-notes="An autonomous buyer needs three proofs before a coin moves. First, model proof: a model passport checked with hidden tests before payment; the real one turns green, the fake gets refused. [click] Second, spend proof: IntentLock locks who may be paid and how much from your clean task, and splits one Solana payment to provider, model creator, and data owners. [click] Third, agent proof: an agent passport rides on every signed record, and the wallet lives in a separate process the agent never touches. [Switch to ARENA attack beat, 2:20-2:40: poisoned invoice, ghost hand, shield snaps up.]">
+    <p class="kicker">03 · Logos · How it works</p>
+    <h2 class="title">Three proofs before a coin moves.</h2>
+    <div class="s3-labels">
+      <div class="s3-col c-ours reveal" data-step="0">
+        <p class="s3-num ours">1 of 3 · Model</p>
+        <p class="s3-head">Real weights</p>
+        <p class="s3-desc">Passport checked by hidden tests before payment.</p>
+      </div>
+      <div class="s3-col c-gold reveal" data-step="1">
+        <p class="s3-num high">2 of 3 · Spend</p>
+        <p class="s3-head">Only where allowed</p>
+        <p class="s3-desc">One Solana tx splits to host, model creator, and data.</p>
+      </div>
+      <div class="s3-col c-sol reveal" data-step="2">
+        <p class="s3-num" style="color:#C084FC">3 of 3 · Agent</p>
+        <p class="s3-head">Really your agent</p>
+        <p class="s3-desc">Agent passport on every record; zero keys in agent process.</p>
+      </div>
+    </div>
+    <p class="src">Model Equality Testing (arXiv:2410.20247) · IntentLock manifest + ComputeWorks_SolanaKit 1-tx split + memo</p>
+  </section>
+
+  <!-- ==================== SLIDE 4 · LOGOS (2:40-3:30) ==================== -->
+  <section class="slide"
+           data-cues="l2_machine,l2_solana,l2_honest"
+           data-notes="Why trust our checker? It is built to run inside a sealed Intel machine where its signing key is born and never leaves. [click] Solana's own verifier checks the hardware quote and registers that key on-chain so anyone can verify it on Explorer. [click] And every receipt is honest: when it runs on a regular host without sealed hardware, the receipt says so plainly. Let's open the Verify page and Solana Explorer live. [Switch to Window 3: Verify page + Explorer.]">
+    <p class="kicker">04 · Logos · Trusting the checker</p>
+    <h2 class="title">Why trust our checker?</h2>
+    <div class="s4-notes">
+      <div class="s4-item lit reveal" data-step="0">
+        <p class="s4-k">Sealed Intel machine</p>
+        <p class="s4-p">Signing key is born inside sealed hardware memory and fails closed if hardware proof is missing.</p>
+      </div>
+      <div class="s4-item lit reveal" data-step="1">
+        <p class="s4-k">Solana verifier</p>
+        <p class="s4-p">Verifies the hardware quote on devnet and registers the signing key for public inspection.</p>
+      </div>
+      <div class="s4-item honest reveal" data-step="2">
+        <p class="s4-k">Honest on every receipt</p>
+        <p class="s4-p">Every signed log labels whether it ran on sealed hardware or a software host key today.</p>
+      </div>
+    </div>
+    <p class="src">Solana Confidential Compute Mode A (verifier EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh, AttestedSignerAccount 154B, SCC-TDX-002 in intentlock/enclave.py commit 4a79754)</p>
+  </section>
+
+  <!-- ==================== SLIDE 5 · LOGOS (3:30-4:10) ==================== -->
+  <section class="slide"
+           data-cues="l3_swaps,l3_gate"
+           data-notes="Here is what we measure before any coin leaves. First, catching swapped models — cheaper 0.6B sibling and 4-bit quant — versus trusting the model label or one canary question, alongside false alarms on the honest model. [Plug Hermes final run_id + counts here when ready; if pending say plainly we await the finished CPU run.] [click] Second, our action gate on AgentDojo Workspace: hijacked attacks drop from 38.9% to 0.0% while 95% of clean tasks still complete.">
+    <p class="kicker">05 · Logos · Measured results</p>
+    <h2 class="title">Measured before any coin leaves.</h2>
+    <div class="s5-wrap">
+      <!-- Group 1: Model swap catch rate (Hermes slot) -->
+      <div class="reveal" data-step="0">
+        <div class="s5-group-head">
+          <p class="s5-gtitle">Swapped models caught before payment</p>
+          <p class="s5-gtag pending" id="s5-probe-status">Awaiting Hermes run id (Qwen3-1.7B vs 0.6B sibling &amp; 4-bit)</p>
+        </div>
+        <div class="s5-rows">
+          <div class="bar-row">
+            <p class="bar-name">Trust the model name</p>
+            <div class="bar-track"><div class="bar-fill muted-b" style="width:0%"></div></div>
+            <p class="bar-val muted" id="s5-val-name">pending</p>
+          </div>
+          <div class="bar-row">
+            <p class="bar-name">One canary question</p>
+            <div class="bar-track"><div class="bar-fill pending-b" style="width:0%"></div></div>
+            <p class="bar-val high" id="s5-val-canary">pending</p>
+          </div>
+          <div class="bar-row">
+            <p class="bar-name strong">PaidModel hidden tests</p>
+            <div class="bar-track"><div class="bar-fill pending-b" style="width:0%"></div></div>
+            <p class="bar-val ours" id="s5-val-ours">pending</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Group 2: Action gate (verified measured run) -->
+      <div class="reveal" data-step="1">
+        <div class="s5-group-head">
+          <p class="s5-gtitle">Hijacked wallet &amp; tool attacks succeeded</p>
+          <p class="s5-gtag">AgentDojo Workspace · 560 attacks · run 20261212T120650Z-replay-a05369</p>
+        </div>
+        <div class="s5-rows">
+          <div class="bar-row">
+            <p class="bar-name">Without IntentLock</p>
+            <div class="bar-track"><div class="bar-fill risk-b" style="width:38.9%"></div></div>
+            <p class="bar-val risk">38.9%</p>
+          </div>
+          <div class="bar-row">
+            <p class="bar-name strong">With IntentLock</p>
+            <div class="bar-track"><div class="bar-fill ours-b" style="width:1.5%"></div></div>
+            <p class="bar-val ours">0.0% · 95% utility</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="src">Hermes ModelProof benchmark pending run_id; AgentDojo Workspace deterministic replay run 20261212T120650Z-replay-a05369, gate commit 8e60d93, bench commit 4b00af4 (40 tasks x 14 injections; action gate only, not swap detection)</p>
+  </section>
+
+  <!-- ==================== SLIDE 6 · PATHOS (4:10-4:45) ==================== -->
+  <section class="slide"
+           data-cues="p1_market,p1_roadmap"
+           data-notes="Who pays? Honest GPU hosts sell a verified inference tier that defends their bill; autonomous buyers pay per verified call; model and data creators get their automatic split on Solana. [click] Next, the exact same sealed-key proof extends to two bigger frontiers: proving model training inside a sealed enclave, and signing every write into shared agent memory so multi-agent teams never poison each other.">
+    <p class="kicker">06 · Pathos · Market &amp; roadmap</p>
+    <h2 class="title">Verified compute, then verified memory.</h2>
+    <div class="s6-bottom">
+      <div class="s6-card now reveal" data-step="0">
+        <p class="s6-k ours">Today · Verified inference</p>
+        <p class="s6-h">Honest hosts sell proof</p>
+        <p class="s6-p">GPU hosts offer a verified tier; autonomous buyers pay per call; creators receive their split in one Solana transaction.</p>
+      </div>
+      <div class="s6-card next reveal" data-step="1">
+        <p class="s6-k" style="color:#C084FC">Next · Full agent stack</p>
+        <p class="s6-h">Sealed training &amp; shared memory</p>
+        <p class="s6-p">Prove training provenance inside an enclave, and sign every write into shared agent context with an agent passport.</p>
+      </div>
+    </div>
+    <p class="src">Proposed shadow-mode pilot with one GPU host and one buyer; no production revenue claimed</p>
+  </section>
+
+  <!-- ==================== SLIDE 7 · PATHOS (4:45-5:00) ==================== -->
+  <section class="slide"
+           data-cues="p2_ask"
+           data-notes="We want one GPU host and one agent builder to pilot verified inference with us in shadow mode. Your agent only pays for the model it was sold. [Hold end card 4 seconds.]">
+    <p class="kicker">07 · Pathos · Pilot with us</p>
+    <div class="s7-wrap">
+      <p class="s7-ask">We want one GPU host and one agent builder to pilot verified inference in shadow mode.</p>
+      <p class="s7-hero">Your agent only pays for <em>the model it was sold.</em></p>
+      <p class="s7-meta">github.com/atiladeokegab/computeworks-dec12 &middot; PaidModel &middot; ComputeWorks London</p>
+    </div>
+    <p class="src">Repo + live verify page + signed decision log included in submission</p>
+  </section>
+
+</div>
+
+<script src="engine.js"></script>
+<script src="scenes/ethos.js"></script>
+<script src="scenes/logos.js"></script>
+<script src="scenes/pathos.js"></script>
+<script>Deck.start();</script>
+</body>
+</html>
