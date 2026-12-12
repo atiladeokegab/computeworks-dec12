@@ -7,7 +7,7 @@ zeus/explorer -> 67caece web/tx.html
 zeus/explorer -> 67caece web/tx-explorer.js
 zeus/attestview -> 2382b5f web/attest.html
 devin2/chain -> 6611e0c records
-zeus/evidence -> 59933e6 docs/evidence
+zeus/evidence -> 946c5c4 docs/evidence
 main -> 73f6422 web/architecture.html
 main -> 73f6422 web/architecture.svg
 zeus/landing -> 74a0b97 web/index.html
