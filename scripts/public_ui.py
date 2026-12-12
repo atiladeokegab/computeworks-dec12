@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from collections import defaultdict, deque
 from http import HTTPStatus
 from pathlib import Path
@@ -65,7 +66,31 @@ def live_run(submit: bool, cwd: Path) -> tuple[int, dict]:
     return proc.returncode, ui._enrich_records(payload, "paidmodel", cwd=cwd)
 
 
+RPC_URL = os.environ.get("INTENTLOCK_RPC_URL") or os.environ.get("INTENTLOCK_RPC")
+RPC_READS = {"getTransaction", "getAccountInfo", "getSignatureStatuses", "getBalance", "getSlot", "getBlockTime", "getHealth"}
+
+
 class PublicHandler(ui.DemoHandler):
+    def do_POST(self):  # noqa: N802
+        """POST /rpc: read-only JSON-RPC to the harness's chain, so verify.html?rpc=/rpc works when it is our own validator."""
+        if not allowed(self.client_address[0]):
+            return self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "slow down"})
+        if urlparse(self.path).path != "/rpc" or not RPC_URL:
+            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            body = json.loads(self.rfile.read(min(n, 16384)))
+        except json.JSONDecodeError:
+            return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "bad json"})
+        if not isinstance(body, dict) or body.get("method") not in RPC_READS:
+            return self._send_json(HTTPStatus.FORBIDDEN, {"error": "read-only methods only"})
+        req = urllib.request.Request(RPC_URL, json.dumps(body).encode(), {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return self._send_bytes(HTTPStatus.OK, "application/json", r.read())
+        except OSError:
+            return self._send_json(HTTPStatus.BAD_GATEWAY, {"error": "chain unreachable"})
+
     def log_message(self, format, *args):  # noqa: A002
         sys.stderr.write(f"{time.strftime('%H:%M:%S')} {self.client_address[0]} {self.command} {urlparse(self.path).path}\n")
 
