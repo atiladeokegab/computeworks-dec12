@@ -104,6 +104,8 @@ def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts:
             elif m == "getBlockTime":
                 result = clock[1]
             elif m == "getTransaction":
+                if txs == "miss":   # a recorded-snapshot RPC that has no answer for this lookup
+                    return self.reply(json.dumps({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32000, "message": "not in snapshot"}}).encode(), "application/json")
                 result = (txs or {}).get(req["params"][0])
             self.reply(json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": result}).encode(), "application/json")
 
@@ -209,3 +211,11 @@ def test_pages_copies_are_the_live_pages():
     site = (ROOT / "site" / "verify.html").read_text().replace('<link rel="icon" href="data:,">', "")
     assert site.replace('<a href="index.html">PaidModel home', '<a href="http://136.71.64.250:8080/">PaidModel home') == (ROOT / "web" / "verify.html").read_text()
     assert (ROOT / "site" / "attest.html").read_text() == (ROOT / "web" / "attest.html").read_text()
+
+
+@needs_chrome
+def test_an_rpc_with_no_answer_is_named_as_such_and_fails(tmp_path):
+    # after 18:30 the box's /rpc answers from a recorded snapshot; a miss is "no answer", never "could not reach" or a pass
+    page, _ = run_page(tmp_path, LOG.read_text(), f"rpc=/rpc&signer={SEALED}&run={RUN}", txs="miss")
+    assert "checks failed" in page["first"] and "no answer from /rpc for this record (not in snapshot): not checked, so not passed" in page["first"], page
+    assert "could not reach" not in page["first"], page

@@ -226,7 +226,7 @@ async function verifyAll(records, { signer, run }) {
   for (const rec of records) {
     const body = JSON.parse(rec.record_canonical), r = { body, checks: [], tx: rec.solana && rec.solana.tx };
     recs.push(r); sink = r.checks;
-    try { await verify(rec, keyChecks); } catch (e) { row("on chain", false, `could not reach ${RPC}: ${e.message}`); }
+    try { await verify(rec, keyChecks); } catch (e) { row("on chain", false, `no answer from ${RPC} for this record (${e.message}): not checked, so not passed`); }
     row("chain", body.prev_sha256 === prev, "names the record before it"); prev = rec.sha256;
     row("signer", rec.signer === signer, `signed by ${rec.signer}, expected ${signer || "not given"}`);
     row("run", body.run_id === run && body.seq === recs.length, `record ${recs.length} of run ${run || "not given"}`);
@@ -273,7 +273,7 @@ async function verify(rec, keyChecks) {
   if (tx) {
     const msg = t && t.transaction.message;
     const meta = t && t.meta, done = !!meta && "err" in meta;   // success must be explicit, never assumed
-    all &= row("on-chain tx", done && meta.err === null, !t ? "not found" : !done ? "no execution metadata" : meta.err ? "failed: " + JSON.stringify(meta.err) : "confirmed, executed without error");
+    all &= row("on-chain tx", done && meta.err === null, !t ? `not found at ${RPC}` : !done ? "no execution metadata" : meta.err ? "failed: " + JSON.stringify(meta.err) : "confirmed, executed without error");
     const memos = msg ? msg.instructions.filter(i => i.program === "spl-memo").map(i => i.parsed) : [];
     all &= row("on-chain memo", memos.includes(PREFIX + digest), "tx " + tx);
     all &= row("on-chain signer", !!msg && msg.accountKeys[0].pubkey === rec.signer, "fee payer " + (msg ? msg.accountKeys[0].pubkey : "none"));
