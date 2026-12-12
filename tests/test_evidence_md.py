@@ -28,6 +28,11 @@ def test_local_validator_log_is_labelled_and_leaves_the_devnet_slot(tmp_path):
     assert '<a href="20261212T133900Z-paidmodel-dd0a8f.jsonl">' in page and "<blockquote><strong>DEVNET SLOT (pending):</strong>" in page
 
 
+def test_a_payment_without_legs_still_renders():
+    r = {"decision": "blocked", "payment": {"lamports": 10000000, "to": "7pdz"}}
+    assert ev.legs(r) == "refused, not transferred: 10,000,000 lamports to 7pdz"
+
+
 def test_a_note_goes_under_the_label(tmp_path):
     ev.main([str(LOG), "--out", str(tmp_path), "--note", "txs were pruned"])
     assert "not devnet: devnet faucets" in (tmp_path / "SOLANA.md").read_text().split("> **Note:** txs were pruned")[0]

@@ -46,7 +46,8 @@ def legs(r: dict) -> str:
     if not p:
         return "none (memo only)"
     moved = "paid" if r["decision"] == "allowed" else "refused, not transferred"
-    return f"{moved}: " + "; ".join(f"{l['role']} {l['lamports']:,} lamports to {l['to']}" for l in p.get("legs") or [p])
+    return f"{moved}: " + "; ".join(" ".join(filter(None, [l.get("role"), f"{l['lamports']:,} lamports to {l['to']}"]))
+                                  for l in p.get("legs") or [p])
 
 
 def table(rows: list[dict], devnet: bool) -> list[list[str]]:
@@ -77,6 +78,11 @@ def md(rows, log, dev_rows, dev_log, note: str | None = None) -> str:
              f"Every decision the harness made is signed by `{rows[0]['_rec']['signer']}` and recorded on chain: an allowed "
              "payment is one transaction carrying the three transfer legs and the record's hash as a memo; a refusal is a "
              "memo-only transaction (nothing transferred). Log: " + f"[`{log.as_posix()}`]({log.name}).", ""]
+    att = rows[0].get("attestation") or {}
+    if att.get("label"):
+        lines += [f"Signer attestation ({att.get('mode')}): {att['label']}"
+                  + (f"; AttestedSignerAccount `{att['attested_signer_pda']}`, verifier program `{att.get('verifier_program')}`"
+                     if att.get("attested_signer_pda") else "") + ".", ""]
     if pp:
         lines += ["## Model passport", "",
                   f"- model `{pp['model_id']}`, owner `{pp['owner']}`, passport sha256 `{pp['sha256']}`",
