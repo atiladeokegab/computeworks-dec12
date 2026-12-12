@@ -1,3 +1,5 @@
+![PaidModel. Pay for the model you asked for.](docs/assets/banner.png)
+
 # PaidModel
 
 **Your agent only pays for the model it was sold.**
