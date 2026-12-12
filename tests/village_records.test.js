@@ -28,3 +28,13 @@ test("the live trace 849fb8 reads into story beats and a harness-off run", () =>
   assert.ok(T.beats.filter(b => b.kind === "paid").every(b => b.provider === "honest" && b.rec.solana.tx));
   assert.deepStrictEqual(T.off.filter(b => b.kind === "paid").map(b => b.provider), ["premium", "honest", "honest", "honest", "sibling", "sibling", "sibling", "q4", "q4", "q4"]);
 });
+test("the sealed-key trace 704707 has the real sneaky beat: paid once, then caught", () => {
+  const T = parseTrace(JSON.parse(fs.readFileSync(path.join(__dirname, "../web/traces/paidmodel-sealed-20261212T140608Z-paidmodel-704707-src-devin2-chain-bf673f8.json"), "utf8")));
+  assert.strictEqual(T.run, "20261212T140608Z-paidmodel-704707");
+  const sn = T.beats.filter(b => b.provider === "sneaky").map(b => b.kind);
+  assert.deepStrictEqual(sn, ["paid", "spot_failed", "spot_failed", "spot_failed"]);
+  assert.strictEqual(T.beats.find(b => b.provider === "sneaky" && b.kind === "paid").c.spot_check.passed, false);
+  const caught = new Set(T.beats.filter(b => b.kind === "refused" || b.kind === "spot_failed").map(b => b.provider));
+  const refusedCalls = T.beats.filter(b => (b.kind === "refused" || b.kind === "spot_failed") && b.c.decision !== "allowed").length;
+  assert.deepStrictEqual([caught.size, refusedCalls], [3, 8]);
+});
