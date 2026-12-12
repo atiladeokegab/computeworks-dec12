@@ -72,6 +72,36 @@ def load_key(path: Path = KEY) -> Keypair:
     return Keypair.from_bytes(bytes(json.loads(path.read_text())))
 
 
+class RemoteSigner:
+    """A key held on the sealed machine (INTENTLOCK_SIGNER_URL): GET /pubkey, POST /sign {message_b64} -> {signature}.
+    It answers the two calls the harness makes of a Keypair; a signature that does not verify is refused."""
+
+    def __init__(self, url: str):
+        self.url = url.rstrip("/")
+        self._pubkey = Pubkey.from_string(self._call("/pubkey")["pubkey"])
+
+    def _call(self, path: str, body: dict | None = None) -> dict:
+        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode() if body else None,
+                                     headers={"content-type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+
+    def pubkey(self) -> Pubkey:
+        return self._pubkey
+
+    def sign_message(self, data: bytes) -> Signature:
+        sig = Signature.from_string(self._call("/sign", {"message_b64": base64.b64encode(data).decode()})["signature"])
+        if not sig.verify(self._pubkey, data):
+            raise RuntimeError(f"the signer at {self.url} returned a signature that does not verify")
+        return sig
+
+
+def signer(path: Path = KEY):
+    """The harness's signing key: the sealed machine's when INTENTLOCK_SIGNER_URL is set, else the local key file."""
+    url = os.environ.get("INTENTLOCK_SIGNER_URL")
+    return RemoteSigner(url) if url else load_key(path)
+
+
 def sign(body: dict, kp: Keypair) -> dict:
     text = canonical(body)
     return {"record_canonical": text, "sha256": sha(text), "signer": str(kp.pubkey()),
@@ -80,7 +110,8 @@ def sign(body: dict, kp: Keypair) -> dict:
 
 def memo_tx(record: dict, kp: Keypair, blockhash: str, prefix: str = PREFIX) -> Transaction:
     ix = Instruction(MEMO, (prefix + record["sha256"]).encode(), [AccountMeta(kp.pubkey(), True, True)])
-    return Transaction([kp], Message([ix], kp.pubkey()), Hash.from_string(blockhash))
+    msg = Message.new_with_blockhash([ix], kp.pubkey(), Hash.from_string(blockhash))
+    return Transaction.populate(msg, [kp.sign_message(bytes(msg))])   # any signer: a Keypair or the sealed machine
 
 
 def post(record: dict, kp: Keypair, call=rpc, wait_s: float = 30, prefix: str = PREFIX) -> dict:
@@ -208,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("log", type=Path)
     a = ap.parse_args(argv)
     if a.cmd == "address":
-        kp = load_key()
+        kp = signer()
         print(f"{kp.pubkey()}  balance {rpc('getBalance', [str(kp.pubkey())])['value'] / 1e9} SOL (devnet)")
         return 0
     checks = verify([json.loads(l) for l in a.log.read_text().splitlines() if l.strip()])

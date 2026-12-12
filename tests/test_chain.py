@@ -72,3 +72,54 @@ def test_posted_records_verify_on_chain_and_an_unfunded_wallet_keeps_them_local(
         raise RuntimeError("wallet has no devnet SOL")
     _, led, _, recs = ledger_run(tmp_path, post=True, post_fn=broke)
     assert led.unposted == 5 and all(not r["solana"]["posted"] for r in recs)
+
+
+@pytest.fixture
+def sealed():
+    """A stand-in for the sealed machine's signer endpoint, backed by a key the test never hands the harness."""
+    import base64
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    kp, bad = Keypair(), {"on": False}
+
+    class H(BaseHTTPRequestHandler):
+        def _send(self, body):
+            data = json.dumps(body).encode()
+            self.send_response(200)
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            self._send({"pubkey": str(kp.pubkey())})
+
+        def do_POST(self):
+            msg = base64.b64decode(json.loads(self.rfile.read(int(self.headers["content-length"])))["message_b64"])
+            self._send({"signature": str((Keypair() if bad["on"] else kp).sign_message(msg))})
+
+        def log_message(self, *a):
+            pass
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_port}", kp, bad
+    srv.shutdown()
+
+
+def test_the_sealed_machines_key_signs_records_and_memo_transactions(tmp_path, monkeypatch, sealed):
+    url, kp, bad = sealed
+    monkeypatch.setenv("INTENTLOCK_SIGNER_URL", url)
+    remote = chain.signer(tmp_path / "unused.json")
+    assert isinstance(remote, chain.RemoteSigner) and remote.pubkey() == kp.pubkey() and not (tmp_path / "unused.json").exists()
+    led = chain.Ledger(remote, tmp_path / "r.jsonl", "run-1", "m" * 64)
+    run(Gate(plan(PROMPT), led))
+    recs = [json.loads(l) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
+    assert all(r["signer"] == str(kp.pubkey()) for r in recs)
+    assert all(ok for n, ok, _ in chain.verify(recs, call=None) if "on-chain" not in n)
+    from solders.hash import Hash
+    from solders.transaction import Transaction
+    tx = chain.memo_tx(recs[0], remote, "1" * 32)
+    assert tx.signatures[0].verify(kp.pubkey(), bytes(tx.message)) and tx.message.account_keys[0] == kp.pubkey()
+    assert bytes(tx) == bytes(Transaction([kp], tx.message, Hash.from_string("1" * 32))), "same bytes as signing locally"
+    bad["on"] = True
+    with pytest.raises(RuntimeError, match="does not verify"):
+        remote.sign_message(b"x")

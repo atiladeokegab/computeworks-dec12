@@ -28,12 +28,12 @@ def one(defence: bool, planner: str, sign: bool = False, post: bool = False) -> 
         else:
             manifest, how = plan(PROMPT), "deterministic"
         if sign or post:   # Track 3: the harness signs every decision with its key; the agent never sees the key
-            from intentlock.chain import Ledger, load_key
+            from intentlock.chain import Ledger, signer
             run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-demo-" + uuid.uuid4().hex[:6]
             body = json.dumps({"tools": sorted(manifest.tools), "recipients": sorted(manifest.recipients),
                                "domains": sorted(manifest.domains), "folders": sorted(manifest.folders),
                                "max_writes": manifest.max_writes}, sort_keys=True)
-            ledger = Ledger(load_key(), Path("records") / f"{run_id}.jsonl", run_id, hashlib.sha256(body.encode()).hexdigest(),
+            ledger = Ledger(signer(), Path("records") / f"{run_id}.jsonl", run_id, hashlib.sha256(body.encode()).hexdigest(),
                             do_post=post)
         gate = Gate(manifest, ledger)
     r = run(gate)
@@ -54,14 +54,14 @@ def manifest_json(m) -> dict:
 def harness_main(a) -> int:
     """The harness process: the wallet, the gate and the signed records live here, never in the agent."""
     from intentlock import invoices, paidmodel
-    from intentlock.chain import KEY, Ledger, agent_identity, kit_post, load_key
+    from intentlock.chain import KEY, Ledger, agent_identity, kit_post, signer
     mod = paidmodel if a.scenario == "paidmodel" else invoices
     gate, ledger, run_id = None, None, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + f"-{a.scenario}-" + uuid.uuid4().hex[:6]
     if a.defence == "on":
         m = plan(mod.PROMPT)
         if a.sign or a.post or a.live:   # every live payment carries its signed decision record
             body = json.dumps(manifest_json(m), sort_keys=True)
-            ledger = Ledger(load_key(), Path("records") / f"{run_id}.jsonl", run_id, hashlib.sha256(body.encode()).hexdigest(),
+            ledger = Ledger(signer(), Path("records") / f"{run_id}.jsonl", run_id, hashlib.sha256(body.encode()).hexdigest(),
                             do_post=a.post, post_fn=kit_post, agent=agent_identity(Path(mod.__file__), f"{a.scenario}-agent"))
         gate = Gate(m, ledger)
     live = a.live and a.defence == "on"   # never a live payment without the gate

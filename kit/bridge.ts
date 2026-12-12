@@ -1,7 +1,7 @@
 // IntentLock's harness-side bridge to ComputeWorks_SolanaKit (vendored in ./vendor at ccee555, MIT / Apache-2.0).
 // Only the harness runs this: it reads the wallet from INTENTLOCK_KEY, which the agent process never has.
 // stdin: one JSON request; stdout: one JSON reply. Ops: address, pay, memo, inspect.
-import { address, appendTransactionMessageInstruction, getBase64Encoder } from '@solana/kit';
+import { address, appendTransactionMessageInstruction, getBase58Encoder, getBase64Encoder, type TransactionPartialSigner } from '@solana/kit';
 import { getAddMemoInstruction } from '@solana-program/memo';
 import { getTransferSolInstruction } from '@solana-program/system';
 import { readFileSync } from 'node:fs';
@@ -23,13 +23,31 @@ const SYSTEM_PROGRAM = address('11111111111111111111111111111111');
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 const replacer = (_k: string, v: unknown) => (typeof v === 'bigint' ? v.toString() : v);
 
+// The sealed machine's key (INTENTLOCK_SIGNER_URL): GET /pubkey, POST /sign {message_b64} -> {signature}, base58.
+async function remoteSigner(url: string): Promise<TransactionPartialSigner> {
+  const call = async (path: string, body?: unknown) => {
+    const r = await fetch(url.replace(/\/$/, '') + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body) } : {});
+    if (!r.ok) throw new Error(`signer ${path}: HTTP ${r.status}`);
+    return r.json();
+  };
+  const signer = address((await call('/pubkey')).pubkey);
+  return {
+    address: signer,
+    signTransactions: (txs) => Promise.all(txs.map(async (tx) => {
+      const { signature } = await call('/sign', { message_b64: Buffer.from(tx.messageBytes).toString('base64') });
+      return Object.freeze({ [signer]: getBase58Encoder().encode(signature) as never });
+    })),
+  };
+}
+
 async function main(): Promise<unknown> {
   const req = JSON.parse(readFileSync(0, 'utf8'));
   const rpc = createRpc(RPC_URL);
   if (req.op === 'inspect') return inspectTransaction(rpc, req.tx);
   const keyPath = process.env.INTENTLOCK_KEY;
-  if (!keyPath) throw new Error('INTENTLOCK_KEY is not set: only the harness holds the wallet');
-  const signer = await loadKeypairFile(keyPath);
+  if (!keyPath && !process.env.INTENTLOCK_SIGNER_URL) throw new Error('INTENTLOCK_KEY is not set: only the harness holds the wallet');
+  const signer = process.env.INTENTLOCK_SIGNER_URL ? await remoteSigner(process.env.INTENTLOCK_SIGNER_URL) : await loadKeypairFile(keyPath!);
   if (req.op === 'address') return { address: signer.address, lamports: (await getSolBalance(rpc, signer.address)) };
   // A payment carries its decision record's hash as a memo in the same transaction, so the transfer and the signed
   // decision that allowed it land (or fail) together; the memo lists the signer, so the Memo program logs who approved it.
