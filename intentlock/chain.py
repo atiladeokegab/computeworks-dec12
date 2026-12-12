@@ -279,7 +279,10 @@ def verify(records: list[dict], call=rpc, signer: str | None = None, run_id: str
         if (att := body.get("attestation") or {}).get("mode") == "tdx":
             out.append((f"{n} attested signer", *enclave.check_registered(r["signer"], att, call)))
         elif att.get("attested_signer_pda") and call:   # the label comes from the chain, not the record: an enrolled key says so
-            ok, detail = enclave.check_registered(r["signer"], att, call)
+            try:
+                ok, detail = enclave.check_registered(r["signer"], att, call)
+            except (RuntimeError, KeyError, TypeError, ValueError) as e:   # informational row: an odd answer means software
+                ok, detail = False, f"no AttestedSignerAccount read ({e.__class__.__name__})"
             out.append((f"{n} signing key", True, ("Intel TDX attested signer (the record said software): " if ok else "software key: ") + detail))
         sol = r.get("solana") or {}
         if not sol.get("tx"):
