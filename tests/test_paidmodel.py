@@ -21,7 +21,7 @@ def fake_verify(endpoint, evidence):
     verdict, code = VERDICTS[name]
     evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}, "evidence": {"queries": 4, "mismatched_probes": 0}}))
     return {"verdict": verdict, "exit_code": code, "p_value": 0.9 if code == 0 else 0.001, "queries": 4,
-            "evidence_sha256": "e" * 64, "run_id": "mp-1", "commit": "abc", "evidence_path": str(evidence)}
+            "evidence_sha256": "e" * 64, "run_id": "mp-1", "commit": "abc", "evidence_path": str(evidence), "probe_set_sha256": "p" * 64}
 
 
 def pin(monkeypatch, tmp_path):
@@ -71,7 +71,7 @@ def test_the_honest_provider_is_paid_and_the_swapped_ones_are_refused_with_their
     bodies = [json.loads(r["record_canonical"]) for r in recs]
     refused = [b for b in bodies if b["decision"] == "blocked"]
     assert [b["verification"]["verdict"] for b in refused] == ["substituted", "substituted"]
-    assert all(b["verification"]["evidence_sha256"] == "e" * 64 for b in refused)
+    assert all(b["verification"]["evidence_sha256"] == "e" * 64 and b["verification"]["probe_set_sha256"] == "p" * 64 for b in refused)
     local = [r for r in recs if not (r.get('solana') or {}).get('tx')]
     assert all(ok for n, ok, _ in chain.verify(local, call=None, signer=recs[0]["signer"], run_id="run")
                if 'on-chain' not in n and not n.endswith((" chain", " run")))

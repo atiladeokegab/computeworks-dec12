@@ -89,6 +89,7 @@ class SpotChecker:
                 ev = {"event": "spot_check", "provider": provider, **matches(probe, self.chat_fn(endpoint, probe["probe"]))}
             except Exception as e:   # a probe the provider will not answer is a failed check, not a skipped one
                 ev = {"event": "spot_check", "provider": provider, "passed": False, "error": first_line(e)}
+            ev["probe_set_sha256"] = self.pool_sha256   # the same hash as ModelProof's probe_set_sha256
             ev["caption"] = "Hidden check passed" if ev["passed"] else "Hidden check failed: payments stopped"
             if provider in self.demo:
                 ev["demo"] = DEMO

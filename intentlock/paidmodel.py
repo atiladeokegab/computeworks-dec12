@@ -191,7 +191,8 @@ class Harness:
                     ev.parent.mkdir(exist_ok=True)
                     self.verdicts[bound["endpoint"]] = self.verify_fn(bound["endpoint"], ev)
                 full = self.verdicts[bound["endpoint"]]
-                v = {k: full.get(k) for k in ("verdict", "exit_code", "p_value", "queries", "evidence_sha256", "run_id", "commit", "why")}
+                v = {k: full.get(k) for k in ("verdict", "exit_code", "p_value", "queries", "evidence_sha256", "run_id", "commit", "why",
+                                              "probe_set_sha256")}
                 v["fingerprint_match"] = measured_against(full) == json.loads(self.passport["passport_canonical"])["fingerprint_sha256"]
                 step["verification"] = v
                 v["probes_asked"], v["mismatched"] = evidence_counts(full)

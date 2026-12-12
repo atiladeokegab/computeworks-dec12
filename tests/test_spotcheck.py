@@ -138,5 +138,5 @@ def test_a_passed_hidden_check_is_a_signed_record_too(monkeypatch, tmp_path):
     bodies = [json.loads(json.loads(l)["record_canonical"]) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
     spot = [b for b in bodies if b["tool"] == "spot_check"]
     assert len(spot) == 1 and spot[0]["decision"] == "allowed" and spot[0]["spot_check"]["passed"]
-    assert {"matched_prefix", "ref_tokens", "max_logprob_diff"} <= set(spot[0]["spot_check"]) and h.steps[-1]["spot_check"]["record"]
+    assert {"matched_prefix", "ref_tokens", "max_logprob_diff", "probe_set_sha256"} <= set(spot[0]["spot_check"]) and h.steps[-1]["spot_check"]["record"]
     assert [b["seq"] for b in bodies] == list(range(1, len(bodies) + 1))
