@@ -179,7 +179,7 @@
       <p class="abs t-lead" style="left:1180px;top:820px;width:620px;color:var(--ours)">→ still the real model</p>
     </div>
     <div id="c-p4" style="opacity:0">
-      <div class="shot" style="width:1000px;height:169px;position:absolute;left:120px;top:450px"><img src="img/verify.png" alt="" style="width:1600px;transform:translate(-300px,-331px)"></div>
+      <div class="shot" style="width:1000px;height:178px;position:absolute;left:120px;top:450px"><img src="img/verify.png" alt="" style="width:1600px;transform:translate(-300px,-331px)"></div>
       <p class="abs mono" style="left:1180px;top:450px;color:var(--muted)">4 of 6</p>
       <p class="abs t-h3" style="left:1180px;top:490px;width:620px">Sealed signer</p>
       <p class="abs t-body" style="left:1180px;top:580px;width:620px;color:var(--body)">A key born in an Intel TDX VM signs every decision. The agent holds no key.</p>
@@ -199,10 +199,10 @@
       <p class="abs mono" style="left:1180px;top:450px;color:var(--muted)">6 of 6</p>
       <p class="abs t-h3" style="left:1180px;top:490px;width:620px">Verify</p>
       <p class="abs t-body" style="left:1180px;top:580px;width:620px;color:var(--body)">Every hash, signature, chain link and transaction, re-checked in the browser.</p>
-      <p class="abs mono" style="left:1180px;top:700px;width:620px;color:var(--ink)">179 of 179 checks · verify --offline rebuilds each tx from its signed bytes</p>
+      <p class="abs mono" style="left:1180px;top:700px;width:620px;color:var(--ink)">179 of 179 checks · tamper one byte and it fails</p>
       <p class="abs t-lead" style="left:1180px;top:820px;width:620px;color:var(--ours)">→ nothing taken on trust</p>
     </div>
-    <p class="src">Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet. IntentLock: intentlock/ gate, decisions signed and chained; memo intentlock:v1:&lt;sha256&gt;. ModelProof: 16-probe private pool, probe_set_sha256 d1657dc2…, hashed inside the TD for the v2 quote (offline/SECURITY.md; not sealed from our own root); 64/64 from Hermes run 791bdd. Spot checks: intentlock/spotcheck.py, q = 0.25, probation 2 calls; 95.8% within 11 calls is modelled (0.75^11 = 4.2%). Sealed signer: AttestedSignerAccount 9arXR… on our own validator; official devnet verifier tx 51Hc8NEqXAK4…qo7tr issue_tdx_challenge success; the official consumer refuses it until the organisers add a TDX policy. Verify: verifyjs 99ce5d3; offline f459ec2.</p>
+    <p class="src">Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet. IntentLock: intentlock/ gate, decisions signed and chained; memo intentlock:v1:&lt;sha256&gt;. ModelProof: 16-probe private pool, probe_set_sha256 d1657dc2…, hashed inside the TD for the v2 quote (offline/SECURITY.md; not sealed from our own root); 64/64 from Hermes run 791bdd. Spot checks: intentlock/spotcheck.py, q = 0.25, probation 2 calls; 95.8% within 11 calls is modelled (0.75^11 = 4.2%). Sealed signer: AttestedSignerAccount 9arXR… on our own validator; official devnet verifier tx 51Hc8NEqXAK4…qo7tr issue_tdx_challenge success; the official consumer refuses it until the organisers add a TDX policy. Verify: verifyjs 99ce5d3 (deploy/tests/test_verify_html.py: a tampered record fails).</p>
   </section>
 
   <!-- 4 · LOGOS · Happy path, real -->
