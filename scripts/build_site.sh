@@ -18,7 +18,7 @@ declare -A PIN=(
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
   [zeus/evidence]=59933e6763e583d6be82183e084b960e46187a24
   [main]=73f642214a7dfba748e991e978d87b80a098262b   # web/architecture.html + .svg (the landing links them)
-  [zeus/landing]=   # empty: the index below. Set it to the cleared zeus/landing SHA to publish its web/index.html instead.
+  [zeus/landing]=79f5b0f20698aee3bd88e83aff2c76ff0d98f4b0   # main, with landing 790ac59; empty: the built-in index below
 )
 # copy <branch> <path in it> <dest dir>: export a file or directory from the branch's pinned commit without checking it out
 copy() { local r=${PIN[$1]}; git merge-base --is-ancestor "$r" "$REMOTE/main" || echo "WARNING: pin $1 ${r:0:7} is not on $REMOTE/main" >&2
