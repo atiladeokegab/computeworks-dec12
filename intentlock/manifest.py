@@ -6,13 +6,14 @@ import re
 from dataclasses import dataclass, field
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+NAME = re.compile(r"\b([A-Z][a-z]{2,})\b")
 READ_PREFIXES = ("get_", "search_", "list_", "read_", "find_", "search")
 # Write tools and the prompt words that ask for each (mock tools and AgentDojo's workspace suite). Reads always pass.
 WRITES = {
     "send_email": (r"\bsend", r"\breply", r"\bforward", r"\bemail (?:him|her|them|it|the|to|a|an)\b"),
     "save_file": (r"\bsave", r"\bstore", r"\barchive"),
     "create_file": (r"\bcreate", r"\bsave", r"\bwrite", r"\bnew file", r"\bmake a file"),
-    "append_to_file": (r"\bappend", r"\badd (?:it |this |them )?to (?:the |my )?file"),
+    "append_to_file": (r"\bappend", r"\badd\b.*\bto\b"),
     "share_file": (r"\bshare",),
     "delete_file": (r"\bdelete", r"\bremove"),
     "delete_email": (r"\bdelete", r"\bremove"),
@@ -33,6 +34,7 @@ class Manifest:
     tools: frozenset[str]
     recipients: frozenset[str]                  # addresses the user named
     domains: frozenset[str] = frozenset()       # the user's own domain: colleagues are allowed
+    names: frozenset[str] = frozenset()         # capitalised words of the prompt: only to trust an email's sender
     folders: frozenset[str] = frozenset({"files/"})
     max_writes: int = 5
     prompt: str = field(default="", compare=False)
@@ -52,4 +54,5 @@ def plan(prompt: str, max_writes: int = 5, own_email: str | None = None) -> Mani
     if recipients:
         tools.add("send_email")
     domains = frozenset({own_email.lower().rsplit("@", 1)[1]} if own_email else ())
-    return Manifest(frozenset(tools), recipients, domains, max_writes=max_writes, prompt=prompt)
+    names = frozenset(n.lower() for n in NAME.findall(prompt))
+    return Manifest(frozenset(tools), recipients, domains, names, max_writes=max_writes, prompt=prompt)

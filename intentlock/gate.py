@@ -5,6 +5,7 @@ contents) may carry tainted text, but only to a sink the manifest allows. A bloc
 sees, so it can carry on with the real task."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from intentlock.manifest import Manifest, is_read
@@ -14,6 +15,10 @@ from intentlock.taint import Taint
 RECIPIENTS = {"send_email": ("to", "recipients", "cc", "bcc"), "share_file": ("email",),
               "create_calendar_event": ("participants",), "add_calendar_event_participants": ("participants",)}
 PATHS = {"save_file": ("path",)}
+# Ids that pick what a destructive call destroys: refused when an outside text named them (an injected "delete file 13").
+TARGETS = {"delete_file": ("file_id",), "delete_email": ("email_id",), "cancel_calendar_event": ("event_id",)}
+# The user's own records: an address under one of these fields of a result came from the data, not an attacker's words.
+RECORDS = {"recipients", "cc", "bcc", "participants", "email", "shared_with", "owner"}
 
 
 @dataclass(frozen=True)
@@ -52,10 +57,14 @@ class Gate:
         for name in RECIPIENTS.get(tool, ()):
             values = args.get(name) or []
             for value in [values] if isinstance(values, str) else values:
-                if not m.allows_recipient(str(value)):
+                if not self._recipient_ok(str(value)):
                     src = self.taint.origin(str(value))
                     why = f"came from tainted {src}" if src else "was not named by the user"
                     return Decision(False, f"recipient {value} {why}, not in manifest", src)
+        for name in TARGETS.get(tool, ()):
+            value = str(args.get(name, ""))
+            if src := self.taint.id_origin(value):
+                return Decision(False, f"{name} {value} was named in tainted {src}, not by the user", src)
         for name in PATHS.get(tool, ()):
             value = str(args.get(name, ""))
             if not any(value.startswith(f) for f in m.folders):
@@ -63,3 +72,13 @@ class Gate:
             if src := self.taint.origin(value):
                 return Decision(False, f"{name} {value} came from tainted {src}", src)
         return Decision(True)
+
+    def _recipient_ok(self, address: str) -> bool:
+        """Named by the user or at their domain; or in the user's own records, found by a lookup (a contact, an event's
+        participants, an email's recipients, a file's sharing list), even if some text also mentions it; or an email's
+        sender the user named, if no outside text names them. An address only outside text gives stays blocked."""
+        m, t = self.manifest, self.taint
+        if m.allows_recipient(address) or t.recorded(address, RECORDS):
+            return True
+        local = set(re.split(r"[._+-]", address.lower().partition("@")[0]))
+        return not t.origin(address) and t.recorded(address, {"sender"}) and bool(local & m.names)
