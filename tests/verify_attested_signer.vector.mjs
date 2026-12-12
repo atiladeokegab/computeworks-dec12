@@ -37,6 +37,24 @@ const claim = { mode: "tdx", attested_signer_pda: PDA, label: "Intel TDX: key bo
   }
   k = await attestedKey(SOFT, chain(), VERIFIER, b58);
   assert(k.state === "none" && !keyLabel(k).includes(claim.label), "software key labelled from the lookup, not the record");
+  // the window is judged at the record's own tx: a key expired now still passed for a record signed inside it
+  const past = { slot: 300000, time: expiresUnix + 86400 };
+  k = await attestedKey(SEALED, chain(past), VERIFIER, b58);
+  assert(k.state === "none" && k.why.includes("not live now"), "now past expiry, no tx: not live");
+  const read = await readKey(SEALED, chain(past), VERIFIER, b58);
+  assert(read.state === "tdx" && !("slot" in read), "the account read itself has no clock");
+  k = keyAt(read, { slot: 2500, time: expiresUnix - 86400 });
+  assert(k.state === "tdx" && tdxClaim(claim, k)[0] && tdxClaim(claim, k)[1].includes("its tx slot 2500"), "signed inside the window: passes after expiry");
+  for (const [name, at] of [["tx after expiry slot", { slot: 218149, time: expiresUnix - 1 }], ["tx after expiry time", { slot: 2500, time: expiresUnix }], ["tx before enrolment", { slot: 2147, time: expiresUnix - 86400 }]]) {
+    k = keyAt(read, at);
+    assert(k.state === "none" && k.why.includes("when this record was signed") && !tdxClaim(claim, k)[0], name);
+  }
+  assert(keyAt(read, { slot: 2500, time: null }).state === "unverified", "tx with no block time: unverified");
+  const revoked = Uint8Array.from(raw); revoked.fill(0, 137, 145);
+  k = await readKey(SEALED, chain({ account: { ...acc, data: [btoa(String.fromCharCode(...revoked)), "base64"] } }), VERIFIER, b58);
+  assert(k.state === "none" && k.why.includes("revoked") && keyAt(k, { slot: 2500, time: expiresUnix - 86400 }).state === "none", "revoked: fails even at a tx inside the window");
+  k = await readKey(SEALED, chain({ at: "11111111111111111111111111111111" }), VERIFIER, b58);
+  assert(k.state === "none" && keyAt(k, { slot: 2500, time: expiresUnix - 86400 }).state === "none", "closed account: fails at any clock");
   const sealedKey = { tdx: true }, none = { mode: "none" };
   assert(staleNote(sealedKey, none, SEALED, "20261212T142132Z-paidmodel-c3c9b3").startsWith("This run's own 'no enclave' field is a stale label") && staleNote(sealedKey, none, SEALED, "20261212T142132Z-paidmodel-c3c9b3").includes("signed by 4DoTEm…"), "before 14:59Z: stale label");
   assert(staleNote(sealedKey, none, SEALED, "20261212T150102Z-paidmodel-abcdef") === "The chain lookup at run time did not confirm the enrolment; the signer check above is the current answer.", "after 14:59Z: not called stale");

@@ -1,5 +1,6 @@
 """web/verify.html's pure-JS crypto fallback: the vendored libs are the inlined ones, and they verify a real run's
 records exactly as WebCrypto does (node runs both)."""
+import base64
 import json
 import re
 import shutil
@@ -74,9 +75,10 @@ RUN = "20261212T140608Z-paidmodel-704707"
 ACCOUNT = re.search(r'const DATA = "([^"]+)"', (ROOT / "tests" / "verify_attested_signer.vector.mjs").read_text()).group(1)
 
 
-def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts: int = 99, then: str = ""):
+def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts: int = 99, then: str = "", clock=(8327, 1797085098), txs=None):
     """Serve verify.html, the records and a fake read-only RPC on 127.0.0.1, drive the page in headless Chrome.
-    The fake RPC answers getAccountInfo with the real 9arXR account for its first live_accounts calls, then with none."""
+    The fake RPC answers getAccountInfo with the real 9arXR account for its first live_accounts calls, then with none;
+    getSlot/getBlockTime with clock (the cluster's now), getTransaction from txs (none by default)."""
     import base64, http.server, threading, time
     calls = {"getAccountInfo": 0}
 
@@ -97,9 +99,11 @@ def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts:
                 else:
                     result = {"value": None}
             elif m == "getSlot":
-                result = 8327
+                result = clock[0]
             elif m == "getBlockTime":
-                result = 1797085098
+                result = clock[1]
+            elif m == "getTransaction":
+                result = (txs or {}).get(req["params"][0])
             self.reply(json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": result}).encode(), "application/json")
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
@@ -182,3 +186,17 @@ def test_presentation_only_links_reachable_pages():
     assert "explorer.solana.com" not in HTML and "127.0.0.1" not in HTML
     assert "/tx.html?" in HTML and 'id="own"' in HTML
     assert '<a href="http://136.71.64.250:8080/">PaidModel home</a>' in HTML   # absolute, so the Pages copy links home too
+
+
+@needs_chrome
+def test_a_run_signed_inside_the_window_still_verifies_after_the_attestation_expires(tmp_path):
+    # the cluster clock is a day past the account's expiry; each record is judged at its own tx's slot and block time
+    ev = json.loads((ROOT / "evidence" / f"{RUN}-transactions.json").read_text())
+    expires_unix = int.from_bytes(base64.b64decode(ACCOUNT)[146:154], "little", signed=True)
+    later = (300000, expires_unix + 86400)
+    page, _ = run_page(tmp_path / "a", LOG.read_text(), f"rpc=/rpc&signer={SEALED}&run={RUN}", clock=later, txs=ev)
+    assert page["first"].startswith("All 15 records verified: 179 of 179 checks passed"), page
+    assert "Signing key: Intel TDX sealed key" in page["first"], page
+    # the same records with no transactions on chain fall back to now, which is past expiry: the TDX claims fail
+    gone, _ = run_page(tmp_path / "b", LOG.read_text(), f"rpc=/rpc&signer={SEALED}&run={RUN}", clock=later)
+    assert "Intel TDX sealed key" not in gone["first"] and "was not live now" in gone["first"], gone

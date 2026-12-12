@@ -150,9 +150,9 @@ async function signerPda(key, program) {   // Solana find_program_address([PDA_S
   }
   throw Error("no PDA");
 }
-// -> { state: "tdx" | "none" | "unverified", pda, why, ... }. Only the canonical PDA for this key is read; an RPC or
-// decode error is "unverified", never a positive result.
-async function attestedKey(signer, rpc, verifier, b58) {
+// -> { state: "tdx" | "none" | "unverified", pda, why, ... }: the account only, no clock. Only the canonical PDA for this key is read;
+// an RPC or decode error is "unverified", never a positive result. A closed account is "none"; a revoked one (expires 0) is "none".
+async function readKey(signer, rpc, verifier, b58) {
   let pda;
   try {
     const key = b58(signer), [addr, bump] = await signerPda(key, b58(verifier));
@@ -165,20 +165,34 @@ async function attestedKey(signer, rpc, verifier, b58) {
     if (h(d.slice(8, 40)) !== h(key)) return { state: "none", pda, why: `${pda} names another key` };
     if (d[40] !== TDX_TYPE) return { state: "none", pda, why: `${pda} is not Intel TDX` };
     const v = new DataView(d.buffer), registered = v.getBigUint64(129, true), expires = v.getBigUint64(137, true), expiresUnix = v.getBigInt64(146, true);
-    const slot = await rpc("getSlot", [{ commitment: "confirmed" }]);
-    const now = Number.isInteger(slot) ? await rpc("getBlockTime", [slot]) : null;
-    if (!Number.isInteger(now)) return { state: "unverified", pda, why: `no cluster clock (slot ${slot}, block time ${now}) to check ${pda}'s expiry against` };
-    if (expires === 0n || BigInt(slot) < registered || BigInt(slot) > expires || now < 0 || BigInt(now) >= expiresUnix)
-      return { state: "none", pda, why: `${pda} is not live: slots ${registered}..${expires} and unix < ${expiresUnix}, cluster slot ${slot} and time ${now}` };
-    return { state: "tdx", pda, registered, expires, expiresUnix, slot, now };
+    if (expires === 0n) return { state: "none", pda, why: `${pda} is revoked (expires slot 0)` };
+    return { state: "tdx", pda, registered, expires, expiresUnix };
   } catch (e) { return { state: "unverified", pda, why: "attestation lookup failed: " + e.message }; }
+}
+async function clockNow(rpc) {   // the cluster's clock now: only for a record with no transaction of its own
+  const slot = await rpc("getSlot", [{ commitment: "confirmed" }]);
+  return { slot, time: Number.isInteger(slot) ? await rpc("getBlockTime", [slot]) : null, now: true };
+}
+// The key must have been enrolled and unexpired when it signed: at = its record's own tx (slot, blockTime), else now.
+function keyAt(k, at) {
+  if (k.state !== "tdx") return k;
+  const { slot, time } = at, when = at.now ? "cluster" : "its tx";
+  if (!Number.isInteger(slot) || !Number.isInteger(time)) return { state: "unverified", pda: k.pda, why: `no clock (${when} slot ${slot}, block time ${time}) to check ${k.pda}'s window against` };
+  if (BigInt(slot) < k.registered || BigInt(slot) > k.expires || time < 0 || BigInt(time) >= k.expiresUnix)
+    return { state: "none", pda: k.pda, why: `${k.pda} was not live ${at.now ? "now" : "when this record was signed"}: slots ${k.registered}..${k.expires} and unix < ${k.expiresUnix}, ${when} slot ${slot} and time ${time}` };
+  return { ...k, slot, now: time, when };
+}
+async function attestedKey(signer, rpc, verifier, b58, at) {
+  const k = await readKey(signer, rpc, verifier, b58);
+  if (k.state !== "tdx") return k;
+  try { return keyAt(k, at || await clockNow(rpc)); } catch (e) { return { state: "unverified", pda: k.pda, why: "attestation lookup failed: " + e.message }; }
 }
 function keyLabel(k) {   // what the banner says about the key: from the lookup only, never the record's own label
   return k.state === "tdx" ? `Intel TDX sealed key (on-chain attestation ${k.pda.slice(0, 5)}..., registered slot ${k.registered}, expires slot ${k.expires})`
        : k.state === "none" ? `not hardware-attested (${k.why})` : `unverified (${k.why})`;
 }
 function tdxClaim(att, k) {   // a record that claims Intel TDX passes only if it names this key's canonical account and that account is live
-  if (k.state === "tdx" && att.attested_signer_pda === k.pda) return [true, `Intel TDX AttestedSignerAccount ${k.pda}, slots ${k.registered}..${k.expires}, cluster slot ${k.slot}`];
+  if (k.state === "tdx" && att.attested_signer_pda === k.pda) return [true, `Intel TDX AttestedSignerAccount ${k.pda}, slots ${k.registered}..${k.expires}, ${k.when} slot ${k.slot}`];
   const named = att.attested_signer_pda !== k.pda ? `names ${att.attested_signer_pda || "no account"}, but this key's account is ${k.pda || "unknown"}` : "";
   return [false, "record claims Intel TDX, but " + [named, k.state === "tdx" ? "" : k.why].filter(Boolean).join("; ")];
 }
@@ -225,7 +239,9 @@ async function verifyAll(records, { signer, run }) {
   const broken = recs.find(r => r.checks.some(c => ["hash", "signature", "chain", "signer", "run"].includes(c.name) && c.state === "fail"));
   let key = { tdx: false, label: "pending: checked on the live demo (this page cannot reach our validator from here)" };
   if (first && (broken || !(passed("signature") && passed("signer")))) key.label = `not shown: record #${(broken || recs[0]).body.seq} did not verify (hash, signature, chain link, signer or run)`;
-  else if (first && !deferred) { const k = await (keyChecks[first.signer] ??= attestedKey(first.signer, rpc, VERIFIER, b58)); key = { tdx: k.state === "tdx", label: keyLabel(k) }; }
+  else if (first && !deferred) { const k = await (keyChecks[first.signer] ??= readKey(first.signer, rpc, VERIFIER, b58));
+    let at = keyChecks["@clock"]; try { at ??= k.state === "tdx" ? await clockNow(rpc) : null; } catch (e) { at = { slot: null, time: null, now: true }; }
+    const kk = at ? keyAt(k, at) : k; key = { tdx: kk.state === "tdx", label: keyLabel(kk) }; }
   render(top, recs, key, first ? first.signer : signer, run || (recs[0] && recs[0].body.run_id));
   // c3c9b3 was signed by the sealed key before the harness read the chain, so its records still say "no enclave"
   document.getElementById("stale").textContent = first ? staleNote(key, att, first.signer, JSON.parse(first.record_canonical).run_id) : "";
@@ -245,13 +261,16 @@ async function verify(rec, keyChecks) {
     see("on chain", "checked on the live demo (own validator): open this run there", liveUrl(rec.signer, body0.run_id));
     return all;
   }
+  const tx = rec.solana && rec.solana.tx;
+  const t = tx ? await rpc("getTransaction", [tx, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]) : null;
+  const at = t ? { slot: t.slot, time: t.blockTime } : null;   // the clock when this record was posted; no tx: now
+  keyChecks["@clock"] ??= at;   // the run's first posted record: the time the banner's key label is judged at
   if (att && att.mode === "tdx") {
-    const [ok, detail] = tdxClaim(att, await (keyChecks[rec.signer] ??= attestedKey(rec.signer, rpc, VERIFIER, b58)));
+    const k = await (keyChecks[rec.signer] ??= readKey(rec.signer, rpc, VERIFIER, b58));
+    const [ok, detail] = tdxClaim(att, k.state === "tdx" ? keyAt(k, at || await clockNow(rpc)) : k);
     all &= row("attested signer", ok, detail);
   }
-  const tx = rec.solana && rec.solana.tx;
   if (tx) {
-    const t = await rpc("getTransaction", [tx, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]);
     const msg = t && t.transaction.message;
     const meta = t && t.meta, done = !!meta && "err" in meta;   // success must be explicit, never assumed
     all &= row("on-chain tx", done && meta.err === null, !t ? "not found" : !done ? "no execution metadata" : meta.err ? "failed: " + JSON.stringify(meta.err) : "confirmed, executed without error");
