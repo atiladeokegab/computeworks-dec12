@@ -1,15 +1,25 @@
 #!/usr/bin/env bash
-# Rebuild site/ (GitHub Pages) from the latest arena, deck and verify page on their own branches.
+# Rebuild site/ (GitHub Pages) from the arena, deck, verify, explorer and evidence at their pinned reviewed commits.
 # Usage: scripts/build_site.sh   (run from anywhere inside this repo; then commit site/ and push zeus/pages)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 REMOTE=${REMOTE:-$(git remote | grep -qx github && echo github || echo origin)}  # 'origin' in Actions
 git fetch -q "$REMOTE"
 
-# Newest of the remote branch and the local branch (a local branch ahead of the remote wins).
-ref() { if git rev-parse -q --verify "$1" >/dev/null && git merge-base --is-ancestor "$REMOTE/$1" "$1"; then echo "$1"; else echo "$REMOTE/$1"; fi; }
-# copy <branch> <path in branch> <dest dir>: export a file or directory from a branch without checking it out
-copy() { local r; r=$(ref "$1"); mkdir -p "$3"; git archive "$r" "$2" | tar -x -C "$3" --strip-components="$(tr -cd / <<<"$2" | wc -c)"; echo "$1 -> $(git rev-parse --short "$r") $2" >> site/SOURCES.txt; }
+# Every source is pinned to a reviewed commit that is on main (lead's rule, 12 Dec 15:01Z): never a branch tip.
+# Change a pin only when the lead names the new reviewed commit.
+declare -A PIN=(
+  [zeus/arena]=38b229291c184a48e10bb982265f8b00c81d41a3
+  [hephaestus/docs]=c53e17441ffd8ef78b64c1b513e6280977642c09
+  [zeus/verifyjs]=af3122853db07e0895ff115fabee9a075795c05f
+  [zeus/explorer]=994aa6e976fbc32799f315c0952b696d2134b676
+  [zeus/attestview]=5356e01ddced9e40ea1c3c618bfcd0f51c62a999
+  [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
+  [zeus/evidence]=f0672fd0baa3679e94a14bf0e9f9d96621a8079f
+)
+# copy <branch> <path in it> <dest dir>: export a file or directory from the branch's pinned commit without checking it out
+copy() { local r=${PIN[$1]}; git merge-base --is-ancestor "$r" "$REMOTE/main" || echo "WARNING: pin $1 ${r:0:7} is not on $REMOTE/main" >&2
+  mkdir -p "$3"; git archive "$r" "$2" | tar -x -C "$3" --strip-components="$(tr -cd / <<<"$2" | wc -c)"; echo "$1 -> ${r:0:7} $2" >> site/SOURCES.txt; }
 
 rm -rf site && mkdir -p site
 : > site/SOURCES.txt

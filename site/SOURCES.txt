@@ -3,6 +3,6 @@ hephaestus/docs -> c53e174 docs/deck
 zeus/verifyjs -> af31228 web/verify.html
 zeus/explorer -> 994aa6e web/tx.html
 zeus/explorer -> 994aa6e web/tx-explorer.js
-zeus/attestview -> 3758228 web/attest.html
-devin2/chain -> 92f4be9 records
-zeus/evidence -> ae3d93a docs/evidence
+zeus/attestview -> 5356e01 web/attest.html
+devin2/chain -> 6611e0c records
+zeus/evidence -> f0672fd docs/evidence

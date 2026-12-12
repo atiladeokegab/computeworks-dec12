@@ -13,7 +13,6 @@
   .verdict { font-size: 1.1rem; padding: .8rem 1rem; border-left: 4px solid #0a7a2f; background: #f3faf5; }
   .verdict.bad { border-color: #b00020; background: #fdf3f4; } .verdict.wait { border-color: #8a6d00; background: #fdf8e8; } .note { color: #555; font-size: 14px; }
   @media (max-width: 600px) { td:first-child { width: 7.5rem; } }
-  td, .verdict { overflow-wrap: anywhere; }   /* long base58 keys and snake_case labels wrap at 390 */
   pre { background: #f4f4f4; padding: .6rem .8rem; white-space: pre-wrap; margin: .4rem 0; }
 </style>
 <h1>Attestation lookup</h1>
@@ -40,7 +39,6 @@ Section 3 takes a real payment from the latest run and checks it against that ac
 <p>The sealed machine signed a statement of exactly which signer code it runs. Intel's keys vouch for the machine.
 The code hashes are the machine's own word, not a measured boot.</p>
 <p class="note">Unlike sections 1 to 4, this section is not read live: it comes from the evidence files in the repository. The command below checks them against the chain.</p>
-<h3>Version 1: the signer code (14:44:22Z)</h3>
 <table>
   <tr><td>quote</td><td>One fresh Intel TDX quote, made inside the sealed machine pm-tdx at 14:44:22Z on 12 Dec 2026</td></tr>
   <tr><td>REPORTDATA</td><td>sha256 of a small JSON statement, <code>evidence/app-binding.json</code></td></tr>
@@ -61,17 +59,6 @@ The code hashes are the machine's own word, not a measured boot.</p>
 <p><b>What it does not prove.</b> The file hashes are reported by software running as root inside the machine. This is not a measured boot of the app: no RTMR was extended. It also says nothing about what runs after that moment.</p>
 <p><b>Check it yourself.</b> It runs 19 checks, including 3 tampered controls that must fail, and exits 0 only if all of them come out right. It needs git and <a href="https://docs.astral.sh/uv/">uv</a>.</p>
 <pre><code id="abcmd"></code></pre>
-
-<h3>Version 2: the secret spot-check prompts (14:50:47Z)</h3>
-<p>The sealed machine hashed the private spot-check probe set itself (16 probes) and bound that hash into a fresh TDX quote,
-made after slot 10100 (<a id="ab-json2">evidence/app-binding-v2.json</a>, <a id="ab-quote2">evidence/app-binding-v2.quote.bin</a>).</p>
-<table>
-  <tr><td>probe_set_sha256</td><td><code>d1657dc2cf7b4aa3b3032a9c4f806e1d001410f9fadcbb0e7a0e903409e6567a</code></td></tr>
-  <tr><td>signed run</td><td>Run <code>20261212T144358Z-paidmodel-808bcb</code> names that same hash in all 3 of its signed spot checks, including #15, where sneaky was caught.</td></tr>
-</table>
-<p><b>What it does not prove.</b> The prompts are secret from the providers, not from us: we have root on the machine. The hash is the machine's own word, not a measured boot.</p>
-<p><b>Check it yourself.</b> 21 checks, exit 0 only if all come out right. Run it in the <code>signer/</code> directory of the clone above:</p>
-<pre><code id="abcmd2"></code></pre>
 <p class="note">Files: <a id="ab-security">SECURITY.md</a> (the paragraph "What the code in the TD says about itself"), <a id="ab-json">evidence/app-binding.json</a>, <a id="ab-quote">evidence/app-binding.quote.bin</a>, <a id="ab-readme">signer/README.md</a>.</p>
 
 <script>
@@ -114,27 +101,11 @@ function decodePolicy(d) {
 const SIGNER_DISCRIMINATOR = "2bff7228e91c7fee";
 // ---- decoder (attest:end) ----
 
-// Off the demo box (GitHub Pages, a file copy) /rpc and /api/* answer an HTML 404, not JSON: say where the live data is.
-const LIVE = "http://136.71.64.250:8080", LIVE_PAGE = LIVE + "/attest.html";
-class OffBox extends Error {}
-async function json(r) {
-  if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw new OffBox(r.url + " answered " + r.status + ", not JSON");
-  return r.json();
-}
-function failed(id, e) {
-  const el = document.getElementById(id), table = el.tagName === "TABLE", box = e instanceof OffBox && location.origin !== LIVE;
-  el.textContent = "";
-  if (!table) el.className = "verdict wait";
-  const at = table ? Object.assign(el.insertRow().insertCell(), { colSpan: 2 }) : el;
-  if (!box) return at.append("Error: " + e.message);
-  const a = document.createElement("a"); a.href = a.textContent = LIVE_PAGE;
-  at.append("Live data is on the demo box: ", a);
-}
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function rpc(method, params, url = RPC) {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
-  const j = await json(r); if (j.error) throw Error(method + ": " + (j.error.message || JSON.stringify(j.error)));
+  const j = await r.json(); if (j.error) throw Error(method + ": " + (j.error.message || JSON.stringify(j.error)));
   return j.result;
 }
 const account = (k, url) => rpc("getAccountInfo", [k, { encoding: "base64", commitment: "confirmed" }], url).then(r => r && r.value);
@@ -178,7 +149,7 @@ async function showAccount() {
 }
 
 async function showPassport() {
-  let p = null; try { p = await json(await fetch("/api/passport")); } catch (e) { /* the transaction below still works without the server */ }
+  let p = null; try { p = await (await fetch("/api/passport")).json(); } catch (e) { /* page also works without the server */ }
   const sig = (p && p.solana && p.solana.tx) || PASSPORT_TX, t = await tx(sig);
   const ok = !!t && t.meta && t.meta.err === null, m = memos(t), want = p && p.sha256 ? "paidmodel:passport:v1:" + p.sha256 : null;
   put("pass", [["transaction", sig], ["status", !t ? "not found on " + CLUSTER : ok ? "confirmed, executed without error" : "failed", ok ? "ok" : "bad"],
@@ -190,13 +161,13 @@ async function showPassport() {
 
 async function latestRecords() {
   if (QS.get("record")) return { url: QS.get("record"), text: await (await fetch(QS.get("record"))).text() };
-  const run = await json(await fetch("/api/run"));   // the recorded run the arena replays
+  const run = await (await fetch("/api/run")).json();   // the recorded run the arena replays
   const logs = (run.runs || []).map(r => r.records && r.records.log).filter(Boolean);
   const url = "/records/" + logs[logs.length - 1].split("/").pop();
   return { url, text: await (await fetch(url)).text() };
 }
 async function showPayment() {
-  let src; try { src = await latestRecords(); } catch (e) { if (e instanceof OffBox) throw e; return verdict("payv", "No run records found (" + e.message + "). Open with ?record=/records/<run>.jsonl", "bad"); }
+  let src; try { src = await latestRecords(); } catch (e) { return verdict("payv", "No run records found (" + e.message + "). Open with ?record=/records/<run>.jsonl", "bad"); }
   const recs = src.text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
   const rec = [...recs].reverse().find(r => { const b = JSON.parse(r.record_canonical); return b.decision === "allowed" && b.payment && r.solana && r.solana.tx; });
   if (!rec) return verdict("payv", "The latest run has no allowed payment with a transaction.", "bad");
@@ -237,16 +208,12 @@ async function showDevnet() {
 
 // Section 5: the app-binding evidence lives on this branch of the repo (SECURITY.md, evidence/, signer/).
 const AB_REPO = "https://github.com/atiladeokegab/computeworks-dec12", AB_BRANCH = "zeus/security";
-for (const [id, path] of [["ab-security", "SECURITY.md"], ["ab-json", "evidence/app-binding.json"], ["ab-quote", "evidence/app-binding.quote.bin"], ["ab-readme", "signer/README.md"],
-    ["ab-json2", "evidence/app-binding-v2.json"], ["ab-quote2", "evidence/app-binding-v2.quote.bin"]])
+for (const [id, path] of [["ab-security", "SECURITY.md"], ["ab-json", "evidence/app-binding.json"], ["ab-quote", "evidence/app-binding.quote.bin"], ["ab-readme", "signer/README.md"]])
   document.getElementById(id).href = AB_REPO + "/blob/" + AB_BRANCH + "/" + path;
-// The commands always name the demo box: it is the only public RPC of our validator (Pages cannot proxy one).
-const AB_RPC = RPC.startsWith("/") ? LIVE + RPC : RPC, AB_RUN = "../evidence/verify_app_binding.py";
-document.getElementById("abcmd").textContent = "git clone -b " + AB_BRANCH + " " + AB_REPO + " && cd computeworks-dec12/signer && uv run python " + AB_RUN + " --rpc " + AB_RPC;
-document.getElementById("abcmd2").textContent = "uv run python " + AB_RUN + " --json ../evidence/app-binding-v2.json --quote ../evidence/app-binding-v2.quote.bin --records " + LIVE + "/records/20261212T144358Z-paidmodel-808bcb.jsonl --rpc " + AB_RPC;
+document.getElementById("abcmd").textContent = "git clone -b " + AB_BRANCH + " " + AB_REPO + " && cd computeworks-dec12/signer && uv run python ../evidence/verify_app_binding.py --rpc " + (RPC.startsWith("/") ? location.origin + RPC : RPC);
 document.getElementById("where").textContent = "Chain: " + CLUSTER + " via " + RPC + ". Devnet section: " + DEVNET + ".";
-showAccount().then(showPayment, e => { failed("acct", e); failed("payv", e); }).catch(e => failed("payv", e));
-showPassport().catch(e => failed("pass", e));
+showAccount().then(showPayment).catch(e => verdict("payv", "Error: " + e.message, "bad"));
+showPassport().catch(e => put("pass", [["error", e.message, "bad"]]));
 showDevnet().catch(e => verdict("devv", "Could not read devnet: " + e.message, "wait"));
 </script>
 </html>
