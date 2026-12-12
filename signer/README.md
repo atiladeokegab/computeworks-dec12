@@ -28,7 +28,8 @@ Check them yourself with `sha256sum signer/*`. **This is a demo signer, not prod
    `9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R` (seeds `attested_signer_v2` and the key). The BackendPolicy pins the
    PCK, the QE identity, the TD measurement and the GPU RIM. The account stores Intel TDX (type 5), the measurement,
    registered slot 2148 and expires slot 218148.
-4. `python cc.py show 4DoTEm…` decodes that account. So do `web/verify.html` and `intentlock verify`: they label the key
+4. `CC_RPC=http://136.71.64.250:8080/rpc uv run python cc.py show 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62` decodes that account
+   through the public demo's read-only RPC. So do `web/verify.html` and `intentlock-chain verify`: they label the key
    from this account, not from what a record says.
 
 This ran on **our own Solana validator, not devnet**. The organisers' devnet verifier has no TDX policy yet (see

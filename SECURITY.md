@@ -3,7 +3,7 @@
 This file says, in plain words, what PaidModel protects, who it protects it from, and what each defence proves. Every
 claim names the code that does it and a test or a signed run that shows it. The runs are signed record files: those named
 here are in `records/`, apart from `c3c9b3`, which is served by the live box. Check any of them with `web/verify.html`
-or `intentlock verify`. Last part: what is **not** defended yet.
+or `intentlock-chain verify` (for example `uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@devin2/chain intentlock-chain verify http://136.71.64.250:8080/records/<run>.jsonl --rpc http://136.71.64.250:8080/rpc --expect-signer <key> --expect-run <run>`). Last part: what is **not** defended yet.
 
 ## What we protect
 
@@ -36,7 +36,7 @@ narrow that gap, `evidence/app-binding.quote.bin` is one fresh Intel TDX quote m
 - the sha256 of the `signer.py`, `cc.py` and `payees.json` the TD was running, equal to `signer/` here;
 - a recent blockhash at slot 9217 of our own validator, so the quote was made after that slot.
 
-`cd signer && uv run python ../evidence/verify_app_binding.py` exits 0 with 19 checks:
+`cd signer && uv run python ../evidence/verify_app_binding.py --rpc http://136.71.64.250:8080/rpc` exits 0 with 19 checks:
 - the Intel signature chain;
 - the PCK, QE identity and TD platform digest are in our on-chain BackendPolicy;
 - sha256(MRTD) equals the chip_id_hash of the enrolled account `9arXR…`;
