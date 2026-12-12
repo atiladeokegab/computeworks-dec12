@@ -38,3 +38,25 @@ test("the sealed-key trace 704707 has the real sneaky beat: paid once, then caug
   const refusedCalls = T.beats.filter(b => (b.kind === "refused" || b.kind === "spot_failed") && b.c.decision !== "allowed").length;
   assert.deepStrictEqual([caught.size, refusedCalls], [3, 8]);
 });
+test("receipt line: a paid call shows its real split and tx; a refusal shows 0 SOL and its record tx", () => {
+  const { receiptLine } = require("../web/village-records.js");
+  const T = parseTrace(JSON.parse(fs.readFileSync(path.join(__dirname, "../web/traces/paidmodel-sealed-20261212T140608Z-paidmodel-704707-src-devin2-chain-bf673f8.json"), "utf8")));
+  const paid = receiptLine(T.beats.find(b => b.kind === "paid" && b.provider === "honest"));
+  assert.deepStrictEqual([paid.head, paid.split, paid.tx], ["Paid 0.01 SOL", "shop 0.008 + model owner 0.001 + data owner 0.001", "XZvwkkYdk1qmPPdGCXfGjNbuvbYv35DPqGkPFFXBJja8UWUQj8sj3VDQGkNamj5fg5FgignLKjdnnCJLwh9CLcr"]);
+  const ref = receiptLine(T.beats.find(b => b.kind === "refused"));
+  assert.deepStrictEqual([ref.paid, ref.head, ref.split], [false, "Fake refused: 0 SOL", null]); assert.ok(ref.tx);
+  const att = receiptLine(T.beats.find(b => b.kind === "attack_blocked"));
+  assert.deepStrictEqual([att.head, att.tx], ["Hidden payment blocked: 0 SOL", "uUwaK1YkaNQv7kbKn5SYPMtcvLRDPQN2UTvqP2ZL94Ufxn6SWQPjUk6pc6Pa73FbpApPjkF1rCXxrMybsGwQsPo"]);
+  const sp = T.beats.filter(b => b.kind === "spot_failed").map(b => receiptLine(b).head);
+  assert.deepStrictEqual([sp[0], sp[1]], ["Hidden check failed: this call was paid, none after", "Hidden check failed: 0 SOL"]);
+});
+// Fixture: our own validator's real getTransaction answer for call 3 of run 704707 (fetched from the box's /rpc, 12 Dec 14:28Z).
+test("the validator's transaction for call 3 carries the trace's split, signer and record hash", () => {
+  const { txFacts } = require("../web/village-records.js");
+  const T = parseTrace(JSON.parse(fs.readFileSync(path.join(__dirname, "../web/traces/paidmodel-sealed-20261212T140608Z-paidmodel-704707-src-devin2-chain-bf673f8.json"), "utf8")));
+  const b = T.beats.find(x => x.kind === "paid"), f = txFacts(JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/getTransaction-704707-call3-own-validator.json"), "utf8")));
+  assert.deepStrictEqual(f.transfers, b.c.payment.legs.map(l => ({ to: l.to, lamports: l.lamports })));
+  assert.deepStrictEqual([f.ok, f.signer, f.memo], [true, T.signer, "intentlock:v1:" + b.rec.sha256]);
+  assert.deepStrictEqual(f.programs, ["11111111111111111111111111111111", "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"]);
+  assert.strictEqual(txFacts(null), null);
+});
