@@ -39,6 +39,7 @@
   @media (max-width: 560px) { body { font-size: 16px; } ul.checks { padding-left: .5rem; } .banner .big { font-size: 1.15rem; } }
 </style>
 <main>
+<p class="muted"><a href="http://136.71.64.250:8080/">PaidModel home</a></p>
 <h1>Verify every decision PaidModel made</h1>
 <p class="lede">Every payment the agent tried went through the gate. The harness signed each decision (allowed or blocked, with the
 reason) and anchored its hash on <span class="chain">Solana</span>. This page re-checks all of it in your browser: each record's
@@ -185,12 +186,16 @@ function parse(text) {
 }
 let records0 = [], queue = Promise.resolve();
 // One Verify at a time: the page's check state (sink, deferred) is shared, so a second click waits for the first.
-const verifyQueued = records => (queue = queue.then(() => verifyAll(records), () => verifyAll(records)));
-async function verifyAll(records) {
+// The expected signer and run are read when the job is queued, so editing the fields while it waits cannot change it.
+const verifyQueued = records => {
+  const expect = { signer: document.getElementById("signer").value.trim(), run: document.getElementById("run").value.trim() };
+  return (queue = queue.then(() => verifyAll(records, expect), () => verifyAll(records, expect)));
+};
+async function verifyAll(records, { signer, run }) {
   deferred = 0; records0 = records;
   const keyChecks = {};   // this run's attestation lookups, one per signing key, shared by its records and banner only
   let prev = "0".repeat(64);
-  const top = [], recs = [], signer = document.getElementById("signer").value.trim(), run = document.getElementById("run").value.trim();
+  const top = [], recs = [];
   banner("wait", "Checking " + records.length + " records…");
   sink = top;
   row("records", records.length > 0, `${records.length} records`);
@@ -206,10 +211,11 @@ async function verifyAll(records) {
   document.getElementById("verdict").textContent = JSON.stringify(recs.length === 1 ? recs[0].body : recs.map(r => r.body), null, 2);
   // The key's label comes from the chain (its AttestedSignerAccount), never from the record alone.
   const first = records[0], att = first && JSON.parse(first.record_canonical).attestation;
-  // A label only for a key whose own signature verified and that is the expected signer.
+  // A label only for a key whose own signature verified, that is the expected signer, and whose every record is intact.
   const passed = name => recs[0] && recs[0].checks.some(c => c.name === name && c.state === "pass");
+  const broken = recs.find(r => r.checks.some(c => ["hash", "signature", "chain", "signer", "run"].includes(c.name) && c.state === "fail"));
   let key = { tdx: false, label: "pending: checked on the live demo (this page cannot reach our validator from here)" };
-  if (first && !(passed("signature") && passed("signer"))) key.label = "not shown: the first record's signature or expected signer did not verify";
+  if (first && (broken || !(passed("signature") && passed("signer")))) key.label = `not shown: record #${(broken || recs[0]).body.seq} did not verify (hash, signature, chain link, signer or run)`;
   else if (first && !deferred) { const k = await (keyChecks[first.signer] ??= attestedKey(first.signer, rpc, VERIFIER, b58)); key = { tdx: k.state === "tdx", label: keyLabel(k) }; }
   render(top, recs, key, first ? first.signer : signer, run || (recs[0] && recs[0].body.run_id));
 }

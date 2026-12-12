@@ -68,7 +68,7 @@ RUN = "20261212T140608Z-paidmodel-704707"
 ACCOUNT = re.search(r'const DATA = "([^"]+)"', (ROOT / "tests" / "verify_attested_signer.vector.mjs").read_text()).group(1)
 
 
-def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts: int = 99):
+def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts: int = 99, then: str = ""):
     """Serve verify.html, the records and a fake read-only RPC on 127.0.0.1, drive the page in headless Chrome.
     The fake RPC answers getAccountInfo with the real 9arXR account for its first live_accounts calls, then with none."""
     import base64, http.server, threading, time
@@ -107,7 +107,7 @@ def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts:
                 break
             time.sleep(0.1)
         url = f"http://127.0.0.1:{srv.server_address[1]}/verify.html?record=/records/r.jsonl&{query}"
-        out = subprocess.run(["node", str(ROOT / "tests" / "verify_page_cdp.mjs"), port_file.read_text().split()[0], url, str(clicks)],
+        out = subprocess.run(["node", str(ROOT / "tests" / "verify_page_cdp.mjs"), port_file.read_text().split()[0], url, str(clicks), then],
                              capture_output=True, text=True, timeout=240)
         assert out.returncode == 0, out.stderr
         return json.loads(out.stdout), calls
@@ -127,8 +127,11 @@ def test_page_labels_the_key_only_when_its_signature_and_expected_signer_verify(
     first["signature"] = "1" + first["signature"][1:]   # the first record's signature no longer verifies
     bad_sig, _ = run_page(tmp_path / "b", "\n".join([json.dumps(first)] + lines[1:]) + "\n", f"rpc=/rpc&signer={SEALED}&run={RUN}")
     other, _ = run_page(tmp_path / "c", good, f"rpc=/rpc&signer=7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA&run={RUN}")
-    for page in (bad_sig, other):
-        assert "Intel TDX" not in page["first"] and "not shown: the first record's signature or expected signer did not verify" in page["first"], page
+    third = json.loads(lines[2]); third["record_canonical"] = third["record_canonical"].replace('"allowed"', '"blocked"', 1)
+    assert third["record_canonical"] != json.loads(lines[2])["record_canonical"]
+    tampered, _ = run_page(tmp_path / "d", "\n".join(lines[:2] + [json.dumps(third)] + lines[3:]) + "\n", f"rpc=/rpc&signer={SEALED}&run={RUN}")
+    for page, seq in ((bad_sig, 1), (other, 1), (tampered, 3)):
+        assert "Intel TDX" not in page["first"] and f"not shown: record #{seq} did not verify" in page["first"], page
 
 
 @needs_chrome
@@ -149,6 +152,15 @@ def test_each_verify_run_looks_the_key_up_again_and_overlapping_clicks_wait_thei
     assert total(page["first"]) == total(page["after"]) and page["rows"] == 15, page
 
 
+@needs_chrome
+def test_a_queued_verify_keeps_the_expected_signer_and_run_it_was_queued_with(tmp_path):
+    # two Verify clicks, then the fields are edited before either job starts: both jobs keep the values they were queued with
+    page, _ = run_page(tmp_path, LOG.read_text(), f"rpc=/rpc&signer={SEALED}&run={RUN}", clicks=2,
+                       then='document.getElementById("signer").value = "7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA"; document.getElementById("run").value = "other";')
+    assert "Intel TDX sealed key" in page["after"] and f"Run {RUN}" in page["after"], page
+
+
 def test_presentation_only_links_reachable_pages():
     assert "explorer.solana.com" not in HTML and "127.0.0.1" not in HTML
     assert "/tx.html?" in HTML and 'id="own"' in HTML
+    assert '<a href="http://136.71.64.250:8080/">PaidModel home</a>' in HTML   # absolute, so the Pages copy links home too
