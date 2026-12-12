@@ -73,7 +73,7 @@ The code hashes are the machine's own word, not a measured boot.</p>
 made after slot 10100 (<a id="ab-json2">evidence/app-binding-v2.json</a>, <a id="ab-quote2">evidence/app-binding-v2.quote.bin</a>).</p>
 <table>
   <tr><td>probe_set_sha256</td><td><code>d1657dc2cf7b4aa3b3032a9c4f806e1d001410f9fadcbb0e7a0e903409e6567a</code></td></tr>
-  <tr><td>signed run</td><td>Run <code>20261212T144358Z-paidmodel-808bcb</code> names that same hash in all 3 of its signed spot checks, including #15, where sneaky was caught.</td></tr>
+  <tr><td>signed run</td><td>A separate run, not the public replay: <code>20261212T144358Z-paidmodel-808bcb</code> names that same hash in all 3 of its signed spot checks, including #15, where sneaky was caught. The replay's records (run 704707) name no probe-set hash, so this check uses 808bcb.</td></tr>
 </table>
 <p><b>What it does not prove.</b> The prompts are secret from the providers, not from us: we have root on the machine. The hash is the machine's own word, not a measured boot.</p>
 <p><b>Check it yourself.</b> 21 checks, exit 0 only if all come out right. Run it in the <code>signer/</code> directory of the clone above:</p>
