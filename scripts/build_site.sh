@@ -26,7 +26,7 @@ touch site/.nojekyll
 
 TRACE=$(cd site && ls traces/*.json | sort | tail -1)
 [ -n "$TRACE" ] || { echo "no trace in zeus/arena web/traces" >&2; exit 1; }
-RECORD=$(cd site && ls records/*.jsonl | sort | tail -1)
+RECORD=$(cd site && ls records/*.jsonl evidence/*-paidmodel-*.jsonl | awk -F/ '{print $NF" "$0}' | sort | tail -1 | cut -d' ' -f2)  # newest run by file name
 read -r CLUSTER SIGNER RUN < <(head -1 "site/$RECORD" | python3 -c 'import sys,json; d=json.load(sys.stdin); r=json.loads(d["record_canonical"]); print(((d.get("solana") or {}).get("cluster") or "unknown").replace(" ","_"), d["signer"], r["run_id"])')
 CLUSTER=${CLUSTER//_/ }
 cat > site/index.html <<EOF
@@ -38,6 +38,7 @@ cat > site/index.html <<EOF
 <p>An agent that pays for AI inference per call on Solana devnet, and only pays when it can check it got the model it paid for.</p>
 <ul>
 <li><a href="arena.html?trace=$TRACE">Arena</a>: plays a real recorded run (<code>$TRACE</code>). <a href="arena.html?trace=$TRACE&amp;mode=off">Same run without the harness</a>.</li>
+<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the arena running against our harness (live until 18:30 today; own Solana validator, not devnet).</li>
 <li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a></li>
 <li><a href="evidence/solana.html">Solana evidence</a>: every decision of the signed run, with its transaction and memo ($CLUSTER).</li>
 <li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN">Verify a real signed run</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain. Its transactions went to: <b>$CLUSTER</b>, so the public page cannot see them (on-chain rows show "not found"). Or <a href="verify.html">paste your own record</a>.</li>
