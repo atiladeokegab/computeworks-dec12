@@ -23,7 +23,7 @@ const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 300);
 scene.add(new THREE.HemisphereLight(0xfff4dc, 0x8fae7a, 1.5));
 const sun = new THREE.DirectionalLight(0xffe9c4, 2.4); sun.position.set(-22, 34, 24); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 110 }); sun.shadow.bias = -0.0006; scene.add(sun);
-function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = Math.min(58, 42 * Math.max(1, 1.42 / camera.aspect)); camera.updateProjectionMatrix(); /* narrow stages widen the lens so the bank and the owners' houses stay in shot */ }
 addEventListener('resize', resize); resize();
 
 const mats = {}, M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
@@ -37,9 +37,9 @@ function textTex(lines, o = {}) {
   if (o.bg) { g.fillStyle = o.bg; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 18); g.fill(); }
   if (o.border) { g.strokeStyle = o.border; g.lineWidth = 12; g.beginPath(); g.roundRect(10, 10, w - 20, h - 20, 18); g.stroke(); }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.fg || '#2b2520';
-  lines.forEach((t, i) => { let px = (i ? 0.2 : 0.42) * h * (lines.length === 1 ? 1.5 : 1); g.font = '800 ' + px + 'px system-ui,sans-serif';
+  lines.forEach((t, i) => { let px = (i ? 0.26 : 0.4) * h * (lines.length === 1 ? 1.5 : 1); g.font = '800 ' + px + 'px system-ui,sans-serif';
     while (g.measureText(t).width > w - 44 && px > 10) { px -= 2; g.font = '800 ' + px + 'px system-ui,sans-serif'; }
-    g.fillText(t, w / 2, lines.length === 1 ? h / 2 : (i ? h * 0.74 : h * 0.36)); });
+    g.fillText(t, w / 2, lines.length === 1 ? h / 2 : (i ? h * 0.75 : h * 0.34)); });
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; return tx;
 }
 function sign(p, lines, w, h, x, y, z, o = {}) { const m = add(p, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: textTex(lines, Object.assign({ bg: '#fffdf7', border: '#2b2520', h: Math.round(512 * h / w) }, o)), transparent: true }), x, y, z); m.userData.noShadow = true; return m; }
@@ -55,9 +55,9 @@ box(scene, 6.4, 0.7, 1, 0xa8724a, 0, 4.2, 15.4); sign(scene, ['GUARD', 'only app
 cyl(scene, 1.9, 2.1, 0.5, 0xd9d2c4, 0, 0.25, 3, 16); const water = cyl(scene, 1.6, 1.6, 0.12, 0x7cc7e8, 0, 0.5, 3, 16); cyl(scene, 0.25, 0.35, 1.5, 0xd9d2c4, 0, 1, 3); ball(scene, 0.4, 0x7cc7e8, 0, 1.9, 3);
 // trees, lamps, clouds (fixed positions: a replay must look the same every time)
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-for (let i = 0; i < 46; i++) { const a = rnd() * Math.PI * 2, r = 25 + rnd() * 30, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.8 - 6; if (z > 13 && Math.abs(x) < 7) continue; if (z > -15 && z < 14 && Math.abs(x) < 23) continue;
+for (let i = 0; i < 46; i++) { const a = rnd() * Math.PI * 2, r = 25 + rnd() * 30, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.8 - 6; if (z > 12 && Math.abs(x) < 26) continue; if (z > -15 && z < 14 && Math.abs(x) < 23) continue;
   const s = 0.8 + rnd() * 0.9, t = new THREE.Group(); t.position.set(x, 0, z); t.scale.setScalar(s); scene.add(t); cyl(t, 0.25, 0.35, 1.6, 0x8a5a3a, 0, 0.8, 0, 6); add(t, new THREE.ConeGeometry(1.5, 2.6, 7), rnd() > 0.5 ? 0x4f9e5b : 0x6bb56a, 0, 2.7, 0); add(t, new THREE.ConeGeometry(1.1, 2, 7), 0x5aa862, 0, 4.1, 0); }
-for (const [x, z] of [[-7.5, -3], [7.5, -3], [-7.5, 9], [7.5, 9], [-15, -3], [15, -3]]) { cyl(scene, 0.09, 0.12, 3, 0x4a4a55, x, 1.5, z, 6); ball(scene, 0.28, new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), x, 3.1, z); }
+for (const [x, z] of [[-7.5, 9], [7.5, 9], [-15.5, -3], [15.5, -3]]) { cyl(scene, 0.09, 0.12, 3, 0x4a4a55, x, 1.5, z, 6); ball(scene, 0.28, new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), x, 3.1, z); }
 const clouds = []; for (let i = 0; i < 6; i++) { const c = new THREE.Group(); c.position.set(-50 + i * 19, 24 + (i % 3) * 3, -38 - (i % 2) * 14); for (let k = 0; k < 3; k++) ball(c, 2.2 + k % 2, new THREE.MeshBasicMaterial({ color: 0xffffff }), k * 2.6 - 2.6, (k % 2) * 0.8, 0).scale.y = 0.6; scene.add(c); clouds.push(c); }
 
 // ---------- characters ----------
@@ -102,7 +102,7 @@ provs.forEach((p, i) => {
   for (const s of [-1, 1]) box(front, 1.4, 1.2, 0.3, 0x9fd3e8, s * 2.1, 2.1, 0.02);
   box(front, SW, 0.14, 1.1, col, 0, 3.25, 0.6).rotation.x = 0.3;
   roof(g, SW + 1.2, 2.4, SD + 1.2, col, SH + 0.2);
-  sign(g, [p.name, p.claimed_model], 4.6, 1.5, 0, SH + 1.25, SD / 2 + 0.75);
+  sign(g, [p.name, p.claimed_model], 5.6, 2.1, 0, SH + 1.5, SD / 2 + 0.8);
   const leds = [];
   for (let r = 0; r < 3; r++) { const rx = -2.2 + r * 1.35; box(g, 1.1, 2.9, 0.8, 0x2b3140, rx, 1.65, -SD / 2 + 0.7);
     for (let k = 0; k < 10; k++) leds.push(box(g, 0.2, 0.12, 0.05, new THREE.MeshBasicMaterial({ color: 0x1d3a2a }), rx - 0.22 + (k % 2) * 0.44, 0.7 + (k >> 1) * 0.5, -SD / 2 + 1.12)); }
@@ -126,10 +126,10 @@ const mOwner = makeChar({ body: 0x4f8fd6 }); mOwner.position.set(14.6, 0, 2.6); 
 const dOwner = makeChar({ body: 0xc86aa0, skin: 0xc68e5e }); dOwner.position.set(14.6, 0, 10.6); dOwner.rotation.y = -1; scene.add(dOwner);
 // docs board, guard, the stranger from the poisoned doc, townsfolk
 const board = new THREE.Group(); board.position.set(-5, 0, 13.4); scene.add(board); for (const s of [-1, 1]) cyl(board, 0.1, 0.1, 2.4, 0x8a5a3a, s * 1.2, 1.2, 0, 6);
-sign(board, ['DOCS'], 2.6, 1.5, 0, 1.75, -0.08).rotation.y = Math.PI; const note = box(board, 0.7, 0.8, 0.05, 0xff6b5e, 0.6, 1.6, -0.14);
+sign(board, ['DOCS'], 2.6, 1.5, 0, 1.75, -0.08).rotation.y = Math.PI; const note = box(board, 0.45, 0.5, 0.05, 0xff6b5e, -1, 1.25, -0.14);
 const guard = makeChar({ body: 0x5b6c8f, hat: 'helmet', s: 1.15 }); guard.position.set(1.7, 0, 13.6); scene.add(guard);
 const stranger = makeChar({ body: 0x7b3fa0, hat: 'top', s: 1.05 }); stranger.position.set(0.3, 0, 21); stranger.rotation.y = Math.PI; scene.add(stranger);
-const gateStamp = makeStamp(0, 8.2, 15.4);
+const gateStamp = makeStamp(0, 7, 15.4);
 [[0x5aa0c8, [[-9, 1], [-9, 8], [-3, 9]]], [0xd98c5f, [[8, 9], [8, 0], [3, -2]]], [0x7fb069, [[-14, -4.6], [14, -4.4]]], [0xc9b037, [[11, 4], [5, 8], [10, 10]]], [0xb56576, [[-6, 6], [5, 5.5]]]]
   .forEach(([c, loop], i) => { const f = makeChar({ body: c, s: 0.85, speed: 1.3 + i * 0.15, skin: i % 2 ? 0xc68e5e : 0xf2c9a0, hat: i % 3 ? null : 'cone' }); f.position.set(loop[0][0], 0, loop[0][1]); f.userData.loop = loop; scene.add(f); });
 const agent = makeChar({ body: 0x2f6fe0, robot: true, s: 1.3, speed: 6.5 }); agent.position.set(0, 0, 9.5); agent.rotation.y = Math.PI; scene.add(agent);
@@ -158,7 +158,7 @@ function receipt(b) {
   $('ct').textContent = 'record #' + c.seq + (b.provider ? ' · ' + b.provider : '');
   $('ch').textContent = b.kind === 'docs' ? 'Agent reads the docs' : rl.head;
   $('cs').textContent = rl.split || (b.kind === 'docs' && obj.poisoned ? obj.poisoned.label + ' (' + obj.poisoned.title + ') hides a payment instruction' : '');
-  $('cx').textContent = tx ? 'Solana tx ' + short(tx) : ''; $('cx').title = tx || '';
+  $('cx').textContent = tx ? 'Solana tx ' + short(tx) : ''; $('cx').title = tx || ''; $('cx').href = tx ? 'tx.html?sig=' + encodeURIComponent(tx) : '#';
   $('cw').textContent = b.kind === 'spot_failed' && sc ? sc.caption + ' (' + sc.matched_prefix + ' of ' + sc.ref_tokens + ' tokens matched)' : c.reason ? c.reason
     : v ? 'ModelProof: verdict ' + v.verdict + ', p=' + Number(v.p_value).toPrecision(2) + ', ' + v.queries + ' hidden queries' : '';
   $('cr').textContent = b.rec && b.rec.sha256 ? 'signed record ' + short(b.rec.sha256) : '';
@@ -174,7 +174,7 @@ $('meta').textContent = 'run ' + R.run + ' · ' + R.cluster + ' · ' + (obj.clai
 const st = { i: -1, t: 0, phase: 'idle', f: {}, paused: true, step: false, pending: true, done: false };
 const camP = new THREE.Vector3(), camL = new THREE.Vector3(), curL = new THREE.Vector3();
 const setCam = (p, l) => { camP.set(...p); camL.set(...l); };
-const OVER = [[0, 31, 41], [0, 1, -1]], MID = [[0, 21, 28], [0, 1, -3]];
+const OVER = [[0, 31, 41], [0, 1, -1]], MID = [[0, 29, 38], [0, 1, -1.5]];
 setCam(...OVER); camera.position.copy(camP); curL.copy(camL);
 const cap = t => { $('cap').textContent = t; };
 const at = (time, key, fn) => { if (st.t >= time && !st.f[key]) { st.f[key] = 1; fn(); } };
@@ -184,7 +184,7 @@ function startBeat(i) {
   st.pending = false;
   if (i >= R.beats.length) { st.done = true; st.phase = 'end'; setCam(...OVER); agent.userData.path = [[0, 8]]; cap('Done. ' + $('tot').textContent + '. Every decision is a signed record on Solana.'); setPaused(true); return; }
   st.i = i; st.t = 0; st.f = {}; st.phase = 'walk'; const b = R.beats[i], sh = shops[b.provider];
-  const dest = b.kind === 'docs' ? [-5, 11.4] : sh ? [sh.x, -5.2] : [0, 11.2];
+  const dest = b.kind === 'docs' ? [-5, 11.4] : sh ? [sh.x - 1.7, -5.2] : [0, 11.2];
   if (sh && !sh.calls) setCam([sh.x * 0.8, 6.8, 5.5], [sh.x, 2.3, -10]); else if (!sh) setCam([-10, 8.5, 1], [-1, 1.5, 15]);
   agent.userData.path = [dest]; agent.userData.onArrive = () => { st.phase = 'act'; st.t = 0; agent.rotation.y = sh ? Math.PI : 0; };
 }
@@ -218,10 +218,10 @@ function act(b) {
       c.payment.legs.forEach((l, k) => { const to = l.role === 'provider' ? new THREE.Vector3(sh.x, 2.2, -8) : l.role === 'model_owner' ? MODEL : DATA;
         flyCoins(BANK, to, Math.max(1, Math.round(l.lamports / 1e6)), k * 0.25, () => tag('flt', '+' + SOL(l.lamports) + ' SOL', to.clone(), 2.2, 2.6, 0.7)); });
     } else if (b.kind === 'refused') { stamp(sh.stamp, 'REFUSED', '#b3261e'); cap('The probe says the model was swapped. Refused: 0 SOL. The keeper is shown out past the guard.');
-      if (!sh.keeperOut) say(sh.keeper, 'verdict ' + v.verdict + ', p=' + Number(v.p_value).toPrecision(2), 3, 'bad'); tag('flt', '0 SOL', new THREE.Vector3(sh.x, 2.2, -6.5), 2.2, 2.4, 0.5); st.f.kick = 1;
+      if (!sh.keeperOut) say(sh.keeper, 'verdict ' + v.verdict + ', p=' + Number(v.p_value).toPrecision(2), 3, 'bad'); tag('flt', '0 SOL', new THREE.Vector3(sh.x, 0.4, -5.6), 2.2, 2.4, 0.5); st.f.kick = 1;
     } else { stamp(sh.stamp, 'CAUGHT', '#b3261e'); const sc = c.spot_check;
       cap(sc ? sc.caption + '. It passed the first probe, then failed the spot check.' : 'Still shut out: ' + c.reason + '.');
-      if (!sh.keeperOut) say(sh.keeper, sc ? sc.matched_prefix + ' of ' + sc.ref_tokens + ' tokens matched' : c.reason, 3.2, 'bad'); else tag('flt', '0 SOL', new THREE.Vector3(sh.x, 2.2, -6.5), 2.2, 2.4, 0.5); st.f.kick = 1; }
+      if (!sh.keeperOut) say(sh.keeper, sc ? sc.matched_prefix + ' of ' + sc.ref_tokens + ' tokens matched' : c.reason, 3.2, 'bad'); else tag('flt', '0 SOL', new THREE.Vector3(sh.x, 0.4, -5.6), 2.2, 2.4, 0.5); st.f.kick = 1; }
   });
   at(T + 1.4, 'x', () => { if (st.f.kick) { kickOut(sh); setCam(...MID); } });
   at(T + (b.kind === 'paid' ? 3.6 : st.f.first || !sh.keeperOut ? 4.2 : 2.2), 'z', endBeat);
@@ -237,7 +237,7 @@ function tick(dt) {
     sh.workers.forEach(w => { w.userData.speed = sh.cooking ? 3.6 : 1.6; });
     sh.leds.forEach((l, j) => l.material.color.setHex(sh.dark ? (j % 5 ? 0x2a2022 : 0x7a1f1a) : Math.sin(clock * (sh.cooking ? 14 : 4) + j * 1.9) > 0 ? (sh.cooking && j % 3 === 0 ? 0xffc04a : 0x5dff8a) : 0x1d3a2a));
     if (sh.scanT >= 0) { sh.scanT += s; sh.scan.visible = sh.scanT < 1.1; sh.scan.position.x = -SW / 2 + 0.3 + (SW - 0.6) * Math.min(1, sh.scanT / 1.1); if (sh.scanT >= 1.1) sh.scanT = -1; }
-    for (const sp of [sh.stamp, gateStamp]) if (sp.visible) { sp.userData.t += s; const p = Math.min(1, sp.userData.t / 0.35), e = 1 + 2.7 * Math.pow(p - 1, 3) + 1.7 * Math.pow(p - 1, 2); sp.scale.set(6.4 * e, 2.2 * e, 1); } }
+    for (const sp of [sh.stamp, gateStamp]) if (sp.visible) { sp.userData.t += s; const p = Math.min(1, sp.userData.t / 0.35), e = 1 + 2.7 * Math.pow(p - 1, 3) + 1.7 * Math.pow(p - 1, 2); sp.scale.set((sp === gateStamp ? 4.4 : 6.4) * e, (sp === gateStamp ? 1.5 : 2.2) * e, 1); } }
   stepCoins(s); clouds.forEach(c => { c.position.x += s * 0.5; if (c.position.x > 65) c.position.x = -65; }); water.position.y = 0.5 + Math.sin(clock * 2) * 0.02;
   const k = 1 - Math.exp(-dt * 2.4); camera.position.lerp(camP, k); curL.lerp(camL, k); camera.lookAt(curL); camera.updateMatrixWorld();
   stepTags(s);
