@@ -6,9 +6,10 @@
 <p>An agent that pays for AI inference per call on Solana devnet, and only pays when it can check it got the model it paid for.</p>
 <ul>
 <li><a href="arena.html?trace=traces/paidmodel-dryrun-20261212T1313Z.json">Arena</a>: plays a real recorded run (<code>traces/paidmodel-dryrun-20261212T1313Z.json</code>). <a href="arena.html?trace=traces/paidmodel-dryrun-20261212T1313Z.json&amp;mode=off">Same run without the harness</a>.</li>
+<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the arena running against our harness (live until 18:30 today; own Solana validator, not devnet).</li>
 <li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a></li>
 <li><a href="evidence/solana.html">Solana evidence</a>: every decision of the signed run, with its transaction and memo (own Solana validator, not devnet).</li>
-<li><a href="verify.html?record=records/20261212T133900Z-paidmodel-dd0a8f.jsonl&amp;signer=7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA&amp;run=20261212T133900Z-paidmodel-dd0a8f">Verify a real signed run</a> (<code>records/20261212T133900Z-paidmodel-dd0a8f.jsonl</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain. Its transactions went to: <b>own Solana validator, not devnet</b>, so the public page cannot see them (on-chain rows show "not found"). Or <a href="verify.html">paste your own record</a>.</li>
+<li><a href="verify.html?record=records/20261212T135256Z-paidmodel-849fb8.jsonl&amp;signer=7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA&amp;run=20261212T135256Z-paidmodel-849fb8">Verify a real signed run</a> (<code>records/20261212T135256Z-paidmodel-849fb8.jsonl</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain. Its transactions went to: <b>own Solana validator, not devnet</b>, so the public page cannot see them (on-chain rows show "not found"). Or <a href="verify.html">paste your own record</a>.</li>
 <li><a href="https://github.com/atiladeokegab/computeworks-dec12">Source on GitHub</a></li>
 </ul>
 <p><small>Built from: <a href="SOURCES.txt">SOURCES.txt</a></small></p>
