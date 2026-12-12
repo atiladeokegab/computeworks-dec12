@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PaidModel · Agentic Authenticity on Solana</title>
+<style>
+:root { --ink:#101a31; --soft:#44536b; --blue:#2149c8; --sky:#e8f0fe; --line:#bfccdc; --good:#15553b; --goodbg:#eaf7f0; --bad:#942e39; --badbg:#fdf1f2; }
+* { box-sizing:border-box }
+body { margin:0; background:#080e19; color:var(--ink); font-family:Inter,"Segoe UI",Arial,sans-serif }
+main { min-height:100vh; display:grid; place-items:center }
+.slide { width:min(100vw,177.7778vh); aspect-ratio:16/9; display:none; position:relative; container-type:inline-size; overflow:hidden; background:#f5f7fa }
+.slide.active,.slide:target { display:block }
+body.js .slide:not(.active) { display:none }
+.frame { position:absolute; inset:0; padding:3.8% 5.5%; display:flex; flex-direction:column }
+header { display:flex; align-items:center; justify-content:space-between; gap:1em; font-size:1.25cqw; font-weight:650; color:var(--soft) }
+.brand { color:inherit; display:inline-flex; gap:.45em; align-items:center }
+.brand:before { content:""; width:.8em; height:.8em; border:.24em solid currentColor; border-right-style:double; transform:skewY(-12deg) }
+h1,h2,h3,p,blockquote { margin:0 }
+h1 { font-size:7.2cqw; letter-spacing:-.065em; line-height:.98; font-weight:700 }
+h2 { margin:.38em 0 .32em; font-size:4.2cqw; line-height:1.04; letter-spacing:-.05em; font-weight:680 }
+.lead { font-size:1.95cqw; line-height:1.34; color:var(--soft); max-width:92% }
+.small { font-size:1.35cqw; line-height:1.38; color:var(--soft) }
+footer { margin-top:auto; border-top:1px solid var(--line); padding-top:1%; font-size:1.12cqw; color:var(--soft); display:flex; justify-content:space-between; gap:1em }
+a { color:inherit; text-underline-offset:.18em }
+.cover { background:#112452; color:white }
+.cover header,.cover footer,.cover .small { color:#bbd1ff; --line:#4e6593 }
+.cover .body { margin:auto 0 }
+.cover .body p { font-size:2.05cqw; line-height:1.36; color:#bbd1ff; max-width:85% }
+.cover h1 { max-width:94%; margin:.2em 0 .32em }
+.compare { border-collapse:collapse; width:100%; margin:1.4% 0 1.4%; text-align:left; font-size:1.72cqw; border-block:2px solid var(--ink) }
+.compare th,.compare td { padding:1.25% 1.1%; border-bottom:1px solid var(--line); line-height:1.2 }
+.compare thead th { font-size:1.32cqw; color:var(--soft); font-weight:650 }
+.good { color:var(--good); font-weight:650 } .bad { color:var(--bad); font-weight:650 }
+.quote { font-size:3.6cqw; line-height:1.18; letter-spacing:-.04em; border-left:.45cqw solid var(--blue); padding-left:2.8%; max-width:93%; margin:2.4% 0 }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:3.2%; margin:1.6% 0 }
+.grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:2.2%; margin:1.8% 0 }
+.col { border-top:.26cqw solid var(--blue); padding-top:1.4% }
+.col h3 { font-size:2.15cqw; letter-spacing:-.035em; margin:0 0 .35em }
+.col p { font-size:1.52cqw; line-height:1.42; color:var(--soft) }
+.col .num { font-size:1.15cqw; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--blue); margin-bottom:.3em }
+.evidence { border-top:.24cqw solid var(--blue); padding-top:1.2%; font-size:1.45cqw; line-height:1.38; color:var(--ink) }
+.pill { display:inline-block; padding:.14em .5em; border-radius:4px; font-size:1.18cqw; font-weight:700; font-family:"Courier New",monospace }
+.pill.host { background:#eef2f7; color:var(--soft); border:1px solid var(--line) }
+.pill.tdx { background:var(--goodbg); color:var(--good); border:1px solid #86efac }
+.pill.blue { background:var(--sky); color:var(--blue); border:1px solid #bfdbfe }
+.shot-layout { display:grid; grid-template-columns:1.58fr 1fr; gap:2.4%; margin:1% 0; align-items:center; flex:1; min-height:0 }
+.shot-frame { border:1px solid var(--line); border-radius:8px; overflow:hidden; background:white; box-shadow:0 4px 14px rgba(16,26,49,.08); display:flex; justify-content:center; align-items:center }
+.shot-frame img { display:block; max-height:36.5cqw; width:auto; max-width:100%; height:auto }
+.shot-notes { display:flex; flex-direction:column; gap:1.3cqw }
+.shot-note { border-left:.28cqw solid var(--blue); padding-left:1.1cqw }
+.shot-note.red { border-left-color:var(--bad) }
+.shot-note b { display:block; font-size:1.55cqw; margin-bottom:.2em }
+.shot-note span { font-size:1.35cqw; line-height:1.36; color:var(--soft) }
+.diagram-wrap { margin:1.2% 0 1%; background:white; border:1px solid var(--line); border-radius:8px; padding:1.4% 1.8% }
+.diagram-wrap svg { display:block; width:100%; height:auto }
+.status-grid { display:grid; grid-template-columns:1fr 1fr; gap:2%; margin-top:.8% }
+.status-box { background:white; border:1px solid var(--line); border-radius:6px; padding:1% 1.4%; font-size:1.28cqw; line-height:1.36 }
+.status-box code { font-family:"Courier New",monospace; font-size:1.18cqw; color:var(--ink) }
+.results { background:#e8f0fe }
+.results .number { font-size:3.55cqw; line-height:1.1; letter-spacing:-.045em; margin:1.2% 0 1.4%; max-width:95% }
+.roadmap-band { display:grid; grid-template-columns:1fr 1fr; gap:2.4%; margin-top:1.4%; padding-top:1.4%; border-top:1px solid var(--line) }
+.road-item { background:white; border:1px solid var(--line); border-left:.32cqw solid var(--blue); border-radius:6px; padding:1.3% 1.6% }
+.road-item .kicker { font-size:1.1cqw; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--blue); margin-bottom:.25em }
+.road-item h3 { font-size:1.85cqw; margin-bottom:.25em }
+.road-item p { font-size:1.38cqw; line-height:1.36; color:var(--soft) }
+.controls { position:fixed; bottom:1vh; left:50%; transform:translateX(-50%); display:flex; gap:.6em; align-items:center; padding:.28em .65em; border-radius:1em; background:#101a31; color:white; font:13px system-ui,sans-serif; opacity:.08 }
+.controls:focus-within,.controls:hover { opacity:1 }
+button { cursor:pointer; font:inherit; color:white; border:0; border-radius:4px; background:transparent; padding:.25em .6em }
+@media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto } }
+@page { size:13.333333in 7.5in; margin:0 }
+@media print {
+ html,body,main { margin:0; padding:0; display:block; background:white; min-height:0 }
+ body .slide,body.js .slide:not(.active) { display:block; width:13.333333in; height:7.5in; break-after:page; -webkit-print-color-adjust:exact; print-color-adjust:exact }
+ .slide:last-child { break-after:auto } .controls { display:none }
+}
+</style>
+</head>
+<body><main>
+
+<!-- Slide 1: Cover / Promise -->
+<section id="promise" class="slide cover active" aria-label="Opening promise"><div class="frame">
+<header><span class="brand">PaidModel</span><span>ComputeWorks · Verifiable AI Agents on Solana</span></header>
+<div class="body">
+  <p>An autonomous agent with a budget shops for AI inference per call.</p>
+  <h1>Your agent only pays for the model it was sold.</h1>
+  <p>Agentic authenticity on Solana: model proof, spend proof, and agent identity bound to every payment.</p>
+</div>
+<footer><span>Solana devnet · ModelProof + IntentLock</span><span>GPU host × autonomous buyer</span></footer>
+</div></section>
+
+<!-- Slide 2: Spark -->
+<section id="spark" class="slide" aria-label="Same label, different payment decisions"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Live comparison · 3 providers, 1 advertised model</span></header>
+<h2>Same label. Two payment decisions.</h2>
+<p class="lead">Three providers all advertise <b>Qwen/Qwen3-1.7B</b>. One serves the real weights; two swap in a cheaper sibling (<b>Qwen3-0.6B</b>) or a <b>4-bit quant</b>.</p>
+<table class="compare">
+  <thead><tr><th>Policy on a sampled call</th><th>Honest (Qwen3-1.7B)</th><th>Cheaper sibling (0.6B)</th><th>4-bit quant (1.7B Q4)</th></tr></thead>
+  <tbody>
+    <tr><th>No harness (trust API model field)</th><td>Pays SOL</td><td class="bad">Pays SOL (fooled)</td><td class="bad">Pays SOL (fooled)</td></tr>
+    <tr><th>With PaidModel (verify before pay)</th><td class="good">Probes pass → pays + memo</td><td class="bad">Substituted → 0 SOL + refusal memo</td><td class="bad">Substituted → 0 SOL + refusal memo</td></tr>
+  </tbody>
+</table>
+<p class="small">Each decision—payment or refusal—is signed by the harness key and linked on Solana Explorer. Enforcement runs in the separate harness process; Solana settles the transfer and preserves the audit record.</p>
+<footer><span>Demo Panel 1 · PaidModel split screen</span><span>Honest host paid · swaps refused</span></footer>
+</div></section>
+
+<!-- Slide 3: Why now -->
+<section id="why-now" class="slide" aria-label="Real-world importance"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Real-world importance · why now</span></header>
+<h2>Even the model maker had to audit resellers.</h2>
+<blockquote class="quote">“significant differences in the toolcall performance of various open-source solutions and vendors”</blockquote>
+<p class="lead">MoonshotAI built <b>K2-Vendor-Verifier</b> (and published <b>Kimi Vendor Verifier</b>, Apr 2026) because buyers could not tell which open-weight endpoint matched the real model. PaidModel makes that check pay-gated and publicly verifiable on Solana.</p>
+<footer><a href="https://github.com/MoonshotAI/K2-Vendor-Verifier">Source · MoonshotAI, K2-Vendor-Verifier · kimi.com/blog/kimi-vendor-verifier</a><span>Buyers and honest hosts share one receipt</span></footer>
+</div></section>
+
+<!-- Slide 4: Three proofs of agentic authenticity -->
+<section id="three-proofs" class="slide" aria-label="Three proofs for an autonomous agent"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Agentic authenticity · three proofs</span></header>
+<h2>Three proofs an autonomous buyer needs.</h2>
+<p class="lead">When an agent holds a budget and buys compute without a human clicking approve, every call needs three verifiable facts:</p>
+<div class="grid3">
+  <div class="col">
+    <div class="num">Proof 1 · Model</div>
+    <h3>Is it the model I paid for?</h3>
+    <p><b>Model Passport</b> (weights hash, reference fingerprint, declared datasets &amp; share split) checked by hidden behavioural probes (Model Equality Testing, arXiv:2410.20247) before SOL leaves the wallet.</p>
+  </div>
+  <div class="col">
+    <div class="num">Proof 2 · Spend</div>
+    <h3>Did money go where allowed?</h3>
+    <p><b>IntentLock</b> freezes approved payees and per-call SOL cap from the clean prompt before reading untrusted docs. One atomic Solana tx splits payment to <b>provider / model owner / data owners</b> plus the decision memo.</p>
+  </div>
+  <div class="col">
+    <div class="num">Proof 3 · Agent</div>
+    <h3>Was it the actual agent?</h3>
+    <p><b>Agent Passport</b> (<code>agent_id</code>, code hash, manifest hash, harness pubkey) stamped on every chained record. Agent and harness run in separate OS processes; the agent holds zero keys.</p>
+  </div>
+</div>
+<p class="evidence"><b>Refusal path:</b> a failed probe, tainted payee, or over-cap request blocks the transfer (<code>0 SOL</code>) and anchors a signed memo-only refusal so anyone can inspect why payment was withheld.</p>
+<footer><span>Solana does the payment, split, and immutable receipt</span><span>Off-chain harness enforces probes and policy</span></footer>
+</div></section>
+
+<!-- Slide 5: Live split screen + 20s invoice-attacker beat -->
+<section id="live-demo" class="slide" aria-label="Split-screen demo and invoice beat"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Live demo screen · Spend proof &amp; injection beat</span></header>
+<h2>Blocked before SOL moves.</h2>
+<div class="shot-layout">
+  <div class="shot-frame"><img src="assets/demo-invoice.png" alt="IntentLock live split-screen demo blocking a poisoned invoice while paying the approved vendor"></div>
+  <div class="shot-notes">
+    <div class="shot-note red"><b>20s injection beat</b><span>Poisoned invoice #8 redirects 0.5 SOL to an attacker wallet. Left pays it; right blocks it with tainted-source provenance (<code>invoice #8</code>).</span></div>
+    <div class="shot-note"><b>Process isolation</b><span>Harness runs in a separate process (live agent PID shown with 0 key env vars); agent only sees tool results.</span></div>
+    <div class="shot-note"><b>Honest attestation &amp; verify</b><span>Every run displays <code>att.label</code>, target Mode A PDA, compiled action commitment (<code>attested: false</code>), and links straight to <code>web/verify.html</code>.</span></div>
+  </div>
+</div>
+<footer><span>Captured from live CLI (intentlock-ui) · Panel 2 shown; Panel 1 runs live 3-provider Qwen3 checks</span><span>Zero hard-coded traces</span></footer>
+</div></section>
+
+<!-- Slide 6: Enclave Mode A Diagram -->
+<section id="enclave" class="slide" aria-label="Solana confidential compute Mode A"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Confidential compute · Mode A on Intel TDX</span></header>
+<h2>Hardware-bound signing keys (Mode A).</h2>
+<div class="diagram-wrap">
+  <svg viewBox="0 0 1120 265" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Solana Confidential Compute Mode A architecture diagram">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2149c8"/>
+      </marker>
+    </defs>
+    <!-- Box 1: Enclave -->
+    <rect x="10" y="14" width="335" height="236" rx="10" fill="#eef4ff" stroke="#2149c8" stroke-width="2"/>
+    <text x="26" y="42" font-size="16" font-weight="700" fill="#101a31">1. Intel TDX Enclave (Harness)</text>
+    <text x="26" y="65" font-size="13" fill="#44536b">dstack.sock (/GetQuote) or configfs-tsm</text>
+    <text x="26" y="96" font-size="13.5" font-weight="600" fill="#101a31">• Generate ephemeral Ed25519 key in enclave</text>
+    <text x="26" y="121" font-size="13.5" font-weight="600" fill="#101a31">• Measure guest + model_digest + gpu_rim</text>
+    <text x="26" y="146" font-size="13.5" font-weight="600" fill="#101a31">• Bind REPORT_DATA (SCC-TDX-002):</text>
+    <text x="38" y="168" font-size="12.5" font-family="Courier New,monospace" fill="#2149c8">sha512(domain‖signer‖composite‖</text>
+    <text x="38" y="186" font-size="12.5" font-family="Courier New,monospace" fill="#2149c8">slot_hash‖gpu_rim‖model‖nonce)</text>
+    <text x="26" y="218" font-size="12.5" fill="#44536b">Fails closed when INTENTLOCK_ENCLAVE=tdx</text>
+    <text x="26" y="236" font-size="12.5" fill="#44536b">has no v4 TDX DCAP quote source.</text>
+
+    <line x1="348" y1="132" x2="392" y2="132" stroke="#2149c8" stroke-width="2.5" marker-end="url(#arr)"/>
+
+    <!-- Box 2: Devnet Verifier -->
+    <rect x="398" y="14" width="340" height="236" rx="10" fill="#f8fafc" stroke="#101a31" stroke-width="2"/>
+    <text x="414" y="42" font-size="16" font-weight="700" fill="#101a31">2. Solana Devnet Verifier</text>
+    <text x="414" y="65" font-size="12" font-family="Courier New,monospace" fill="#2149c8">EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh</text>
+    <text x="414" y="96" font-size="13.5" font-weight="600" fill="#101a31">• Verify Intel TDX quote (P-256 precompile)</text>
+    <text x="414" y="121" font-size="13.5" font-weight="600" fill="#101a31">• Check measurement vs BackendPolicy</text>
+    <text x="414" y="146" font-size="13.5" font-weight="600" fill="#101a31">• Check SlotHashes nonce (≤ 150 slots)</text>
+    <text x="414" y="176" font-size="13.5" font-weight="700" fill="#15553b">→ Writes AttestedSignerAccount PDA</text>
+    <text x="426" y="198" font-size="12" font-family="Courier New,monospace" fill="#15553b">seed: ["attested_signer_v2", pubkey]</text>
+    <text x="426" y="218" font-size="11.5" font-family="Courier New,monospace" fill="#44536b">154B · signer, type=5 (TDX), expiry</text>
+    <text x="414" y="238" font-size="12" fill="#44536b">(Consumer ref: A5cSGH...4cUZZ)</text>
+
+    <line x1="741" y1="132" x2="785" y2="132" stroke="#2149c8" stroke-width="2.5" marker-end="url(#arr)"/>
+
+    <!-- Box 3: Records & Verifier -->
+    <rect x="791" y="14" width="319" height="236" rx="10" fill="#eaf7f0" stroke="#15553b" stroke-width="2"/>
+    <text x="807" y="42" font-size="16" font-weight="700" fill="#101a31">3. Anyone Checks on Devnet</text>
+    <text x="807" y="65" font-size="13" fill="#44536b">web/verify.html &amp; intentlock-chain verify</text>
+    <text x="807" y="96" font-size="13.5" font-weight="600" fill="#101a31">• Recompute SHA-256 &amp; Ed25519 sig</text>
+    <text x="807" y="121" font-size="13.5" font-weight="600" fill="#101a31">• Walk prev_sha256 decision chain</text>
+    <text x="807" y="146" font-size="13.5" font-weight="600" fill="#101a31">• Match SPL Memo &amp; transfer legs on-chain</text>
+    <text x="807" y="176" font-size="13.5" font-weight="700" fill="#15553b">• If mode="tdx": verify live 154-byte PDA</text>
+    <text x="819" y="198" font-size="12.5" fill="#44536b">owned by verifier, type=5, non-zero expiry</text>
+    <text x="807" y="232" font-size="12.5" fill="#942e39">Mode B action commitment: attested: false</text>
+  </svg>
+</div>
+<div class="status-grid">
+  <div class="status-box"><span class="pill host">HOST TODAY (mode: none)</span><br><code>att.label</code>: “no enclave: a software key on the host, not hardware-attested”</div>
+  <div class="status-box"><span class="pill tdx">TDX ROUTE (mode: tdx)</span><br><code>att.label</code>: “Intel TDX: key bound into a DCAP quote; registered only if its AttestedSignerAccount exists on devnet” (needs measurement in organiser BackendPolicy)</div>
+</div>
+<footer><span>Implemented in intentlock/enclave.py &amp; web/verify.html (commit 4a79754)</span><span>Honest status on every signed record</span></footer>
+</div></section>
+
+<!-- Slide 7: The Number -->
+<section id="result" class="slide results" aria-label="Benchmark evidence"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Measured evidence · misses and false refusals</span></header>
+<h2>Count misses and false refusals.</h2>
+<p class="number">Spot-checks <b>[k]%</b> of calls. Caught <b>[y] of [n]</b> swaps before payment.</p>
+<table class="compare">
+  <thead><tr><th>Same hardware &amp; call set (Qwen3-1.7B vs 0.6B sibling &amp; 4-bit Q4)</th><th>Model-field control</th><th>One-canary control</th><th>PaidModel</th></tr></thead>
+  <tbody>
+    <tr><th>Swaps caught / all swapped calls (sibling + Q4)</th><td>[naive_model] / [n]</td><td>[naive_canary] / [n]</td><td class="good">[y] / [n]</td></tr>
+    <tr><th>Honest calls refused / all honest calls</th><td>0 / [m]</td><td>[canary_fp] / [m]</td><td>[f] / [m]</td></tr>
+  </tbody>
+</table>
+<p class="small"><b>PaidModel probe benchmark:</b> awaiting Hermes published <code>run_id + commit</code> (slots filled only from real run).<br><b>IntentLock action-gate control (measured):</b> AgentDojo Workspace deterministic replay (<code>20261212T120650Z-replay-a05369</code>, gate <code>8e60d93</code>): hijacked attack success dropped from <b>38.9% to 0.0%</b> while clean task utility held at <b>95% (38/40)</b> — action-gate evidence only, not model-swap detection.</p>
+<footer><span>No unsourced claims · every number carries run_id + commit</span><span>Behavioural spot-check</span></footer>
+</div></section>
+
+<!-- Slide 8: Who pays & Roadmap -->
+<section id="roadmap" class="slide" aria-label="Commercial potential and roadmap"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Commercial potential &amp; roadmap</span></header>
+<h2>Start with one host and one buyer.</h2>
+<div class="grid2">
+  <div class="col">
+    <div class="num">Today · GPU Host</div>
+    <h3>Sell a verified inference tier</h3>
+    <p>Honest hosts defend invoices with public receipts and settle atomic per-call revenue splits to <b>provider, model owner, and data owners</b> in a single Solana transaction.</p>
+  </div>
+  <div class="col">
+    <div class="num">Today · Inference Buyer</div>
+    <h3>Shadow pilot on one endpoint</h3>
+    <p>Agree on the model passport, checking budget, and per-call SOL cap. Run in shadow mode first to measure latency overhead and false refusals before gating live spend.</p>
+  </div>
+</div>
+<div class="roadmap-band">
+  <div class="road-item">
+    <div class="kicker">Roadmap 1 · Training provenance</div>
+    <h3>Training proven in an enclave</h3>
+    <p>Replace self-declared dataset &amp; weight claims in the Model Passport with enclave-attested training runs, binding <code>model_digest</code> and dataset hashes directly into Mode A TDX <code>REPORT_DATA</code>.</p>
+  </div>
+  <div class="road-item">
+    <div class="kicker">Roadmap 2 · Multi-agent memory</div>
+    <h3>Signed writes into shared agent context</h3>
+    <p>Stamp every write to shared agent memory with an Agent Passport, IntentLock taint tag, and harness signature so downstream agents verify who wrote their context before acting.</p>
+  </div>
+</div>
+<footer><span>Proposed shadow pilot · no production revenue claim</span><span>From verified inference to verifiable agent ecosystems</span></footer>
+</div></section>
+
+<!-- Slide 9: Ask & Bookend -->
+<section id="ask" class="slide cover" aria-label="Pilot invitation"><div class="frame">
+<header><span class="brand">PaidModel</span><span>GPU host pilot</span></header>
+<div class="body">
+  <p>We’re asking one GPU host and one inference buyer to pilot verified inference in shadow mode.</p>
+  <h1>Your agent only pays for the model it was sold.</h1>
+</div>
+<footer><span>One endpoint · one model passport · one atomic Solana settlement policy</span><a href="../README.md">PaidModel</a></footer>
+</div></section>
+
+</main>
+<nav aria-label="Slide navigation" class="controls"><button aria-label="Previous slide" id="prev">←</button><span id="position" aria-live="polite"></span><button aria-label="Next slide" id="next">→</button></nav>
+<script>
+const slides = Array.from(document.querySelectorAll('.slide'));
+document.body.classList.add('js');
+let index = 0;
+function show(n) {
+  index = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((slide, i) => slide.classList.toggle('active', i === index));
+  document.getElementById('position').textContent = (index + 1) + ' / ' + slides.length;
+  history.replaceState(null, '', '#' + slides[index].id);
+}
+function fromHash() { show(Math.max(0, slides.findIndex(slide => '#' + slide.id === location.hash))); }
+window.addEventListener('hashchange', fromHash);
+document.getElementById('prev').onclick = () => show(index - 1);
+document.getElementById('next').onclick = () => show(index + 1);
+document.addEventListener('keydown', e => {
+  if (['ArrowRight','PageDown',' '].includes(e.key)) { e.preventDefault(); show(index + 1); }
+  if (['ArrowLeft','PageUp'].includes(e.key)) { e.preventDefault(); show(index - 1); }
+  if (e.key === 'Home') show(0);
+  if (e.key === 'End') show(slides.length - 1);
+});
+fromHash();
+</script></body></html>
