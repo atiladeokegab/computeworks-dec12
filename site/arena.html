@@ -7,13 +7,13 @@
 html,body{margin:0;height:100%;background:#1d2a1a;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #stage{position:absolute;left:50%;top:50%;width:1440px;overflow:hidden;height:900px;transform-origin:50% 50%}
 canvas{position:absolute;left:0;top:0;width:1440px;height:900px;image-rendering:pixelated;cursor:pointer}
-#hud{position:absolute;left:0;right:0;top:0;height:60px;display:flex;align-items:center;gap:16px;padding:0 14px;white-space:nowrap;background:#fbf3dcee;border-bottom:3px solid var(--edge);color:var(--ink);font-weight:700}
+#hud{position:absolute;left:0;right:0;top:0;height:60px;display:flex;align-items:center;gap:10px;padding:0 10px;white-space:nowrap;background:#fbf3dcee;border-bottom:3px solid var(--edge);color:var(--ink);font-weight:700}
 #hud .brand{font-size:22px}
-#hud .stat{display:flex;align-items:baseline;gap:7px;font-size:16px;color:#6b5640}
-#hud .stat b{font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums}
+#hud .stat{display:flex;align-items:baseline;gap:6px;font-size:15px;color:#6b5640}
+#hud .stat b{font-size:21px;color:var(--ink);font-variant-numeric:tabular-nums}
 #pill{font-size:14px;padding:4px 10px;border-radius:999px;border:2px solid var(--edge);color:var(--ink);background:#fff}
 #ctl{margin-left:auto;display:flex;gap:6px}
-#ctl button{font:inherit;font-size:15px;padding:7px 9px;border-radius:10px;border:2px solid var(--edge);background:#fff;color:var(--ink);cursor:pointer}
+#ctl button{font:inherit;font-size:14px;padding:6px 8px;border-radius:10px;border:2px solid var(--edge);background:#fff;color:var(--ink);cursor:pointer}
 #ctl button.on{background:var(--ink);color:#fff}
 #caption{position:absolute;left:0;right:0;bottom:0;height:84px;display:flex;align-items:center;justify-content:center;background:#fbf3dcee;border-top:3px solid var(--edge);color:var(--ink);font-size:38px;font-weight:800;letter-spacing:-.01em}
 #caption .ok{color:var(--ok)}#caption .bad{color:var(--bad)}
@@ -47,7 +47,8 @@ body.film #ctl,body.film .hint{display:none}
     <div class="brand">PaidModel</div>
     <div class="stat">Spent <b id="h-spent">0 SOL</b></div>
     <div class="stat">Paid <b id="h-paid">0</b></div>
-    <div class="stat"><span id="l-fakes">Fakes caught</span> <b id="h-fakes">0</b></div>
+    <div class="stat"><span id="l-fakes">Fake shops caught</span> <b id="h-fakes">0</b></div>
+    <div class="stat">Calls refused <b id="h-ref">0</b></div>
     <div class="stat">Blocked <b id="h-att">0</b></div>
     <div id="pill">loading</div>
     <div id="ctl">
@@ -71,7 +72,8 @@ body.film #ctl,body.film .hint{display:none}
 <script>
 "use strict";
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
-const TRACE = Q.get("trace") || "traces/paidmodel-live-20261212T135256Z-paidmodel-849fb8-src-devin2-chain-b136a56.json";
+const TRACE = Q.get("trace") || "traces/paidmodel-sealed-20261212T140608Z-paidmodel-704707-src-devin2-chain-bf673f8.json";
+const OFF_TRACE = "traces/paidmodel-live-20261212T135256Z-paidmodel-849fb8-src-devin2-chain-b136a56.json";   // the "Without PaidModel" scene: this run's harness-off (defence: false) dry run, used when the main trace has none
 const BOX = "http://136.71.64.250:8080";   // the public box: verify page and /rpc to our own validator
 // What each fake really serves (the demo's provider setup; sneaky_proxy.py serves q4 after passing verify)
 const TRUE_MODEL = { sibling: "Qwen3-0.6B", q4: "1.7B 4-bit", sneaky: "1.7B 4-bit" };
@@ -251,17 +253,18 @@ let busyWander = false;
 
 /* ---------- the record, the counters ---------- */
 let REC = null, MODEL_LABEL = "Qwen3-1.7B";
-const pins = [], stats = { spent: 0, paid: 0, fakes: 0, att: 0 };
-function hud() { $("h-spent").textContent = sol(stats.spent); $("h-paid").textContent = stats.paid; $("h-fakes").textContent = OFF ? stats.fakes + (stats.fakes === 1 ? " shop" : " shops") : stats.fakes; $("h-att").textContent = stats.att; }
+const pins = [], stats = { spent: 0, paid: 0, fakes: 0, ref: 0, att: 0 }, caught = new Set();
+function catchShop(b) { caught.add(b.provider); stats.fakes = caught.size; if (b.c.decision !== "allowed") stats.ref++; hud(); }
+function hud() { $("h-spent").textContent = sol(stats.spent); $("h-paid").textContent = stats.paid; $("h-fakes").textContent = OFF ? stats.fakes + (stats.fakes === 1 ? " shop" : " shops") : stats.fakes; $("h-ref").textContent = stats.ref; $("h-att").textContent = stats.att; }
 function resetWorld() {
-  pins.length = 0; Object.assign(stats, { spent: 0, paid: 0, fakes: 0, att: 0 }); hud(); layer.querySelectorAll(".stamp,.tag").forEach(e => e.remove()); bubbles.forEach(b => b.remove()); bubbles.clear(); flyers.length = 0;
+  pins.length = 0; Object.assign(stats, { spent: 0, paid: 0, fakes: 0, ref: 0, att: 0 }); caught.clear(); hud(); layer.querySelectorAll(".stamp,.tag").forEach(e => e.remove()); bubbles.forEach(b => b.remove()); bubbles.clear(); flyers.length = 0;
   Object.assign(agent, { x: 150, y: STREET_Y + 4, path: null, dir: "down" }); Object.assign(banker, { x: BANK.x + BANK.w / 2 + 22, y: BANK.y + BANK.h + 14, path: null, glass: null, dir: "down" });
   Object.assign(stranger, { x: -20, y: STREET_Y + 2, hidden: true, path: null }); Object.assign(guard, { x: GATE.x + 22, y: STREET_Y - 2, path: null, dir: "down" });
-  keepers.forEach((k, i) => Object.assign(k, { x: SHOPS[i].x + SHOPS[i].w - 6, y: SHOPS[i].y + SHOPS[i].h + 10, sweat: 0, dir: "down" }));
+  keepers.forEach((k, i) => Object.assign(k, { x: SHOPS[i].x + SHOPS[i].w - 6, y: SHOPS[i].y + SHOPS[i].h + 10, sweat: 0, dir: "down", hidden: false, path: null }));
   received.model_owner = received.data_owner = 0;
-  SHOPS.forEach(s => { s.truth = null; s.stamped = s.spotted = null; s.boarded = false; });
+  SHOPS.forEach(s => { s.truth = null; s.stamped = s.spotted = null; s.boarded = s.kicked = false; });
   Object.assign(ada, { x: 112, y: STREET_Y + 34, path: null, dir: "right" });
-  OFF = false; $("l-fakes").textContent = "Fakes caught"; $("offnote").style.display = "none"; hud();
+  OFF = false; $("l-fakes").textContent = "Fake shops caught"; $("offnote").style.display = "none"; hud();
 }
 let OFF = false;
 const received = { model_owner: 0, data_owner: 0 };
@@ -312,7 +315,7 @@ async function beatRefused(b, r, full) {
   if (full) bubble(banker, "Not the same model.", "bad", 2200);
   s.truth = { t: "really " + (TRUE_MODEL[b.provider] || "another model"), ok: false };
   if (!s.stamped) { s.stamped = stamp(s.x + s.w / 2, s.y + s.h - 14, "REFUSED", "small"); shake = 1; thud(); }
-  stats.fakes++; hud();
+  catchShop(b);
   if (full) caption(bad("Fake model. Refused.") + "&nbsp;0 SOL. Caught after " + q + (q === 1 ? " test." : " tests."));
   await arc("note", d.x, d.y - 20, BOARD.x + BOARD.w / 2, BOARD.y + 20, full ? 800 : 400, 0, 40); live(r); pin(b, "#d64545");
   if (full) await wait(1800);
@@ -324,8 +327,9 @@ async function beatSpot(b, r, full) {
   if (!s.spotted) { s.spotted = stamp(s.x + s.w / 2, s.y + s.h - 14, "CAUGHT", "small"); s.boarded = true; shake = 1; thud(); }
   s.truth = { t: "really " + (TRUE_MODEL[b.provider] || "another model"), ok: false };
   if (full) bubble(banker, "Hidden check failed.", "bad", 2000);
-  bubble(keepers[s.i], full ? "I can explain!" : "...", "", 1400);
-  stats.fakes++; hud();
+  if (!s.kicked) bubble(keepers[s.i], full ? "I can explain!" : "...", "", 1400);
+  if (!s.kicked) { s.kicked = true; const k = keepers[s.i]; bubble(guard, "Out you go.", "bad", 1600); walkTo(k, GATE.x - 70, STREET_Y + 4, 90).then(() => { if (s.kicked) k.hidden = true; }); }   // caught cheat is shown the door
+  catchShop(b);
   if (full) caption(ok("Passed the test.") + "&nbsp;" + bad("Cheated after. Caught."));
   else caption(bad("Caught cheat: no more payments."));
   await arc("note", d.x, d.y - 20, BOARD.x + BOARD.w / 2, BOARD.y + 20, full ? 800 : 400, 0, 40); live(r); pin(b, "#d64545");
@@ -371,7 +375,7 @@ function endCaption(scene) {
 async function sceneOff(r) {
   OFF = true; $("l-fakes").textContent = "Paid for fakes"; hud();
   const n = $("offnote"); n.style.display = "block";
-  n.innerHTML = "Without PaidModel: same agent, harness off" + "<small>" + esc("Real run in trace " + (REC.run || "") + " (defence off, dry run: payments recorded, no SOL sent)") + "</small>";
+  n.innerHTML = "Without PaidModel: same agent, harness off" + "<small>" + esc("Real run " + (REC.offRun || REC.run || "") + ": same agent, defence off, dry run (payments recorded, no SOL sent)") + "</small>";
   const fakes = new Set(REC.beats.filter(b => b.kind === "refused" || b.kind === "spot_failed").map(b => b.provider)), paidFakes = new Set(), seen = new Set();
   const bx = BANK.x + BANK.w / 2, by = BANK.y + BANK.h - 10;
   caption(bad("Without PaidModel:") + "&nbsp;the agent trusts the sign.");
@@ -388,10 +392,10 @@ async function sceneOff(r) {
     const d = door(s);
     if (!seen.has(s.prov)) { seen.add(s.prov); await walkTo(agent, d.x - 18, d.y, 150); live(r); face(agent, "up"); bubble(agent, "Sign says 1.7B. Pay!", "", 900); }
     await arc("coin", bx, by, d.x + 6, d.y - 24, 420, 0, 60); live(r); clink();
-    stats.spent += lam; stats.paid++; if (fakes.has(b.provider)) { if (!paidFakes.has(s.prov)) bubble(keepers[s.i], "Hehe.", "", 900); paidFakes.add(s.prov); stats.fakes = paidFakes.size; } hud();
+    stats.spent += lam; stats.paid++; if (fakes.has(s.prov)) { if (!paidFakes.has(s.prov)) bubble(keepers[s.i], "Hehe.", "", 900); paidFakes.add(s.prov); stats.fakes = paidFakes.size; } hud();
   }
   await walkTo(agent, 150, STREET_Y + 4, 150); live(r); face(agent, "down");
-  caption(bad("Paid " + paidFakes.size + " fake shops and a stranger.") + ":&nbsp;" + esc(sol(stats.spent)) + ".");
+  caption(bad("Paid " + paidFakes.size + " fake shops and a stranger:") + "&nbsp;" + esc(sol(stats.spent)) + ".");
 }
 async function story(scene) {
   const r = ++RUN; SCENE = scene; play.on = false; markBtns(scene); resetWorld(); busyWander = false;
@@ -401,7 +405,7 @@ async function story(scene) {
     if ((scene === "w" || scene === "all") && REC.off) {
       await sceneOff(r);
       if (scene === "w") { window.storyDone = true; document.body.dataset.done = "1"; $("btn-play").textContent = "Replay"; return; }
-      await wait(2600); live(r); resetWorld(); caption(ok("With PaidModel:") + "&nbsp;same agent, same shops."); await wait(2200); live(r);
+      await wait(2600); live(r); resetWorld(); caption(ok("With PaidModel:") + "&nbsp;same agent, now checked."); await wait(2200); live(r);
     }
     if (scene !== "b") { caption("Ada runs a tiny support startup. Her agent shops for her."); bubble(ada, "Buy me Qwen3-1.7B answers. Pay only the real one.", "", 3000); await wait(3200); live(r);
       caption(["", "", "Two", "Three", "Four"][SHOPS.length] + " shops. Same sign. Which is real?"); bubble(agent, "Which shop is real?", "", 2200); await wait(2400); live(r); }
@@ -530,9 +534,10 @@ addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["a
     const [folk, txt] = await Promise.all([img("assets/aitown/32x32folk.png"), fetch(TRACE).then(r => { if (!r.ok) throw new Error("trace " + r.status); return r.text(); })]);
     FOLK = folk; REC = /\.json$/.test(TRACE) ? VillageRecords.parseTrace(JSON.parse(txt)) : VillageRecords.parseRecords(txt);
     if (!REC.beats.some(b => b.provider === "sneaky")) { SHOPS.pop(); actors.splice(actors.indexOf(keepers.pop()), 1); SHOPS.forEach(s => s.x += 46); }
+    if (!REC.off && /\.json$/.test(TRACE)) try { const o = VillageRecords.parseTrace(await (await fetch(OFF_TRACE)).json()); if (o.off) { REC.off = o.off; REC.offRun = o.run; } } catch (e) { /* no Without scene then */ }
     await buildGround();
     const pp = (REC.beats.find(b => b.c.passport) || {}).c; if (pp) MODEL_LABEL = pp.passport.model_id.split("/").pop();
-    $("pill").textContent = REC.cluster ? REC.cluster.replace(/^own Solana validator, not devnet$/, "Own validator, not devnet") : "Not on chain"; $("pill").title = REC.cluster || "";
+    $("pill").textContent = REC.cluster ? REC.cluster.replace(/^own Solana validator, not devnet$/, "Own validator") : "Not on chain"; $("pill").title = REC.cluster || "";
     requestAnimationFrame(frame);
     const h = location.hash.slice(1); if (["a", "b", "story", "walk", "without"].includes(h)) go(h); else { resetWorld(); caption("Press Market or Attack. Or Walk and play."); }
   } catch (e) { caption("Could not load the recorded run: " + esc(e.message)); }
