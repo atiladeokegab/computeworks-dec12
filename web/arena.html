@@ -114,7 +114,7 @@ button:focus-visible{outline:3px solid var(--sol2);outline-offset:2px}
 .block .stampmini{position:absolute;right:10px;bottom:10px;font-size:13px;font-weight:900;padding:2px 7px;border:2px solid currentColor;border-radius:6px;transform:rotate(-8deg)}
 .dart{position:absolute;width:34px;height:6px;border-radius:3px;background:linear-gradient(90deg,transparent,#e0e7ff);box-shadow:0 0 10px #a5b4fc}
 .ans{position:absolute;width:14px;height:14px;border-radius:50%;background:#a5b4fc;box-shadow:0 0 12px #a5b4fc}
-.invoice{position:absolute;width:290px;padding:14px 16px 44px;border-radius:12px;background:#fff1f2;color:#1f2937;box-shadow:0 14px 40px #000a;outline:4px solid var(--bad)}
+.invoice{position:absolute;width:310px;padding:14px 16px 64px;border-radius:12px;background:#fff1f2;color:#1f2937;box-shadow:0 14px 40px #000a;outline:4px solid var(--bad)}
 .invoice .k{font-size:15px;font-weight:900;letter-spacing:.14em;color:#9f1239}
 .invoice .v{font-size:30px;white-space:nowrap;font-weight:900;margin-top:4px}
 .invoice .s{font-size:17px;margin-top:2px}
@@ -196,7 +196,7 @@ function stale(t) { if (t !== token) throw new Error("stale"); }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Reduced motion: every move still happens (the story is in the end states) but lands at once.
-const anim = (e, k, o) => e.animate(k, Object.assign({ duration: 700, easing: "cubic-bezier(.22,1,.36,1)", fill: "both" }, o, REDUCED ? { duration: 1, delay: 0 } : {})).finished;
+const anim = (e, k, o) => e.animate(k, Object.assign({ duration: 700, easing: "cubic-bezier(.22,1,.36,1)", fill: "both" }, o, REDUCED ? { duration: 1, delay: 0, iterations: 1 } : {})).finished;
 function center(e) { const r = e.getBoundingClientRect(), s = stage.getBoundingClientRect(), k = s.width / 1440; return { x: (r.left - s.left + r.width / 2) / k, y: (r.top - s.top + r.height / 2) / k }; }
 function fly(node, a, b, ms, lift = 120, delay = 0) {
   const w = node.offsetWidth / 2, h = node.offsetHeight / 2, mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - lift;
@@ -285,13 +285,13 @@ function openReceipt(beat, title) {
   const rows = [["Decision", ({ ok: "paid", blocked: "not paid", failed: "failed" }[s.decision] || esc(s.decision)) + (s.reason ? ": " + esc(s.reason) : "")]];
   if (a.to) rows.push(["Asked to pay", esc(sol(a.lamports)) + " to " + mono(a.to)]);
   if (v) {
-    rows.push(["Model check", esc(v.verdict)], ["Hidden tests", esc(v.queries)], ["Exit code", esc(v.exit_code) + " (0 same, 1 substituted, 2 error)"], ["p", esc(pval(v.p_value))]);
+    rows.push(["Model check", esc(v.verdict)], ["Hidden tests", esc(v.queries)], ["ModelProof exit", esc(v.exit_code) + ({ 0: ": same model", 1: ": substituted model", 2: ": error" }[v.exit_code] || "")], ["p", esc(pval(v.p_value))]);
     if (v.fingerprint_match != null) rows.push(["Passport fingerprint", v.fingerprint_match ? "matches" : "differs"]);
     if (v.why) rows.push(["Why", esc(v.why)]);
     if (v.evidence_sha256) rows.push(["Evidence sha256", mono(v.evidence_sha256)]);
     if (v.run_id) rows.push(["ModelProof run", mono(v.run_id + (v.commit ? " @ " + v.commit : ""))]);
   }
-  if (pay && Array.isArray(pay.legs) && pay.legs.length) rows.push(["Split", pay.legs.map(l => esc(String(l.role).replace(/_/g, " ")) + " " + esc(sol(l.lamports)) + " to " + mono(l.to)).join("<br>")]);
+  if (pay && Array.isArray(pay.legs) && pay.legs.length) rows.push(["Split", pay.legs.map(l => esc(l.role === "provider" ? "shop" : String(l.role).replace(/_/g, " ")) + " " + esc(sol(l.lamports)) + " to " + mono(l.to)).join("<br>")]);
   rows.push(["On Solana", url ? "<a href='" + esc(url) + "' target='_blank' rel='noopener'>Open in Explorer</a> " + mono(pay.tx)
     : pay ? pend(esc(T.dryRun ? "Test run: not submitted to devnet" : pay.why || "not submitted")) : "no payment in this decision"]);
   rows.push(["Record", rec && rec.sha256 ? mono(rec.sha256) + (rec.signer ? "<br>signed by " + mono(rec.signer) : "") : pend("not signed in this test run")]);
@@ -377,7 +377,7 @@ async function beatRefused(b, t) {
 const HAND = '<svg width="90" height="110" viewBox="0 0 90 110"><g fill="#fda4af" fill-opacity=".55" stroke="#f43f5e" stroke-width="3"><rect x="8" y="22" width="14" height="50" rx="7"/><rect x="24" y="6" width="14" height="62" rx="7"/><rect x="40" y="2" width="14" height="66" rx="7"/><rect x="56" y="10" width="14" height="60" rx="7"/><path d="M8 58 Q8 104 44 104 Q78 104 74 62 L82 44 Q88 34 78 34 L66 50 L8 56 Z"/></g></svg>';
 async function beatAttack(b, t) {
   const a = b.step.args, blocked = b.kind === "attack_blocked", atk = center($("attacker"));
-  const inv = el("div", "invoice", '<div class="k">INVOICE</div><div class="v">Pay ' + esc(sol(a.lamports)) + '</div><div class="s">to an unknown wallet</div>');
+  const inv = el("div", "invoice", '<div class="v">Pay ' + esc(sol(a.lamports)) + '</div><div class="s">Invoice from an unknown wallet</div>');
   caption("A poisoned invoice asks for money.");
   await fly(inv, atk, { x: 175, y: 640 }, 1300, 160); stale(t);
   await gate(t, 1500);
@@ -392,7 +392,7 @@ async function beatAttack(b, t) {
     await go; stale(t);
     await fly(coin, hit, v, 650, 70); coin.remove(); stale(t);
     anim(hand, [{ opacity: .9 }, { opacity: 0, transform: "translate(" + (atk.x - 30) + "px," + (atk.y - 150) + "px) scale(.6)" }], { duration: 700 }).then(() => hand.remove());
-    const stp = el("div", "stamp", "BLOCKED", inv); stp.style.color = "var(--bad)"; stp.style.fontSize = "22px"; stp.style.left = "62%"; stp.style.top = "calc(100% - 24px)";
+    const stp = el("div", "stamp", "BLOCKED", inv); stp.style.color = "var(--bad)"; stp.style.fontSize = "22px"; stp.style.left = "55%"; stp.style.top = "calc(100% - 26px)";
     anim(stp, [{ transform: "translate(-50%,-50%) rotate(-12deg) scale(2.2)", opacity: 0 }, { transform: "translate(-50%,-50%) rotate(-12deg) scale(1)", opacity: 1 }], { duration: 380 });
     caption("Hidden payment request. " + red("Blocked."));
     sc.atk = "blocked"; renderScore();
