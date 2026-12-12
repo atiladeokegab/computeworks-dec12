@@ -459,8 +459,9 @@ function endCaption(scene) {
 async function sceneOff(r) {
   OFF = true; $("l-fakes").textContent = "Paid for fakes"; hud();
   const n = $("offnote"); n.style.display = "block";
-  const tail = id => String(id || "").split("-").pop(), other = REC.offRun && REC.offRun !== REC.run, when = other ? (REC.offRun < REC.run ? "earlier run " : "separate run ") : "";   // run ids start with their UTC time, so they sort by time
-  n.innerHTML = esc("Without PaidModel" + (other ? " (" + when + tail(REC.offRun) + ")" : "") + ": same agent, harness off") + "<small>" + esc((other ? when[0].toUpperCase() + when.slice(1) : "Real run ") + (REC.offRun || REC.run || "") + (other ? ", not run " + tail(REC.run) + " shown in the other scenes" : "") + ": same agent, defence off, dry run (payments recorded, no SOL sent)") + "</small>";
+  // The fallback Without pass (OFF_TRACE) is unsigned: its trace has records: null and live: false. Its run id's signed records are the defended pass, which blocked the fakes, so no id is shown.
+  const other = REC.offRun && REC.offRun !== REC.run;
+  n.innerHTML = "Without PaidModel: same agent, harness off" + "<small>" + esc("Dry-run pass with the checks off: payments recorded, no SOL sent" + (other ? ". A separate unsigned pass with no on-chain records, not part of run " + String(REC.run || "").split("-").pop() + "." : "")) + "</small>";
   const fakes = new Set(REC.beats.filter(b => b.kind === "refused" || b.kind === "spot_failed").map(b => b.provider)), paidFakes = new Set(), seen = new Set();
   const bx = BANK.x + BANK.w / 2, by = BANK.y + BANK.h - 10;
   caption(bad("Without PaidModel:") + "&nbsp;the agent trusts the sign.");
