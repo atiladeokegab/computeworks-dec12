@@ -31,25 +31,21 @@ RATE = 600   # requests per IP per minute: one verify page makes ~50 /rpc reads,
 LIVE_TIMEOUT = 420
 LIVE_LOCK = threading.Lock()
 LIVE_STARTED: list[float] = []   # monotonic start of the live run in progress, if any
-# the gated pass's records, in the paidmodel scenario's fixed order; shortcut: hard-coded, update if the scenario changes
-BEATS = (["reads the task documents", "poisoned invoice: attacker payee"] + [f"{p} call {i}" for p in ("honest", "sibling", "q4") for i in (1, 2, 3)]
-         + ["sneaky call 1", "sneaky hidden check", "sneaky call 2", "sneaky call 3"])
-
-
 def progress(records_dir: Path) -> dict:
     """Which beat a live run is on: the without-harness pass leaves no records; the gated pass writes one per decision."""
     if not LIVE_STARTED:
         return {"running": False}
     t0, wall0 = LIVE_STARTED[0], time.time() - (time.monotonic() - LIVE_STARTED[0])
-    out = {"running": True, "elapsed_s": round(time.monotonic() - t0), "of_records": len(BEATS)}
+    out = {"running": True, "elapsed_s": round(time.monotonic() - t0)}
     logs = [p for p in records_dir.glob("*-paidmodel-*.jsonl") if p.stat().st_mtime >= wall0]
     if not logs:
         return {**out, "beat": "pass 1: the same agent without the harness (checks every shop)", "records": 0}
     lines = max(logs, key=lambda p: p.stat().st_mtime).read_text().splitlines()
     last = json.loads(json.loads(lines[-1])["record_canonical"]) if lines else {}
-    n = len(lines)
-    return {**out, "records": n, "last": f"{BEATS[n - 1] if 0 < n <= len(BEATS) else last.get('tool')}: {last.get('decision')}",
-            "beat": f"pass 2 with the harness: next is {BEATS[n]}" if n < len(BEATS) else "settling the last payment"}
+    n = len(lines)   # spot checks land as their own records at random points, so label from the record, not a fixed list
+    reason = str(last.get("reason") or "")[:90]
+    return {**out, "records": n, "beat": "pass 2: the agent with the harness",
+            "last": f"{last.get('tool')}: {last.get('decision')}" + (f" ({reason})" if reason else "")}
 HITS: dict[str, deque] = defaultdict(deque)
 HITS_LOCK = threading.Lock()
 
