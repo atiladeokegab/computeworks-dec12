@@ -25,5 +25,6 @@ if (+clicks) {
   out.after = await settled();
 }
 out.rows = await ev('document.querySelectorAll("#records details").length');
+out.stale = await ev('document.getElementById("stale") ? document.getElementById("stale").textContent : ""');
 console.log(JSON.stringify(out));
 ws.close();

@@ -45,6 +45,7 @@
 reason) and anchored its hash on <span class="chain">Solana</span>. This page re-checks all of it in your browser: each record's
 SHA-256, its ed25519 signature, that it names the record before it, and its transaction on chain.</p>
 <section id="banner" class="banner wait"><p class="big">Loading…</p></section>
+<p id="stale" class="muted"></p>
 <p id="where" class="muted"></p>
 <div id="records"></div>
 <details id="own"><summary>Check your own records</summary>
@@ -218,6 +219,8 @@ async function verifyAll(records, { signer, run }) {
   if (first && (broken || !(passed("signature") && passed("signer")))) key.label = `not shown: record #${(broken || recs[0]).body.seq} did not verify (hash, signature, chain link, signer or run)`;
   else if (first && !deferred) { const k = await (keyChecks[first.signer] ??= attestedKey(first.signer, rpc, VERIFIER, b58)); key = { tdx: k.state === "tdx", label: keyLabel(k) }; }
   render(top, recs, key, first ? first.signer : signer, run || (recs[0] && recs[0].body.run_id));
+  // c3c9b3 was signed by the sealed key before the harness read the chain, so its records still say "no enclave"
+  document.getElementById("stale").textContent = key.tdx && att && att.mode !== "tdx" ? `This run's own 'no enclave' field is a stale label from before the harness read the chain; the records were signed by ${first.signer.slice(0, 6)}…, the key sealed in the Intel TDX machine.` : "";
 }
 async function verify(rec, keyChecks) {
   const bytes = new TextEncoder().encode(rec.record_canonical);

@@ -138,6 +138,18 @@ def test_page_labels_the_key_only_when_its_signature_and_expected_signer_verify(
 
 
 @needs_chrome
+def test_a_run_whose_records_say_no_enclave_but_whose_key_is_sealed_on_chain_says_the_label_is_stale(tmp_path):
+    c3 = (ROOT / "tests" / "fixtures" / "20261212T142132Z-paidmodel-c3c9b3.jsonl").read_text()
+    assert json.loads(json.loads(c3.splitlines()[0])["record_canonical"])["attestation"]["mode"] == "none"
+    page, _ = run_page(tmp_path / "a", c3, f"rpc=/rpc&signer={SEALED}&run=20261212T142132Z-paidmodel-c3c9b3")
+    assert "Intel TDX sealed key" in page["first"], page
+    assert page["stale"] == "This run's own 'no enclave' field is a stale label from before the harness read the chain; the records were signed by 4DoTEm…, the key sealed in the Intel TDX machine.", page
+    sealed, _ = run_page(tmp_path / "b", LOG.read_text(), f"rpc=/rpc&signer={SEALED}&run={RUN}")
+    unsealed, _ = run_page(tmp_path / "c", c3, f"rpc=/rpc&signer={SEALED}&run=20261212T142132Z-paidmodel-c3c9b3", live_accounts=0)
+    assert sealed["stale"] == "" and unsealed["stale"] == "", (sealed, unsealed)   # a tdx run, or a key not sealed on chain: no line
+
+
+@needs_chrome
 def test_a_deferred_page_says_pending_not_checked(tmp_path):
     # no rpc= on a page that is not the live demo: the on-chain checks, the key's label included, are deferred to it
     page, calls = run_page(tmp_path, LOG.read_text(), f"signer={SEALED}&run={RUN}")
