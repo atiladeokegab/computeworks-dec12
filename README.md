@@ -117,7 +117,7 @@ More:
 ```sh
 uv run pytest -q                                                   # offline tests (ModelProof and the chain mocked)
 uv run intentlock demo --scenario email --defence both             # poisoned inbox, without and with the gate (exit 0)
-uv run intentlock-chain verify --expect-run <run_id> records/<run_id>.jsonl   # re-check a signed, on-chain log (INTENTLOCK_RPC picks the validator): exit 0 only when every record is on chain (or open web/verify.html)
+INTENTLOCK_RPC=http://136.71.64.250:8080/rpc uv run intentlock-chain verify --expect-signer 7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA --expect-run 20261212T135256Z-paidmodel-849fb8 records/20261212T135256Z-paidmodel-849fb8.jsonl   # re-check a signed log on our own Solana validator (not devnet), through the live demo's read-only RPC: exit 0 (101 PASS); without INTENTLOCK_RPC it asks devnet, where these txs do not exist
 uv run intentlock-ui                                               # split-screen demo UI on http://127.0.0.1:8765/
 
 # PaidModel: three providers all claim Qwen/Qwen3-1.7B; the harness pays only the one ModelProof verifies.
