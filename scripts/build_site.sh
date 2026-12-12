@@ -18,11 +18,15 @@ copy zeus/arena web/arena-trace.js site
 copy zeus/arena web/traces site
 copy hephaestus/docs docs/deck site
 copy devin2/chain web/verify.html site
+copy devin2/chain records site
 rm -f site/deck/SCRIPT.md site/deck/STORY.md   # speaker notes stay in the repo, not on the stage site
 touch site/.nojekyll
 
 TRACE=$(cd site && ls traces/*.json | sort | tail -1)
 [ -n "$TRACE" ] || { echo "no trace in zeus/arena web/traces" >&2; exit 1; }
+RECORD=$(cd site && ls records/*.jsonl | sort | tail -1)
+read -r CLUSTER SIGNER RUN < <(head -1 "site/$RECORD" | python3 -c 'import sys,json; d=json.load(sys.stdin); r=json.loads(d["record_canonical"]); print(((d.get("solana") or {}).get("cluster") or "unknown").replace(" ","_"), d["signer"], r["run_id"])')
+CLUSTER=${CLUSTER//_/ }
 cat > site/index.html <<EOF
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,7 +37,7 @@ cat > site/index.html <<EOF
 <ul>
 <li><a href="arena.html?trace=$TRACE">Arena</a>: plays a real recorded run (<code>$TRACE</code>). <a href="arena.html?trace=$TRACE&amp;mode=off">Same run without the harness</a>.</li>
 <li><a href="deck/index.html">Deck</a></li>
-<li><a href="verify.html">Verify a record</a>: paste a signed decision record; your browser checks its signature and its memo on Solana devnet.</li>
+<li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN">Verify a real signed run</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain. Its transactions went to: <b>$CLUSTER</b>, so the public page cannot see them (on-chain rows show "not found"). Or <a href="verify.html">paste your own record</a>.</li>
 <li><a href="https://github.com/atiladeokegab/computeworks-dec12">Source on GitHub</a></li>
 </ul>
 <p><small>Built from: <a href="SOURCES.txt">SOURCES.txt</a></small></p>
