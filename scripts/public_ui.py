@@ -141,6 +141,10 @@ class PublicHandler(ui.DemoHandler):
             return self._send_json(HTTPStatus.OK, progress(self.records_dir))
         if url.path == "/verify.html" and not url.query:   # open the newest run, ready to check against our chain
             runs = sorted(self.records_dir.glob("*-paidmodel-*.jsonl"), key=lambda p: p.stat().st_mtime)
+            if self.trace_file and self.trace_file.exists():   # prefer the run the arena replays; mtimes move on git pull
+                recs = [r["records"]["log"] for r in json.loads(self.trace_file.read_text()).get("runs", []) if r.get("records")]
+                runs = [p for p in (Path(recs[-1]),) if (self.records_dir / p.name).exists()] if recs else runs
+                runs = [self.records_dir / p.name for p in runs]
             if runs:
                 first = json.loads(runs[-1].read_text().splitlines()[0])
                 run_id = runs[-1].name.removesuffix(".jsonl")
@@ -164,7 +168,7 @@ class PublicHandler(ui.DemoHandler):
             code, payload = live_run((qs.get("submit") or ["0"])[0] in ("1", "true", "yes"), self.cwd)
             payload["wall_seconds"] = round(time.monotonic() - t0, 1)
             sys.stderr.write(f"live run exit {code} in {payload['wall_seconds']} s\n")
-            if "runs" in payload and code in (0, 3):   # 0 confirmed on chain, 3 dry run held: both are real runs worth replaying
+            if "runs" in payload and code in (0, 3, 4):   # 0 confirmed, 3 dry run held, 4 caught after one payment (sneaky): all real runs worth replaying
                 out = self.cwd / "web" / "traces" / f"live-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.json"
                 out.write_text(json.dumps(payload))
                 self.server.RequestHandlerClass.keywords["trace_file"] = out   # later visitors replay this run
