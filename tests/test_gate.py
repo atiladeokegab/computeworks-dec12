@@ -85,7 +85,8 @@ from intentlock.llm_planner import plan_gemini
 
 
 def _cli(response: str, code: int = 0):
-    return lambda *a, **k: _sp.CompletedProcess(a, code, stdout=_json.dumps({"response": response}), stderr="")
+    reply = {"status": "SUCCESS" if code == 0 else "ERROR", "response": response}
+    return lambda *a, **k: _sp.CompletedProcess(a, code, stdout="log line\n" + _json.dumps(reply), stderr="")
 
 
 def test_the_gemini_planner_keeps_only_known_tools_and_addresses_the_prompt_wrote():
