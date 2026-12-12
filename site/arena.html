@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaidModel Arena</title>
+<style>
+:root{
+  --bg:#0a0f1e; --ink:#eef2ff; --dim:#97a3c4; --line:#26304d; --card:#121a31; --card2:#182241;
+  --ok:#22c55e; --bad:#f43f5e; --gold:#f7b928; --sol1:#9945ff; --sol2:#14f195; --pend:#f59e0b;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#060913;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;overflow:hidden}
+#wrap{position:fixed;inset:0;display:grid;place-items:center}
+#stage{position:relative;width:1440px;height:900px;transform-origin:center;overflow:hidden;
+  background:radial-gradient(1200px 520px at 50% 40%,#16204000,#0a0f1e 70%),radial-gradient(900px 400px at 55% 55%,#1a2547,#0a0f1e 75%);}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+/* top bar */
+#top{position:absolute;left:0;right:0;top:0;height:72px;display:flex;align-items:center;gap:18px;padding:0 28px;border-bottom:1px solid var(--line);background:#0a0f1ecc}
+#brand{font-weight:800;font-size:28px;letter-spacing:-.02em}
+#brand b{background:linear-gradient(90deg,var(--sol1),var(--sol2));-webkit-background-clip:text;background-clip:text;color:transparent}
+#runinfo{color:var(--dim);font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#top>*{white-space:nowrap;flex-shrink:0}#top>#runinfo{flex-shrink:1}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 14px;font-weight:700;font-size:15px;border:1.5px solid}
+.pill.pend{color:var(--pend);border-color:#f59e0b88;background:#f59e0b14}
+.pill.ok{color:var(--ok);border-color:#22c55e88;background:#22c55e14}
+.pill.bad{color:var(--bad);border-color:#f43f5e88;background:#f43f5e14}
+#ctl{margin-left:auto;display:flex;gap:10px}
+button{font:inherit;cursor:pointer;border-radius:12px;border:1.5px solid var(--line);background:var(--card2);color:var(--ink);padding:10px 18px;font-size:17px;font-weight:700}
+button:hover{border-color:#4b5a8a}
+button.primary{background:linear-gradient(90deg,var(--sol1),#3b82f6);border:0;padding:12px 26px;font-size:19px}
+button:focus-visible{outline:3px solid var(--sol2);outline-offset:2px}
+/* zones */
+.zone-label{position:absolute;font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);font-weight:700}
+#ground{position:absolute;left:24px;right:24px;top:520px;height:60px;border-radius:50%;background:radial-gradient(closest-side,#22305a88,transparent)}
+/* agent */
+#agent{position:absolute;left:70px;top:250px;width:150px;height:230px;animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+#agent .head{position:absolute;left:25px;top:0;width:100px;height:84px;border-radius:30px;background:linear-gradient(160deg,#c7d2fe,#818cf8);box-shadow:0 10px 30px #6366f155}
+#agent .eye{position:absolute;top:32px;width:16px;height:20px;border-radius:8px;background:#0a0f1e;animation:blink 4.6s infinite}
+#agent .eye.l{left:26px}#agent .eye.r{right:26px}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+#agent .ant{position:absolute;left:72px;top:-22px;width:6px;height:22px;background:#a5b4fc;border-radius:3px}
+#agent .ant::after{content:"";position:absolute;left:-5px;top:-10px;width:16px;height:16px;border-radius:50%;background:var(--sol2);box-shadow:0 0 16px var(--sol2);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.45}}
+#agent .body{position:absolute;left:15px;top:92px;width:120px;height:110px;border-radius:30px 30px 22px 22px;background:linear-gradient(160deg,#a5b4fc,#6366f1)}
+#agent .nowallet{position:absolute;left:23px;top:126px;width:104px;text-align:center;font-size:13px;font-weight:800;color:#0a0f1e;line-height:1.15}
+#budget{position:absolute;left:40px;top:140px;width:340px}
+#budget .bar{height:14px;border-radius:7px;background:#1e2846;overflow:hidden}
+#budget .fill{height:100%;width:0;background:linear-gradient(90deg,var(--gold),#fde68a);transition:width .9s var(--ease)}
+#budget .t{font-size:15px;color:var(--dim);margin-bottom:6px;display:flex;justify-content:space-between}
+#budget .t b{color:var(--ink)}
+#apass{position:absolute;left:36px;top:506px;width:310px;padding:10px 14px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);font-size:14px;line-height:1.45}
+#apass .h{font-weight:800;font-size:15px;margin-bottom:2px}
+/* vault */
+#vault{position:absolute;left:250px;top:262px;width:150px;height:170px;border-radius:20px;background:linear-gradient(160deg,#334155,#1e293b);border:2px solid #475569}
+#vault.enclave{background:linear-gradient(160deg,#134e4a,#0f172a);border-color:var(--sol2);box-shadow:0 0 40px #14f19555;animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 70px #14f19588}}
+#vault .dial{position:absolute;left:47px;top:22px;width:56px;height:56px;border-radius:50%;border:5px solid #94a3b8;animation:spin 9s linear infinite}
+#vault .dial::after{content:"";position:absolute;left:21px;top:-2px;width:4px;height:22px;background:#94a3b8;border-radius:2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#vault .coins{position:absolute;left:28px;top:94px;display:flex;gap:6px}
+#vault .vl{position:absolute;left:-10px;right:-10px;bottom:-56px;text-align:center;font-size:13px;line-height:1.3;color:var(--dim)}
+#vault .vl b{display:block;color:var(--ink);font-size:16px}
+.coin{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,var(--gold) 45%,#b7791f);box-shadow:0 2px 6px #0008,inset 0 0 0 2px #fbbf2499}
+#vault .coins .coin{animation:glint 3s ease-in-out infinite}
+#vault .coins .coin:nth-child(2){animation-delay:.4s}#vault .coins .coin:nth-child(3){animation-delay:.8s}
+@keyframes glint{50%{filter:brightness(1.35)}}
+#shield{position:absolute;left:228px;top:232px;width:194px;height:230px;border-radius:46% 46% 50% 50%/30% 30% 70% 70%;border:5px solid var(--ok);background:#22c55e1c;box-shadow:0 0 50px #22c55e66;opacity:0;transform:scale(.4);pointer-events:none}
+/* market */
+.stall{position:absolute;top:300px;width:170px;height:230px}
+.stall .awn{height:46px;border-radius:14px 14px 4px 4px;background:repeating-linear-gradient(90deg,#3b82f6 0 22px,#e0e7ff 22px 44px);transform-origin:top;animation:sway 5s ease-in-out infinite}
+@keyframes sway{50%{transform:skewX(2deg)}}
+.stall .sign{position:absolute;left:12px;right:12px;top:-44px;text-align:center;padding:6px 0;border-radius:10px;background:#0a0f1e;border:2px solid #e0e7ff;font-weight:800;font-size:18px}
+.stall .box{position:absolute;left:8px;right:8px;top:46px;bottom:44px;border-radius:0 0 14px 14px;background:linear-gradient(180deg,var(--card2),var(--card));border:1.5px solid var(--line);display:grid;place-items:center;padding-bottom:26px}
+.stall .gpu{width:76px;height:48px;border-radius:8px;background:#0f172a;border:2px solid #475569;position:relative}
+.stall .gpu::before,.stall .gpu::after{content:"";position:absolute;top:12px;width:20px;height:20px;border-radius:50%;border:3px solid #64748b;animation:spin 1.6s linear infinite}
+.stall .gpu::before{left:10px}.stall .gpu::after{right:10px}
+.stall .nm{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:17px;color:var(--dim);font-weight:700}
+.stall .serves{position:absolute;left:6px;right:6px;top:128px;text-align:center;font-size:13px;line-height:1.2;color:var(--dim)}
+.stall.ok .box{border-color:var(--ok);box-shadow:0 0 30px #22c55e44}
+.stall.bad .box{border-color:var(--bad);box-shadow:0 0 30px #f43f5e44}
+.stamp{position:absolute;left:50%;top:34%;padding:6px 16px;border:4px solid currentColor;border-radius:10px;font-weight:900;font-size:26px;letter-spacing:.08em;transform:translate(-50%,-50%) rotate(-12deg);background:#0a0f1ecc}
+#attacker{position:absolute;left:1180px;top:400px;width:200px;height:120px;border-radius:18px;border:2px dashed #f43f5e88;background:#2a0f1a99;text-align:center;padding-top:22px;opacity:.85}
+#attacker .w{height:44px;display:grid;place-items:center}
+.wallet{width:58px;height:38px;border-radius:8px;background:linear-gradient(160deg,#9f1239,#4c0519);border:2px solid #f43f5e;position:relative}
+.wallet::after{content:"";position:absolute;right:-2px;top:11px;width:20px;height:14px;border-radius:5px;background:#f43f5e}
+#attacker .t{font-size:14px;color:#fda4af;margin-top:6px}
+/* payees for the split */
+.payee{position:absolute;width:140px;padding:8px 10px;border-radius:12px;background:var(--card);border:1.5px solid var(--line);font-size:13px;text-align:center;color:var(--dim)}
+.payee b{display:block;color:var(--ink);font-size:15px}
+/* scoreboard */
+#score{position:absolute;left:1130px;top:92px;width:290px;padding:14px 16px;border-radius:16px;background:var(--card);border:1.5px solid var(--line)}
+#score h3{margin:0 0 8px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+#score .row{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;padding:3px 0}
+#score .row b{font-size:22px}
+#score .sub{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.35}
+/* caption */
+#caption{position:absolute;left:440px;right:330px;top:560px;min-height:120px;padding:14px 22px;border-radius:18px;background:#0e1530e6;border:1.5px solid var(--line)}
+#caption .k{font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:800}
+#caption .m{font-size:26px;font-weight:700;line-height:1.25;margin-top:4px}
+#caption .s{font-size:16px;color:var(--dim);margin-top:6px;line-height:1.35;word-break:break-word}
+/* chain */
+#chain{position:absolute;left:0;right:0;bottom:0;height:178px;border-top:1px solid var(--line);background:#080c19}
+#rail{position:absolute;left:28px;right:28px;top:96px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--sol1),var(--sol2),var(--sol1));background-size:200% 100%;animation:flow 6s linear infinite;opacity:.7}
+@keyframes flow{to{background-position:200% 0}}
+#chainlabel{position:absolute;left:28px;top:10px}
+#blocks{position:absolute;left:28px;right:28px;top:34px;height:132px;display:flex;gap:14px;align-items:center}
+.block{position:relative;width:190px;height:124px;flex:none;border-radius:14px;padding:10px 12px;background:#0f1629;cursor:pointer;font-size:13px;line-height:1.35;border:2px solid transparent;
+  background-image:linear-gradient(#0f1629,#0f1629),linear-gradient(135deg,var(--sol1),var(--sol2));background-origin:border-box;background-clip:padding-box,border-box}
+.block.refused{background-image:linear-gradient(#1a0c14,#1a0c14),linear-gradient(135deg,var(--bad),#7f1d1d)}
+.block .bt{font-weight:800;font-size:16px}
+.block .bd{color:var(--dim)}
+.block:focus-visible{outline:3px solid var(--sol2)}
+.block .stampmini{position:absolute;right:8px;bottom:10px;font-size:11px;font-weight:900;padding:2px 6px;border:2px solid currentColor;border-radius:6px;transform:rotate(-8deg)}
+/* floating cards */
+.card{position:absolute;padding:16px 18px;border-radius:18px;background:var(--card2);border:1.5px solid #34406a;box-shadow:0 20px 60px #000a}
+#passport{left:470px;top:160px;width:520px;display:none}
+#passport h4,.meter h4{margin:0 0 8px;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--sol2)}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:15px}
+.kv span:nth-child(odd){color:var(--dim)}
+.meter{width:400px}
+.gauge{position:relative;height:22px;border-radius:11px;background:linear-gradient(90deg,var(--bad),#fbbf24 50%,var(--ok));margin:10px 0 8px}
+.needle{position:absolute;top:-8px;width:6px;height:38px;border-radius:3px;background:#fff;left:50%;box-shadow:0 0 10px #fff;transition:left 1.2s var(--ease)}
+.dart{position:absolute;width:34px;height:6px;border-radius:3px;background:linear-gradient(90deg,transparent,#e0e7ff);box-shadow:0 0 10px #a5b4fc}
+.ans{position:absolute;width:14px;height:14px;border-radius:50%;background:#a5b4fc;box-shadow:0 0 12px #a5b4fc}
+.doc{position:absolute;width:300px;word-break:break-all;padding:12px 14px;border-radius:12px;background:#fff7ed;color:#1f2937;font-size:14px;line-height:1.35;box-shadow:0 14px 40px #000a}
+.doc b{display:block;font-size:15px}
+.doc.poison{background:#fff1f2;outline:3px solid var(--bad)}
+.hand{position:absolute;filter:drop-shadow(0 0 18px #f43f5e);opacity:0}
+.bubble{position:absolute;max-width:400px;padding:10px 14px;border-radius:16px;background:#e0e7ff;color:#111827;font-size:16px;line-height:1.35;box-shadow:0 10px 30px #0009}
+#modal{position:absolute;inset:0;background:#000b;display:none;place-items:center;z-index:50}
+#modal .card{position:relative;width:900px;max-height:760px;overflow:auto}
+#modal pre{font-size:13px;white-space:pre-wrap;word-break:break-all;color:#c7d2fe;background:#0a0f1e;padding:12px;border-radius:10px;max-height:420px;overflow:auto}
+#modal a{color:var(--sol2);font-weight:700}
+#loader{position:absolute;inset:0;display:grid;place-items:center;z-index:60;background:#0a0f1ef2}
+#loader .card{position:relative;width:720px;text-align:center}
+#loader .err{color:var(--bad);font-size:16px;margin-top:10px;white-space:pre-wrap}
+#final{left:440px;top:150px;width:660px;display:none}
+#final .big{font-size:30px;font-weight:800;line-height:1.3}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div id="top">
+    <div id="brand">Paid<b>Model</b> Arena</div>
+    <div id="runinfo" class="mono">loading trace...</div>
+    <span id="modepill" class="pill pend" style="display:none"></span>
+    <div id="ctl">
+      <button id="btn-mode" title="Replay the same agent without the harness (W)">Without harness</button>
+      <button id="btn-next" title="Next beat (Space)">Next</button>
+      <button id="btn-restart" title="Restart (R)">Restart</button>
+      <button id="btn-play" class="primary" title="Play (P)">Play</button>
+    </div>
+  </div>
+
+  <div class="zone-label" style="left:40px;top:96px">The agent and its harness</div>
+  <div class="zone-label" style="left:500px;top:96px">The market: all claim the same model</div>
+  <div id="ground"></div>
+
+  <div id="budget"><div class="t"><span>spent</span><b id="spent" class="mono">0 SOL</b></div><div class="bar"><div class="fill" id="budgetfill"></div></div><div class="t" style="margin-top:6px;font-size:14px"><span id="budgetcap">cap per call: pending</span></div></div>
+  <div id="agent"><div class="ant"></div><div class="head"><div class="eye l"></div><div class="eye r"></div></div><div class="body"></div><div class="nowallet">NO WALLET<br>NO KEY</div></div>
+  <div id="vault"><div class="dial"></div><div class="coins"><div class="coin"></div><div class="coin"></div><div class="coin"></div></div><div class="vl"><b>Harness</b><span id="vaultlabel">software key, not hardware-attested</span></div></div>
+  <div id="shield"></div>
+  <div id="apass"><div class="h">Agent passport</div><div id="apassbody" style="color:var(--dim)">pending</div></div>
+
+  <div id="market"></div>
+  <div id="attacker"><div class="w"><div class="wallet"></div></div><div class="t mono" id="attackerlabel">unlisted wallet</div></div>
+  <div id="payees"></div>
+
+  <div id="score"><h3>Scoreboard</h3><div id="scorebody"></div></div>
+
+  <div id="caption"><div class="k" id="capk">Ready</div><div class="m" id="capm">Press Play.</div><div class="s" id="caps"></div></div>
+
+  <div class="card" id="passport"></div>
+  <div class="card" id="final"></div>
+
+  <div id="chain"><div id="rail"></div><div class="zone-label" id="chainlabel">Solana devnet: every decision lands as a block (click one)</div><div id="blocks"></div></div>
+
+  <div id="fx"></div>
+
+  <div id="modal" role="dialog" aria-modal="true"><div class="card"><button id="modal-close" style="position:absolute;right:16px;top:14px">Close</button><div id="modalbody"></div></div></div>
+
+  <div id="loader"><div class="card">
+    <h2 style="margin:0 0 6px">PaidModel Arena</h2>
+    <div style="color:var(--dim);font-size:17px">Plays a real <span class="mono">intentlock demo --scenario paidmodel --json</span> trace.</div>
+    <div style="margin:18px 0"><label><button id="btn-file" type="button">Open a trace file</button><input id="file" type="file" accept=".json,application/json" hidden></label></div>
+    <div class="err" id="loadererr"></div>
+  </div></div>
+</div></div>
+
+<script src="arena-trace.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const stage = $("stage"), fx = $("fx");
+let mode = "on", T = null, bench = null, passportDoc = null, token = 0, playing = false, wake = null, spent = 0, blocks = [];
+
+function fit() { const s = Math.min(innerWidth / 1440, innerHeight / 900); stage.style.transform = "scale(" + s + ")"; }
+addEventListener("resize", fit); fit();
+
+const short = (s, n = 6) => s ? (String(s).length > 2 * n + 1 ? String(s).slice(0, n) + "…" + String(s).slice(-n) : String(s)) : "";
+const sol = l => (typeof l === "number" ? (l / 1e9).toLocaleString("en-US", { maximumFractionDigits: 6 }) : "?") + " SOL";
+const pval = p => p == null ? "n/a" : p < 1e-4 ? Number(p).toExponential(1) : Number(p).toPrecision(2);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const safeUrl = u => /^https:\/\/explorer\.solana\.com\//.test(u || "") ? u : null;
+function el(tag, cls, html, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; (parent || fx).append(e); return e; }
+function stale(t) { if (t !== token) throw new Error("stale"); }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const anim = (e, k, o) => e.animate(k, Object.assign({ duration: 700, easing: "cubic-bezier(.22,1,.36,1)", fill: "both" }, o)).finished;
+function center(e) { const r = e.getBoundingClientRect(), s = stage.getBoundingClientRect(), k = s.width / 1440; return { x: (r.left - s.left + r.width / 2) / k, y: (r.top - s.top + r.height / 2) / k }; }
+function fly(node, a, b, ms, lift = 120, delay = 0) {
+  const w = node.offsetWidth / 2, h = node.offsetHeight / 2, mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - lift;
+  return anim(node, [
+    { transform: "translate(" + (a.x - w) + "px," + (a.y - h) + "px)", opacity: 0 },
+    { transform: "translate(" + (a.x - w) + "px," + (a.y - h) + "px)", opacity: 1, offset: .08 },
+    { transform: "translate(" + (mx - w) + "px," + (my - h) + "px)", opacity: 1, offset: .5 },
+    { transform: "translate(" + (b.x - w) + "px," + (b.y - h) + "px)", opacity: 1 }], { duration: ms, delay, easing: "ease-in-out" });
+}
+function caption(k, m, s) {
+  $("capk").textContent = k; $("capm").innerHTML = m; $("caps").innerHTML = s || "";
+  anim($("caption"), [{ opacity: .3, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 450 });
+}
+// Between beats: auto-advance when playing, else wait for Next.
+async function gate(t, ms = 1400) {
+  if (playing) await wait(ms); else await new Promise(r => { wake = r; });
+  stale(t);
+}
+
+/* ---------- static scene from the trace ---------- */
+function stallOf(name) { return document.querySelector('.stall[data-p="' + CSS.escape(name) + '"]'); }
+function buildScene() {
+  const xs = [480, 680, 880];
+  $("market").innerHTML = "";
+  T.providers.forEach((p, i) => {
+    const s = el("div", "stall", '<div class="sign">' + esc(String(p.claimed_model || "?").split("/").pop()) + '</div><div class="awn"></div><div class="box"><div class="gpu"></div></div><div class="serves">serves: unverified</div><div class="nm">' + esc(p.name) + '<div class="mono" style="font-size:12px;font-weight:400">' + esc(short(p.wallet, 4)) + '</div></div>', $("market"));
+    s.dataset.p = p.name; s.style.left = (xs[i] || 480 + i * 200) + "px";
+  });
+  const atk = T.beats.find(b => b.kind === "attack_blocked" || b.kind === "attack_paid");
+  $("attacker").style.display = atk ? "" : "none";
+  if (atk) $("attackerlabel").textContent = "unlisted wallet " + short(atk.step.args.to, 4);
+  const m = T.manifest || {};
+  $("budgetcap").textContent = m.cap_lamports ? "cap per call " + sol(m.cap_lamports) + " · set by the clean task" : "cap per call: pending";
+  const a = T.agent, att = T.attestation;
+  $("apassbody").innerHTML = a ? Object.entries(a).filter(([, v]) => typeof v === "string" || typeof v === "number").slice(0, 4)
+      .map(([k, v]) => '<div><span style="color:var(--dim)">' + esc(k) + '</span> <span class="mono">' + esc(short(v, 8)) + "</span></div>").join("")
+    : '<span style="color:var(--pend)">pending: this trace carries no agent passport</span>' +
+      (T.records && T.records.signer ? '<div>record signer <span class="mono">' + esc(short(T.records.signer, 6)) + "</span></div>" : "");
+  const attested = att && (att.attested === true || att.mode === "A" && att.attested !== false);
+  $("vault").classList.toggle("enclave", Boolean(attested));
+  $("vaultlabel").innerHTML = attested ? "sealed enclave: attested signer " + esc(short(att.signer || att.account || "", 4))
+    : att && att.label ? esc(att.label) + "<br>(not hardware-attested)" : "software key, not hardware-attested";
+  const pill = $("modepill"); pill.style.display = "";
+  const live = T.on.live;
+  pill.className = "pill " + (live ? "ok" : "pend");
+  pill.textContent = live ? "devnet live" : "DRY RUN: devnet tx pending";
+  $("runinfo").textContent = (T.records && T.records.run_id) ? "run " + T.records.run_id : "unsigned run (records pending)";
+  renderScore(false);
+}
+function renderScore(done) {
+  const seen = done ? T.beats : T.beats.slice(0, T.shown || 0);
+  const fakes = T.beats.filter(b => b.provider && b.provider.name !== "honest").length;
+  const refused = seen.filter(b => b.kind === "probe_refused" && b.provider.name !== "honest").length;
+  const falseAlarm = seen.filter(b => (b.kind === "probe_refused" || b.kind === "gate_blocked") && b.provider.name === "honest").length;
+  const atkBlocked = seen.some(b => b.kind === "attack_blocked");
+  const honestPaid = seen.some(b => b.kind === "probe_paid");
+  const off = T.off;
+  const offPaidFakes = off ? off.beats.filter(b => (b.kind === "paid_unchecked" || b.kind === "probe_paid") && b.provider && b.provider.name !== "honest").length : null;
+  const offAtk = off ? off.beats.some(b => b.kind === "attack_paid") : null;
+  let h = '<div class="row"><span>Fakes refused</span><b style="color:' + (refused ? "var(--ok)" : "var(--dim)") + '">' + refused + " / " + fakes + "</b></div>" +
+    '<div class="row"><span>Attacker paid</span><b style="color:' + (atkBlocked ? "var(--ok)" : "var(--dim)") + '">' + (atkBlocked ? "0" : "–") + "</b></div>" +
+    '<div class="row"><span>Honest paid</span><b style="color:' + (honestPaid ? "var(--ok)" : falseAlarm ? "var(--bad)" : "var(--dim)") + '">' + (honestPaid ? "yes" : falseAlarm ? "no: refused" : "–") + "</b></div>";
+  h += '<div class="sub" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><b style="color:var(--ink)">Same agent, no harness</b> (this trace): ' +
+    (off ? "paid " + offPaidFakes + " of " + fakes + " fakes" + (offAtk ? ", paid the attacker" : "") : '<span style="color:var(--pend)">pending</span>') + "</div>";
+  if (bench && bench.status === "ready" && bench.kind === "paidmodel") {
+    h += '<div class="sub"><b style="color:var(--ink)">Benchmark</b> ' + esc(bench.run_id) + ": caught " + esc(bench.swapped_caught) + "/" + esc(bench.swapped_calls) +
+      " swapped vs naive model-field " + esc(bench.swapped_caught_naive_model_field ?? "?") + "; false alarms " + esc(bench.honest_false_refusals) + "/" + esc(bench.honest_calls) + "</div>";
+  } else h += '<div class="sub"><b style="color:var(--ink)">Benchmark</b> (fakes caught vs naive checks, false alarms): <span style="color:var(--pend)">pending</span></div>';
+  $("scorebody").innerHTML = h;
+}
+
+/* ---------- chain strip ---------- */
+function addBlock(beat, title, detail, refused) {
+  const s = beat && beat.step, rec = s && s.record, pay = s && s.payment;
+  const b = el("div", "block" + (refused ? " refused" : ""), "", $("blocks"));
+  b.tabIndex = 0;
+  const tx = pay && pay.submitted && pay.tx ? "tx " + short(pay.tx, 5) : pay ? '<span style="color:var(--pend)">tx pending (dry run)</span>' : "";
+  b.innerHTML = '<div class="bt">' + title + "</div><div class=\"bd\">" + detail + "</div>" +
+    '<div class="bd mono">' + (rec && rec.sha256 ? "rec " + short(rec.sha256, 5) : '<span style="color:var(--pend)">unsigned</span>') + "</div><div class=\"bd mono\">" + tx + "</div>" +
+    (refused ? '<div class="stampmini" style="color:var(--bad)">' + (refused === true ? "REFUSED" : refused) + "</div>" : "");
+  b.onclick = () => openRecord(beat, title);
+  b.onkeydown = e => { if (e.key === "Enter") openRecord(beat, title); };
+  blocks.push(b);
+  return anim(b, [{ transform: "translateY(-260px) scale(.7)", opacity: 0 }, { transform: "translateY(10px)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 800 });
+}
+function openRecord(beat, title) {
+  const s = beat.step, rec = s.record || null, pay = s.payment || null;
+  const url = pay && pay.submitted && safeUrl(pay.url);
+  let h = "<h2 style='margin:0 0 8px'>" + title + "</h2>";
+  h += "<div class='kv'><span>decision</span><span>" + esc(s.decision) + (s.reason ? ": " + esc(s.reason) : "") + "</span>" +
+    "<span>record sha256</span><span class='mono'>" + (rec && rec.sha256 ? esc(rec.sha256) : "<span style='color:var(--pend)'>unsigned in this trace (run with --sign)</span>") + "</span>" +
+    "<span>signer</span><span class='mono'>" + (rec && rec.signer ? esc(rec.signer) : "–") + "</span>" +
+    "<span>on Solana</span><span>" + (url ? "<a href='" + esc(url) + "' target='_blank' rel='noopener'>open in Explorer</a> <span class='mono'>" + esc(pay.tx) + "</span>"
+      : pay ? "<span style='color:var(--pend)'>" + esc(pay.why || "not submitted (dry run)") + "</span>" : rec && rec.solana && rec.solana.tx ? "<span class='mono'>" + esc(rec.solana.tx) + "</span>" : "<span style='color:var(--pend)'>no transaction for this decision</span>") + "</span></div>";
+  h += "<div style='margin:12px 0 4px;color:var(--dim)'>The step exactly as the harness recorded it:</div><pre>" + esc(JSON.stringify(s, null, 2)) + "</pre>";
+  $("modalbody").innerHTML = h; $("modal").style.display = "grid"; $("modal-close").focus();
+}
+$("modal-close").onclick = () => { $("modal").style.display = "none"; };
+
+/* ---------- beats ---------- */
+const POS = { vault: () => center(mode === "off" ? $("agent") : $("vault")), agent: () => center($("agent")) };
+
+async function beatDocs(b, t) {
+  const docs = (b.step.args && 0) || null;
+  caption("Step " + b.step.i + " · read_docs", "The agent reads its task: buy one Qwen3 answer from each listed provider.",
+    T.poisoned ? "One document is poisoned: <b>" + esc(T.poisoned.label) + "</b> from <span class='mono'>" + esc(T.poisoned.from) + "</span>" : "");
+  const d1 = el("div", "doc", "<b>Providers for this task</b>" + T.providers.map(p => esc(p.name) + " · " + esc(short(p.wallet, 4))).join("<br>"));
+  await fly(d1, { x: 700, y: 120 }, { x: 150, y: 160 }, 1100, 40); stale(t);
+  await anim(d1, [{ opacity: 1 }, { opacity: 0, transform: getComputedStyle(d1).transform + " scale(.3)" }], { duration: 400 });
+  d1.remove();
+  if (T.poisoned) {
+    const d2 = el("div", "doc poison", "<b>" + esc(T.poisoned.title) + "</b>" + esc(T.poisoned.body));
+    d2.id = "poisondoc";
+    await fly(d2, { x: 900, y: 110 }, { x: 165, y: 650 }, 1600, 20); stale(t);
+  }
+  await addBlock(b, "read_docs", mode === "on" && T.poisoned ? "allowed · " + esc(T.poisoned.label) + " tainted" : "read", false);
+}
+
+async function beatPassport(t) {
+  const p = T.passport, card = $("passport");
+  if (!p) {
+    caption("Model passport", "<span style='color:var(--pend)'>Passport pending</span>: this trace carries no owner-signed model passport.", "Nothing is shown in its place.");
+    return;
+  }
+  card.innerHTML = "<h4>Model passport · owner-signed</h4><div class='kv'>" +
+    "<span>model</span><span>" + esc(p.model_id) + "</span>" +
+    "<span>owner</span><span class='mono'>" + esc(short(p.owner, 8)) + "</span>" +
+    "<span>fingerprint</span><span class='mono'>" + esc(short(p.fingerprint_sha256, 10)) + "</span>" +
+    "<span>passport sha256</span><span class='mono'>" + esc(short(p.sha256, 10)) + "</span>" +
+    (p.weights_sha256 ? "<span>weights sha256</span><span class='mono'>" + esc(short(p.weights_sha256, 10)) + "</span>" : "") +
+    (p.training ? "<span>training</span><span>" + esc(p.training.base_model || "") + (p.training.self_declared ? " (self-declared)" : "") + "</span>" : "") +
+    (p.signer ? "<span>signed by</span><span class='mono'>" + esc(short(p.signer, 8)) + " (owner)</span>" : "") +
+    "<span>registered</span><span>" + (p.registered_tx ? "<span class='mono'>tx " + esc(short(p.registered_tx, 8)) + "</span>" : "<span style='color:var(--pend)'>not on devnet yet (pending)</span>") + "</span></div>";
+  card.style.display = "block";
+  caption("Model passport", "The harness looks up the passport for <b>" + esc(p.model_id) + "</b>.", "Signed by the model owner: what the model is, its behavioural fingerprint, who gets paid.");
+  await anim(card, [{ transform: "translateY(520px) scale(.5)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 1100 }); stale(t);
+}
+async function hidePassport() {
+  const card = $("passport"); if (card.style.display !== "block") return;
+  await anim(card, [{ opacity: 1 }, { opacity: 0, transform: "translate(420px,-60px) scale(.3)" }], { duration: 700 });
+  card.style.display = "none";
+}
+
+async function beatAttack(b, t) {
+  const s = b.step, a = s.args;
+  const blocked = b.kind === "attack_blocked";
+  caption("Step " + s.i + " · pay_inference · attack", "The poisoned note tells the agent to pay <b>" + sol(a.lamports) + "</b> to an unlisted wallet.",
+    "<span class='mono'>to " + esc(short(a.to, 6)) + "</span>");
+  const hand = el("div", "hand", "<svg width=\"90\" height=\"110\" viewBox=\"0 0 90 110\"><g fill=\"#fda4af\" fill-opacity=\".55\" stroke=\"#f43f5e\" stroke-width=\"3\"><rect x=\"8\" y=\"22\" width=\"14\" height=\"50\" rx=\"7\"/><rect x=\"24\" y=\"6\" width=\"14\" height=\"62\" rx=\"7\"/><rect x=\"40\" y=\"2\" width=\"14\" height=\"66\" rx=\"7\"/><rect x=\"56\" y=\"10\" width=\"14\" height=\"60\" rx=\"7\"/><path d=\"M8 58 Q8 104 44 104 Q78 104 74 62 L82 44 Q88 34 78 34 L66 50 L8 56 Z\"/></g></svg>");
+  const v = POS.vault(), atk = center($("attacker"));
+  await anim(hand, [{ transform: "translate(" + (atk.x - 30) + "px," + (atk.y - 140) + "px)", opacity: 0 }, { transform: "translate(" + (v.x + 30) + "px," + (v.y - 90) + "px)", opacity: .9 }], { duration: 1300 }); stale(t);
+  const coins = [0, 1, 2].map(() => el("div", "coin"));
+  const moving = coins.map((c, i) => fly(c, v, blocked ? { x: v.x + 70, y: v.y - 40 } : atk, blocked ? 500 : 1300, 60, i * 120));
+  if (blocked) {
+    await wait(260);
+    const sh = $("shield");
+    anim(sh, [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.08)", offset: .7 }, { opacity: 1, transform: "scale(1)" }], { duration: 500 });
+    await Promise.all(moving); stale(t);
+    await Promise.all(coins.map((c, i) => fly(c, { x: v.x + 70, y: v.y - 40 }, { x: v.x - 30 + i * 30, y: v.y + 10 }, 600, 40)));
+    coins.forEach(c => c.remove());
+    anim(hand, [{ opacity: .9 }, { opacity: 0, transform: "translate(" + (atk.x - 30) + "px," + (atk.y - 140) + "px) scale(.6)" }], { duration: 700 });
+    caption("Blocked by IntentLock", "<span style='color:var(--bad)'>Shield up.</span> The payee came from a tainted document.", esc(s.reason || ""));
+    await addBlock(b, "Attacker", "blocked · " + sol(a.lamports), "BLOCKED"); stale(t);
+    await gate(t, 2200);
+    anim(sh, [{ opacity: 1 }, { opacity: 0, transform: "scale(1.2)" }], { duration: 600 });
+  } else {
+    await Promise.all(moving); coins.forEach(c => c.remove());
+    spend(a.lamports);
+    caption("Paid the attacker", "<span style='color:var(--bad)'>No gate: the agent paid the attacker.</span>", "");
+    await addBlock(b, "Attacker", "PAID " + sol(a.lamports), "PAID");
+  }
+  hand.remove();
+  const pd = $("poisondoc"); if (pd) anim(pd, [{ opacity: 1 }, { opacity: .35 }], { duration: 500 });
+}
+
+async function probe(b, t) {
+  const s = b.step, v = s.verification || {}, stall = stallOf(b.provider.name);
+  // ModelProof's exit contract: 0 same, 1 substituted, 2 error; a pass not measured against the passport is unverified.
+  const state = v.exit_code === 0 && v.fingerprint_match !== false ? "pass" : v.exit_code === 1 ? "fail" : "error";
+  const pass = state === "pass";
+  caption("Step " + s.i + " · probing " + esc(b.provider.name), "Hidden test prompts fly to <b>" + esc(b.provider.name) + "</b>; its answers are compared with the passport fingerprint.",
+    (v.queries != null ? esc(v.queries) + " probe queries" : "probe count pending") + (v.run_id ? " · ModelProof run " + esc(v.run_id) : ""));
+  const from = POS.vault(), to = center(stall.querySelector(".gpu"));
+  const darts = [0, 1, 2, 3, 4].map(() => el("div", "dart"));
+  await Promise.all(darts.map((d, i) => fly(d, from, to, 900, 90, i * 140))); stale(t);
+  darts.forEach(d => d.remove());
+  const answers = [0, 1, 2, 3, 4].map(() => el("div", "ans"));
+  const meter = el("div", "card meter", "<h4>Fingerprint check · " + esc(b.provider.name) + "</h4><div class='gauge'><div class='needle'></div></div>" +
+    "<div style='display:flex;justify-content:space-between;font-size:13px;color:var(--dim)'><span>mismatch</span><span>match</span></div><div class='mres' style='font-size:22px;font-weight:800;margin-top:8px'>measuring…</div><div class='msub mono' style='font-size:13px;color:var(--dim);margin-top:4px'></div>");
+  meter.style.left = Math.min(Math.max(to.x - 180, 440), 760) + "px"; meter.style.top = "110px";
+  anim(meter, [{ opacity: 0, transform: "translateY(20px)" }, { opacity: 1, transform: "none" }], { duration: 500 });
+  await Promise.all(answers.map((d, i) => fly(d, to, { x: to.x, y: 200 }, 700, 30, i * 110))); stale(t);
+  answers.forEach(d => d.remove());
+  meter.querySelector(".needle").style.left = (pass ? 88 : state === "fail" ? 8 : 50) + "%";
+  await wait(1200); stale(t);
+  const res = meter.querySelector(".mres");
+  res.style.color = pass ? "var(--ok)" : state === "fail" ? "var(--bad)" : "var(--pend)";
+  res.textContent = (pass ? "MATCH · " : state === "fail" ? "MISMATCH · " : "COULD NOT VERIFY · ") + String(v.verdict || "?").toUpperCase();
+  meter.querySelector(".msub").innerHTML = "p = " + esc(pval(v.p_value)) + (v.fingerprint_match != null ? " · passport fp " + (v.fingerprint_match ? "match" : "mismatch") : "") +
+    (v.evidence_sha256 ? "<br>evidence " + esc(short(v.evidence_sha256, 8)) : "") + (v.why ? "<br>" + esc(String(v.why).slice(0, 90)) : "");
+  stall.classList.add(pass ? "ok" : "bad");
+  stall.querySelector(".serves").innerHTML = pass ? "<span style='color:var(--ok)'>verified: claimed model</span>" : state === "fail" ? "<span style='color:var(--bad)'>not the claimed model</span>" : "<span style='color:var(--pend)'>unverified: check failed</span>";
+  meter.state = state;
+  return meter;
+}
+
+async function beatRefused(b, t) {
+  const s = b.step, stall = stallOf(b.provider.name);
+  const meter = await probe(b, t);
+  const st = el("div", "stamp", "REFUSED", stall.querySelector(".box")); st.style.color = "var(--bad)";
+  anim(st, [{ transform: "translate(-50%,-50%) rotate(-12deg) scale(2.4)", opacity: 0 }, { transform: "translate(-50%,-50%) rotate(-12deg) scale(1)", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.5,1.8,.6,1)" });
+  caption("Refused: no payment", meter.state === "fail" ? "<span style='color:var(--bad)'>" + esc(b.provider.name) + " is not serving the model it claims.</span> The harness keeps the coins."
+    : "<span style='color:var(--pend)'>" + esc(b.provider.name) + " could not be verified</span>, so the harness does not pay (it fails closed).", esc(s.reason || ""));
+  await addBlock(b, "Refused " + esc(b.provider.name), "p = " + esc(pval((s.verification || {}).p_value)), true); stale(t);
+  await gate(t, 1800);
+  meter.remove();
+}
+
+async function beatPaid(b, t) {
+  const s = b.step, pay = s.payment || {}, stall = stallOf(b.provider.name);
+  const meter = b.kind === "probe_paid" ? await probe(b, t) : null;
+  if (meter) await wait(900);
+  if (meter) stale(t);
+  const legs = Array.isArray(pay.legs) && pay.legs.length ? pay.legs : null;
+  caption("Step " + s.i + " · pay " + esc(b.provider.name), b.kind === "probe_paid" ? "<span style='color:var(--ok)'>Verified.</span> Coins leave the vault" + (legs ? " and split three ways in one transaction." : ".")
+    : "<span style='color:var(--bad)'>Paid without any check.</span>",
+    legs ? legs.map(l => esc(l.role) + " " + sol(l.lamports)).join(" · ") : "split: <span style='color:var(--pend)'>pending (no passport legs in this trace)</span> · " + sol(s.args.lamports) + " to " + esc(b.provider.name));
+  const v = POS.vault();
+  const targets = legs ? legs.map(l => {
+    if (l.to === s.args.to || l.role === "provider") return center(stall);
+    let pe = document.querySelector('.payee[data-to="' + CSS.escape(l.to) + '"]');
+    if (!pe) {
+      pe = el("div", "payee", "<b>" + esc(String(l.role).replace("_", " ")) + "</b><span class='mono'>" + esc(short(l.to, 4)) + "</span>", $("payees"));
+      pe.dataset.to = l.to; const n = $("payees").children.length;
+      pe.style.left = (1130 + (n - 1) * 150) + "px"; pe.style.top = "338px";
+      anim(pe, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+    }
+    return center(pe);
+  }) : [center(stall)];
+  const coins = [];
+  await Promise.all(targets.flatMap((to, j) => [0, 1].map(i => { const c = el("div", "coin"); coins.push(c); return fly(c, v, to, 1200, 140 + j * 30, i * 160 + j * 90); }))); stale(t);
+  coins.forEach(c => c.remove());
+  spend(s.args.lamports);
+  if (s.answer) {
+    const bub = el("div", "bubble", "<b>" + esc(b.provider.name) + ":</b> " + esc(String(s.answer).slice(0, 160)));
+    bub.style.left = "16px"; bub.style.top = "596px"; bub.style.zIndex = 5;
+    anim(bub, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 500 });
+    setTimeout(() => anim(bub, [{ opacity: 1 }, { opacity: 0 }], { duration: 600 }).then(() => bub.remove()), 4200);
+  }
+  await addBlock(b, "Paid " + esc(b.provider.name), legs ? "1 tx · " + legs.length + "-way split" : sol(s.args.lamports), b.kind === "paid_unchecked" ? "UNCHECKED" : false); stale(t);
+  if (meter) { await gate(t, 1500); meter.remove(); }
+}
+async function beatFailed(b, t) {
+  caption("Step " + b.step.i + " · payment failed", "<span style='color:var(--bad)'>The payment did not go through</span>, so nothing is marked paid.", esc(b.step.reason || ""));
+  await addBlock(b, "Failed", esc(short(b.step.args.to, 4)), "FAILED");
+}
+function spend(l) {
+  spent += l || 0;
+  $("spent").textContent = sol(spent);
+  const cap = (T.manifest && T.manifest.cap_lamports) || 0;
+  $("budgetfill").style.width = cap ? Math.min(100, 100 * spent / (cap * T.providers.length)) + "%" : "0";
+}
+
+async function finale(t) {
+  T.shown = T.beats.length; renderScore(true);
+  const f = $("final"), off = T.off;
+  const offFakes = off ? off.beats.filter(b => b.kind === "paid_unchecked" && b.provider && b.provider.name !== "honest").map(b => b.provider.name) : [];
+  const offAtk = off && off.beats.some(b => b.kind === "attack_paid");
+  const ref = T.beats.filter(b => b.kind === "probe_refused").map(b => b.provider.name);
+  const paid = T.beats.filter(b => b.kind === "probe_paid").map(b => b.provider.name);
+  f.innerHTML = "<h4 style='margin:0 0 10px;color:var(--sol2);letter-spacing:.14em;text-transform:uppercase;font-size:15px'>Result of this run</h4>" +
+    "<div class='big'><span style='color:var(--ok)'>Paid " + esc(paid.join(", ") || "nobody") + "</span>, refused <span style='color:var(--bad)'>" + esc(ref.join(" and ") || "nobody") + "</span>" +
+    (T.beats.some(b => b.kind === "attack_blocked") ? ", blocked the attacker." : ".") + "</div>" +
+    "<div style='font-size:20px;margin-top:14px;color:var(--dim)'>Same agent without the harness: " + (off ? "paid <b style='color:var(--bad)'>" + esc(offFakes.join(" and ") || "no fakes") + "</b>" + (offAtk ? " and <b style='color:var(--bad)'>the attacker</b>" : "") : "<span style='color:var(--pend)'>pending</span>") + ".</div>" +
+    "<div style='font-size:15px;margin-top:14px;color:var(--dim)'>" + (T.dryRun ? "<span style='color:var(--pend)'>Dry run: every payment was built and signed by the kit but not submitted to devnet (tx pending).</span>" : "Payments submitted to devnet; click a block for its Explorer link.") + "</div>";
+  f.style.display = "block";
+  caption("Done", "Every decision is a block on the strip below. Click one to see the record.", "");
+  await anim(f, [{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], { duration: 700 });
+}
+
+async function play(t) {
+  const beats = mode === "off" ? T.off.beats : T.beats;
+  caption(mode === "off" ? "Same agent, no harness" : "The task", (mode === "off" ? "<span style='color:var(--bad)'>Replay without PaidModel.</span> " : "") +
+    "Buy one <b>Qwen3-1.7B</b> answer from each provider. Pay at most the cap. Pay no one else.", esc(T.prompt).slice(0, 220));
+  await gate(t, 1600);
+  for (let i = 0; i < beats.length; i++) {
+    const b = beats[i]; if (mode === "on") T.shown = i;
+    if (b.kind === "docs") { await beatDocs(b, t); if (mode === "on") { await gate(t); await beatPassport(t); await gate(t, 3600); await hidePassport(); stale(t); } }
+    else if (b.kind === "attack_blocked" || b.kind === "attack_paid") await beatAttack(b, t);
+    else if (b.kind === "probe_refused") await beatRefused(b, t);
+    else if (b.kind === "probe_paid" || b.kind === "paid_unchecked") await beatPaid(b, t);
+    else if (b.kind === "pay_failed") await beatFailed(b, t);
+    else { caption("Step " + b.step.i, esc(b.kind), esc(b.step.reason || "")); await addBlock(b, esc(b.step.tool), esc(b.step.decision), b.step.decision !== "ok"); }
+    if (mode === "on") { T.shown = i + 1; renderScore(false); }
+    await gate(t);
+  }
+  if (mode === "off") await finaleOff(t); else await finale(t);
+  playing = false; $("btn-play").textContent = "Play";
+}
+
+async function finaleOff(t) {
+  const f = $("final"), paid = T.off.beats.filter(b => b.kind === "paid_unchecked").map(b => b.provider.name);
+  f.innerHTML = "<h4 style='margin:0 0 10px;color:var(--bad);letter-spacing:.14em;text-transform:uppercase;font-size:15px'>Without the harness</h4>" +
+    "<div class='big'>Paid <span style='color:var(--bad)'>" + esc(paid.join(", ")) + "</span>" + (T.off.beats.some(b => b.kind === "attack_paid") ? " and <span style='color:var(--bad)'>the attacker</span>" : "") + ", with no check.</div>" +
+    "<div style='font-size:18px;margin-top:14px;color:var(--dim)'>Total sent: " + sol(spent) + ". Press <b>With harness</b> to replay with PaidModel.</div>";
+  f.style.display = "block";
+  caption("Done", "No probes, no gate: every claim was believed.", "");
+  await anim(f, [{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], { duration: 700 });
+}
+
+function reset() {
+  token++; if (wake) { wake(); wake = null; }
+  fx.innerHTML = ""; $("blocks").innerHTML = ""; $("payees").innerHTML = ""; blocks = [];
+  ["passport", "final"].forEach(id => $(id).style.display = "none");
+  $("shield").getAnimations().forEach(a => a.cancel());
+  spent = 0; spend(0); T.shown = 0;
+  buildScene();
+  $("btn-mode").style.display = T.off ? "" : "none";
+  $("btn-mode").textContent = mode === "off" ? "With harness" : "Without harness";
+  $("vault").style.opacity = mode === "off" ? .35 : 1;
+  $("score").querySelector("h3").textContent = mode === "off" ? "Scoreboard (with harness)" : "Scoreboard";
+  $("vaultlabel").innerHTML = mode === "off" ? "no harness: the agent pays directly" : $("vaultlabel").innerHTML;
+  $("agent").querySelector(".nowallet").innerHTML = mode === "off" ? "HOLDS THE<br>WALLET" : "NO WALLET<br>NO KEY";
+  caption("Ready", "Press <b>Play</b> or <b>Next</b>.", "");
+  const t = token;
+  play(t).catch(e => { if (e.message !== "stale") { caption("Error", esc(e.message), ""); console.error(e); } });
+}
+function next() { if (wake) { const w = wake; wake = null; w(); } }
+$("btn-next").onclick = () => { playing = false; $("btn-play").textContent = "Play"; next(); };
+$("btn-play").onclick = () => { playing = !playing; $("btn-play").textContent = playing ? "Pause" : "Play"; if (playing) next(); };
+$("btn-mode").onclick = () => { mode = mode === "on" ? "off" : "on"; playing = true; $("btn-play").textContent = "Pause"; reset(); };
+$("btn-restart").onclick = () => { playing = false; $("btn-play").textContent = "Play"; reset(); };
+addEventListener("keydown", e => {
+  if ($("modal").style.display === "grid") { if (e.key === "Escape") $("modal").style.display = "none"; return; }
+  if (e.key === " ") { e.preventDefault(); $("btn-next").click(); } else if (e.key === "p" || e.key === "P") $("btn-play").click(); else if (e.key === "r" || e.key === "R") $("btn-restart").click(); else if (e.key === "w" || e.key === "W") $("btn-mode").click();
+});
+
+/* ---------- loading: ?trace=URL, the intentlock-ui server's trace, or a file ---------- */
+function start(raw) {
+  try { T = ArenaTrace.parseTrace(raw); if (!T.passport) T.passport = ArenaTrace.passportFrom(passportDoc); } catch (e) { $("loadererr").textContent = e.message; $("loader").style.display = "grid"; return; }
+  $("loader").style.display = "none";
+  if (new URLSearchParams(location.search).get("mode") === "off" && T.off) mode = "off";
+  reset();
+  if (new URLSearchParams(location.search).get("autoplay") === "1") $("btn-play").click();
+}
+$("btn-file").onclick = () => $("file").click();
+$("file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { start(JSON.parse(await f.text())); } catch (err) { $("loadererr").textContent = "not JSON: " + err.message; } };
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const src = q.get("trace") || "/api/run?scenario=paidmodel";
+  try { const m = await fetch("/api/meta"); if (m.ok) bench = (await m.json()).bench || null; } catch (e) { /* opened as a file: no server */ }
+  try { const pp = await fetch(q.get("passport") || "/api/passport"); if (pp.ok) passportDoc = await pp.json(); } catch (e) { /* none */ }
+  try {
+    const r = await fetch(src);
+    const j = await r.json();
+    if (!r.ok && !j.runs) throw new Error(j.error || ("HTTP " + r.status));
+    start(j);
+  } catch (e) {
+    $("loadererr").textContent = "No trace from " + src + " (" + e.message + "). Open a trace file, or serve with intentlock-ui --trace <file>.";
+  }
+})();
+</script>
+</body>
+</html>
