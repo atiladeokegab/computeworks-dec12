@@ -1,4 +1,4 @@
-zeus/arena -> 171040f web
+zeus/arena -> a89018f web
 zeus/town3d -> 4d59f3b web/town3d.html
 zeus/town3d -> 4d59f3b web/town3d
 zeus/deck -> 73f6422 docs/deck
@@ -7,7 +7,7 @@ zeus/explorer -> 67caece web/tx.html
 zeus/explorer -> 67caece web/tx-explorer.js
 zeus/attestview -> 2382b5f web/attest.html
 devin2/chain -> 6611e0c records
-zeus/evidence -> 171040f docs/evidence
+zeus/evidence -> a89018f docs/evidence
 main -> 73f6422 web/architecture.html
 main -> 73f6422 web/architecture.svg
 zeus/landing -> 171040f web/index.html
