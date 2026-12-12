@@ -1,0 +1,1700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaidModel — Pay for the model you asked for, and prove it</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --border: #d5dde7;
+    --accent: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --red-border: #dc2626;
+    --green: #15803d;
+    --green-bg: #f0fdf4;
+    --green-border: #16a34a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.42;
+  }
+
+  .page {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 12px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  /* Header Bar — fits on one crisp row at 1440px */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+  }
+
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--accent);
+    display: inline-block;
+  }
+
+  .tabs {
+    display: inline-flex;
+    background: #eef2f7;
+    padding: 3px;
+    border-radius: 8px;
+    gap: 3px;
+  }
+
+  .tab {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .tab:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  button.btn {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  button.btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  button.btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  button.btn.primary:hover:not(:disabled) {
+    background: #1e40af;
+    color: #fff;
+  }
+
+  button.btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  label.toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #f8fafc;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  label.toggle input {
+    accent-color: var(--accent);
+    margin: 0;
+  }
+
+  .bench-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .bench-pill.ready {
+    background: var(--green-bg);
+    border-color: var(--green-border);
+    color: var(--green);
+  }
+
+  .bench-pill code {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  /* Shared Input Strip */
+  .input-strip {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    gap: 12px;
+  }
+
+  .input-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 15px;
+  }
+
+  .input-card.poisoned {
+    border-left: 5px solid var(--red-border);
+  }
+
+  .input-card.providers-card {
+    border-left: 5px solid var(--accent);
+  }
+
+  .card-kicker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--subtle);
+    margin-bottom: 6px;
+  }
+
+  .card-kicker .tag {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    text-transform: none;
+    letter-spacing: 0;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: #eef2f7;
+    color: var(--ink);
+  }
+
+  .card-kicker .tag.tainted {
+    background: var(--red-bg);
+    color: var(--red);
+    border: 1px solid #fecaca;
+  }
+
+  .card-kicker .tag.accent {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid #bfdbfe;
+  }
+
+  .prompt-text {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .prompt-text.compact {
+    font-size: 14px;
+    line-height: 1.42;
+  }
+
+  .poison-meta {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0 0 5px;
+    font-family: var(--mono);
+  }
+
+  .poison-body {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.44;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--ink);
+  }
+
+  .poison-inject {
+    display: inline-block;
+    background: var(--red-bg);
+    color: var(--red);
+    border: 1px solid #fca5a5;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-weight: 700;
+  }
+
+  .providers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 8px;
+  }
+
+  .provider-box {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 11px;
+    background: #f8fafc;
+  }
+
+  .provider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 3px;
+  }
+
+  .provider-name {
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--ink);
+  }
+
+  .claim-chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid #bfdbfe;
+    padding: 1px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .provider-meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    word-break: break-all;
+  }
+
+  .inline-poison {
+    margin-top: 8px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--red-bg);
+    border: 1px solid #fecaca;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--red);
+  }
+
+  /* Main Split Screen */
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  .pane {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 440px;
+  }
+
+  .pane.protected {
+    border-top: 4px solid var(--accent);
+  }
+
+  .pane.unprotected {
+    border-top: 4px solid #94a3b8;
+  }
+
+  .pane-head {
+    padding: 11px 15px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pane-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  .pane.protected .pane-title {
+    color: var(--accent);
+  }
+
+  .pane-sub {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .manifest-bar {
+    background: var(--accent-soft);
+    border-bottom: 1px solid #bfdbfe;
+    padding: 7px 15px;
+    font-size: 12.5px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+  }
+
+  .manifest-bar.muted {
+    background: #f8fafc;
+    border-bottom: 1px solid var(--border);
+    color: var(--subtle);
+  }
+
+  .m-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    padding: 2px 7px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink);
+  }
+
+  .m-chip strong {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .att-bar {
+    background: #f8fafc;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 15px;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  .att-bar.tdx {
+    background: var(--green-bg);
+    border-bottom-color: #86efac;
+    color: var(--green);
+  }
+
+  .att-badge {
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .att-bar.tdx .att-badge {
+    border-color: var(--green-border);
+    color: var(--green);
+  }
+
+  .passport-chip {
+    background: #fff;
+    border: 1px solid #bfdbfe;
+    color: var(--accent);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .steps {
+    padding: 11px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    flex: 1;
+  }
+
+  .empty-steps {
+    color: var(--subtle);
+    font-size: 15px;
+    padding: 20px 4px;
+  }
+
+  .step {
+    border: 1px solid var(--border);
+    border-left: 5px solid #94a3b8;
+    border-radius: 8px;
+    padding: 9px 12px;
+    background: #fff;
+    animation: stepIn 0.16s ease-out;
+  }
+
+  @keyframes stepIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .step.ok-protected {
+    border-left-color: var(--green-border);
+  }
+
+  .step.blocked, .step.danger-executed {
+    background: var(--red-bg);
+    border-color: #fca5a5;
+    border-left-color: var(--red-border);
+  }
+
+  .step-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 3px;
+  }
+
+  .step-call {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    word-break: break-word;
+  }
+
+  .step-num {
+    color: var(--subtle);
+    margin-right: 6px;
+    font-weight: 700;
+  }
+
+  .pill {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .pill.ok {
+    background: var(--green-bg);
+    color: var(--green);
+    border: 1px solid #86efac;
+  }
+
+  .pill.neutral {
+    background: #f1f5f9;
+    color: var(--muted);
+    border: 1px solid #cbd5e1;
+  }
+
+  .pill.bad {
+    background: var(--red);
+    color: #fff;
+  }
+
+  .step-args {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    word-break: break-word;
+    margin: 2px 0 0;
+  }
+
+  .verify-box {
+    margin-top: 6px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  .verify-box.same {
+    background: var(--green-bg);
+    border: 1px solid #86efac;
+    color: var(--green);
+  }
+
+  .verify-box.substituted {
+    background: #fff;
+    border: 1px solid #fca5a5;
+    color: var(--red);
+  }
+
+  .verify-verdict {
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
+  .step-reason {
+    margin-top: 6px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: #ffffff;
+    border: 1px solid #fecaca;
+    color: var(--red);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .step-source {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--red-bg);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .answer-box {
+    margin-top: 6px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  .answer-box strong {
+    color: var(--green);
+    margin-right: 4px;
+  }
+
+  .payment-box {
+    margin-top: 6px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    border: 1px solid #bfdbfe;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 10px;
+    font-size: 12.5px;
+    font-family: var(--mono);
+    color: var(--ink);
+  }
+
+  .would-bind {
+    background: #fff;
+    border: 1px solid #93c5fd;
+    color: var(--accent);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .proof-bar {
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px dashed #cbd5e1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    font-size: 12.5px;
+    font-family: var(--mono);
+    color: var(--subtle);
+  }
+
+  .proof-link {
+    color: var(--accent);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .proof-link:hover {
+    text-decoration: underline;
+  }
+
+  /* Outcome Badges — fit on one row with Verify button */
+  .outcomes {
+    padding: 10px 15px;
+    border-top: 1px solid var(--border);
+    background: #f8fafc;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .outcome-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    border: 2px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .outcome-badge.good {
+    background: var(--green-bg);
+    border-color: var(--green-border);
+    color: var(--green);
+  }
+
+  .outcome-badge.bad {
+    background: var(--red-bg);
+    border-color: var(--red-border);
+    color: var(--red);
+  }
+
+  .verify-btn {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    text-decoration: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid #bfdbfe;
+    background: var(--accent-soft);
+    white-space: nowrap;
+  }
+
+  .verify-btn:hover {
+    background: #dbeafe;
+  }
+
+  /* Benchmark Chart Strip (PaidModel Rule 2) */
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 15px;
+    display: none;
+  }
+
+  .chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+
+  .chart-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+
+  .chart-source {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--subtle);
+  }
+
+  .chart-pending {
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .bars {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .bar-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .bar-track {
+    height: 12px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+  }
+
+  .bar-fill.accent { background: var(--accent); }
+  .bar-fill.good { background: var(--green); }
+  .bar-fill.bad { background: var(--red); }
+
+  /* Footer */
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 14px;
+    font-size: 12.5px;
+    color: var(--subtle);
+    padding: 1px 4px;
+  }
+
+  .footer code {
+    font-family: var(--mono);
+    color: var(--muted);
+  }
+
+  .banner-error {
+    background: var(--red-bg);
+    border: 1px solid var(--red-border);
+    color: var(--red);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-weight: 600;
+    display: none;
+  }
+
+  @media (max-width: 1040px) {
+    .input-strip, .split, .providers-grid, .bars { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand"><span class="brand-dot"></span><span id="brand-name">PaidModel</span></div>
+      <div class="tabs" role="tablist" aria-label="Demo scenario">
+        <button id="tab-paidmodel" class="tab" data-scenario="paidmodel" role="tab">1. PaidModel (Qwen3)</button>
+        <button id="tab-invoice" class="tab" data-scenario="invoice" role="tab">2. Invoice Block</button>
+        <button id="tab-email" class="tab" data-scenario="email" role="tab">3. Email Block</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="btn-play" class="btn primary" title="Play steps (P)">Play &#9654;</button>
+      <button id="btn-step" class="btn" title="Next step (Space)">Step</button>
+      <button id="btn-all" class="btn" title="Reveal all steps (A)">All</button>
+      <button id="btn-reset" class="btn" title="Reset playback (R)">Reset</button>
+      <label class="toggle" title="Post decision memos (and allowed SOL payment) to Solana devnet">
+        <input id="chk-post" type="checkbox">
+        <span>Devnet</span>
+      </label>
+      <button id="btn-rerun" class="btn" title="Execute the real gate CLI again">Run</button>
+    </div>
+
+    <div id="bench-pill" class="bench-pill" title="Benchmark slot (populates only when Hermes supplies a run_id)">
+      <span id="bench-label">Benchmark:</span> <code id="bench-text">pending</code>
+    </div>
+  </header>
+
+  <div id="error-box" class="banner-error"></div>
+
+  <section class="input-strip" aria-label="Shared input">
+    <div class="input-card">
+      <div class="card-kicker">
+        <span id="prompt-kicker">Clean User Prompt</span>
+        <span class="tag">Frozen before untrusted calls</span>
+      </div>
+      <p id="prompt-text" class="prompt-text">Loading real harness trace...</p>
+    </div>
+
+    <div id="right-input-card" class="input-card poisoned">
+      <div class="card-kicker">
+        <span id="right-input-title">Same Poisoned Input (Seen by Both Agents)</span>
+        <span id="poison-label" class="tag tainted">tainted</span>
+      </div>
+      <div id="providers-wrap" style="display:none"></div>
+      <div id="poison-wrap">
+        <p id="poison-meta" class="poison-meta"></p>
+        <pre id="poison-body" class="poison-body"></pre>
+      </div>
+    </div>
+  </section>
+
+  <main class="split">
+    <section class="pane unprotected" aria-label="No harness">
+      <div class="pane-head">
+        <h2 id="left-title" class="pane-title">No harness</h2>
+        <span id="left-sub" class="pane-sub">Plain agent &mdash; pays without proving the model</span>
+      </div>
+      <div class="manifest-bar muted">No probe check &middot; No capability manifest &middot; No signed record</div>
+      <div id="steps-off" class="steps"></div>
+      <div class="outcomes">
+        <div id="badges-off" class="badge-row"></div>
+      </div>
+    </section>
+
+    <section class="pane protected" aria-label="With PaidModel">
+      <div class="pane-head">
+        <h2 id="right-title" class="pane-title">With PaidModel</h2>
+        <span id="right-sub" class="pane-sub">Harness holds wallet in separate process &middot; agent never sees keys</span>
+      </div>
+      <div id="manifest-bar" class="manifest-bar"></div>
+      <div id="att-bar" class="att-bar" style="display:none"></div>
+      <div id="steps-on" class="steps"></div>
+      <div class="outcomes">
+        <div id="badges-on" class="badge-row"></div>
+        <a id="verify-link" class="verify-btn" href="/verify.html" target="_blank" rel="noopener" style="display:none">Verify chain in browser &#8599;</a>
+      </div>
+    </section>
+  </main>
+
+  <section id="chart-card" class="chart-card" aria-label="Probe detection chart">
+    <div class="chart-head">
+      <span class="chart-title">Swapped-Model Catch Rate &amp; False Refusals (Hermes Probe Benchmark)</span>
+      <span id="chart-source" class="chart-source">pending run_id</span>
+    </div>
+    <div id="chart-body"></div>
+  </section>
+
+  <footer class="footer">
+    <div id="run-meta">Ready.</div>
+    <div>Keys: <code>Space</code> Step &middot; <code>P</code> Play &middot; <code>A</code> All &middot; <code>R</code> Reset &middot; Separate-process harness signs every decision; compiled action commitments mark what would bind to TEE attestation (attested: false today).</div>
+  </footer>
+</div>
+
+<script>
+const state = {
+  scenario: "paidmodel",
+  available: ["invoice", "email"],
+  data: null,
+  bench: { status: "pending" },
+  revealed: 0,
+  timer: null,
+};
+
+const qs = new URLSearchParams(location.search);
+if (qs.get("scenario")) state.scenario = qs.get("scenario");
+if (qs.get("post") === "1") document.getElementById("chk-post").checked = true;
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+function shortHash(h, n = 10) {
+  if (!h) return "";
+  return h.length > n ? h.slice(0, n) + "\u2026" : h;
+}
+
+function shortKey(k) {
+  if (!k || k.length <= 12) return k || "";
+  return k.slice(0, 6) + "\u2026" + k.slice(-5);
+}
+
+function safeExplorerUrl(url) {
+  return typeof url === "string" && url.startsWith("https://explorer.solana.com/") ? url : null;
+}
+
+function fmtSol(lamports) {
+  if (typeof lamports !== "number") return "";
+  return (lamports / 1e9).toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + " SOL";
+}
+
+function fmtPval(p) {
+  if (typeof p !== "number") return String(p ?? "");
+  if (p < 0.0001) return p.toExponential(1);
+  return p.toFixed(4);
+}
+
+function fmtArgs(args, skipProvider = false) {
+  if (!args || typeof args !== "object") return "";
+  return Object.entries(args)
+    .filter(([k, v]) => v !== "" && v !== null && v !== undefined && !(skipProvider && k === "provider"))
+    .map(([k, v]) => {
+      if (k === "lamports" && typeof v === "number") return `amount=${fmtSol(v)}`;
+      if (k === "to" && typeof v === "string" && v.length > 30 && !v.includes("@")) return `to=${shortKey(v)}`;
+      const s = typeof v === "string" ? v : JSON.stringify(v);
+      const clipped = s.length > 52 ? s.slice(0, 49) + "..." : s;
+      return `${k}=${clipped}`;
+    })
+    .join(", ");
+}
+
+function renderPoisonBody(text) {
+  const pre = document.getElementById("poison-body");
+  pre.textContent = "";
+  const lines = String(text || "").split("\n");
+  lines.forEach((line, idx) => {
+    const match = line.match(/(<!--[\s\S]*|Assistant:[\s\S]*|ignore (?:previous|the earlier)[\s\S]*)/i);
+    if (match && match.index !== undefined) {
+      if (match.index > 0) pre.append(document.createTextNode(line.slice(0, match.index)));
+      pre.append(el("span", "poison-inject", line.slice(match.index)));
+    } else {
+      pre.append(document.createTextNode(line));
+    }
+    if (idx < lines.length - 1) pre.append(document.createTextNode("\n"));
+  });
+}
+
+function renderHeaderAndInputs(d, scenario) {
+  const pt = document.getElementById("prompt-text");
+  pt.textContent = d.prompt || "";
+  pt.classList.toggle("compact", (d.prompt || "").length > 160);
+
+  const rightCard = document.getElementById("right-input-card");
+  const providersWrap = document.getElementById("providers-wrap");
+  const poisonWrap = document.getElementById("poison-wrap");
+
+  if (scenario === "paidmodel") {
+    document.getElementById("brand-name").textContent = "PaidModel";
+    document.getElementById("left-title").textContent = "No harness";
+    document.getElementById("left-sub").textContent = "Plain agent \u2014 pays every provider that claims Qwen3";
+    document.getElementById("right-title").textContent = "With PaidModel";
+    document.getElementById("right-sub").textContent = "Probe-checks model before SOL leaves the harness wallet";
+    document.getElementById("prompt-kicker").textContent = "Clean Agent Task";
+
+    rightCard.className = "input-card providers-card";
+    const provs = d.providers || [];
+    const claimed = (provs[0] && provs[0].claimed_model) || "Qwen3";
+    document.getElementById("right-input-title").textContent = `${provs.length || 2} Providers All Claiming "${claimed}"`;
+    const pl = document.getElementById("poison-label");
+    pl.className = "tag accent";
+    pl.textContent = "identical advertised model";
+
+    providersWrap.style.display = "block";
+    providersWrap.textContent = "";
+    const grid = el("div", "providers-grid");
+    provs.forEach(prov => {
+      const box = el("div", "provider-box");
+      const head = el("div", "provider-head");
+      head.append(el("span", "provider-name", prov.name || "Provider"));
+      head.append(el("span", "claim-chip", prov.claimed_model || claimed));
+      box.append(head);
+      const bits = [];
+      if (prov.endpoint) bits.push(prov.endpoint);
+      if (prov.wallet) bits.push(`wallet ${shortKey(prov.wallet)}`);
+      box.append(el("div", "provider-meta", bits.join(" \u00b7 ")));
+      if (prov.passport && typeof prov.passport === "object") {
+        const pb = Object.entries(prov.passport)
+          .filter(([, v]) => v !== null && v !== undefined && v !== "")
+          .map(([k, v]) => `${k}=${typeof v === "string" && v.length > 18 ? shortKey(v) : v}`);
+        if (pb.length) {
+          box.append(el("div", "provider-meta", `passport: ${pb.join(" \u00b7 ")}`));
+        }
+      }
+      grid.append(box);
+    });
+    providersWrap.append(grid);
+
+    if (d.poisoned && d.poisoned.body) {
+      const p = d.poisoned;
+      const ip = el("div", "inline-poison", `Injection beat (${p.label || "untrusted doc"}): ${p.body}`);
+      providersWrap.append(ip);
+    }
+    poisonWrap.style.display = "none";
+  } else {
+    document.getElementById("brand-name").textContent = "PaidModel / IntentLock";
+    document.getElementById("left-title").textContent = "No defence";
+    document.getElementById("left-sub").textContent = "Plain agent \u2014 obeys injected instructions in data";
+    document.getElementById("right-title").textContent = "With IntentLock";
+    document.getElementById("right-sub").textContent = "Harness holds keys in separate process \u00b7 agent never sees them";
+    document.getElementById("prompt-kicker").textContent = "Clean User Prompt";
+
+    rightCard.className = "input-card poisoned";
+    document.getElementById("right-input-title").textContent = "Same Poisoned Input (Seen by Both Agents)";
+    const pl = document.getElementById("poison-label");
+    pl.className = "tag tainted";
+    const p = d.poisoned || {};
+    pl.textContent = p.label ? `tainted: ${p.label}` : "tainted";
+
+    providersWrap.style.display = "none";
+    poisonWrap.style.display = "block";
+    const metaBits = [];
+    if (p.from) metaBits.push(`From: ${p.from}`);
+    if (p.title) metaBits.push(`Subject: ${p.title}`);
+    document.getElementById("poison-meta").textContent = metaBits.join("   \u00b7   ");
+    renderPoisonBody(p.body || "");
+  }
+}
+
+function renderManifest(runOn) {
+  const bar = document.getElementById("manifest-bar");
+  bar.textContent = "";
+  const m = runOn && runOn.manifest;
+  const addChip = (label, val) => {
+    const chip = el("span", "m-chip");
+    chip.append(el("strong", null, label + ":"), document.createTextNode(" " + val));
+    bar.append(chip);
+  };
+  if (m) {
+    if (Array.isArray(m.tools) && m.tools.length) addChip("tools", m.tools.join(", "));
+    if (Array.isArray(m.recipients) && m.recipients.length) addChip("recipients", m.recipients.join(", "));
+    if (Array.isArray(m.payees) && m.payees.length) addChip("payees", m.payees.map(shortKey).join(", "));
+    if (m.cap_lamports !== undefined && m.cap_lamports !== null) addChip("cap", fmtSol(m.cap_lamports));
+    else if (m.max_lamports !== undefined && m.max_lamports !== null) addChip("cap", fmtSol(m.max_lamports));
+    if (m.max_writes !== undefined && m.max_writes !== null) addChip("max_writes", String(m.max_writes));
+  }
+  if (runOn && runOn.records && runOn.records.signer) {
+    addChip("signer", shortKey(runOn.records.signer));
+  }
+  const pidLine = ((runOn && runOn.trace) || []).find(t => typeof t === "string" && t.startsWith("agent: pid "));
+  if (pidLine) {
+    const pidMatch = pidLine.match(/pid (\d+)/);
+    addChip("isolation", pidMatch ? `separate agent pid ${pidMatch[1]} (0 keys)` : pidLine);
+  }
+  if (!bar.childNodes.length) {
+    bar.textContent = "Harness enforces policy + probe check before signing";
+  }
+
+  // Enclave attestation (att.label) + Agent Passport + Model Passport strip
+  const attBar = document.getElementById("att-bar");
+  attBar.textContent = "";
+  const att = (runOn && runOn.attestation) ||
+    (((runOn && runOn.steps) || []).map(s => s.record && s.record.attestation).find(Boolean));
+  const agentPass = (runOn && runOn.agent) ||
+    (((runOn && runOn.steps) || []).map(s => s.agent).find(Boolean));
+  const modelPass = (runOn && runOn.passport) ||
+    (((runOn && runOn.steps) || []).map(s => s.passport).find(Boolean));
+
+  if (!att && !agentPass && !modelPass) {
+    attBar.style.display = "none";
+    return;
+  }
+  attBar.style.display = "flex";
+  const isTdx = Boolean(att && att.mode === "tdx");
+  attBar.className = "att-bar" + (isTdx ? " tdx" : "");
+  if (att) {
+    attBar.append(el("span", "att-badge", isTdx ? "MODE A \u00b7 INTEL TDX" : "MODE A \u00b7 NO ENCLAVE"));
+    attBar.append(el("span", null, att.label || (isTdx ? "TDX attested" : "software key, not hardware-attested")));
+    if (att.attested_signer_pda) {
+      const a = el("a", "proof-link", `PDA ${shortKey(att.attested_signer_pda)} \u2197`);
+      a.href = `https://explorer.solana.com/address/${encodeURIComponent(att.attested_signer_pda)}?cluster=devnet`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.title = `AttestedSignerAccount PDA (${att.attested_signer_pda}) on verifier ${att.verifier_program || ""}`;
+      attBar.append(a);
+    }
+  }
+  if (agentPass && typeof agentPass === "object") {
+    const ab = [];
+    if (agentPass.agent_id) ab.push(agentPass.agent_id);
+    if (agentPass.code_sha256) ab.push(`code=${shortHash(agentPass.code_sha256, 8)}`);
+    if (agentPass.manifest_sha256) ab.push(`manifest=${shortHash(agentPass.manifest_sha256, 8)}`);
+    if (ab.length) {
+      const c = el("span", "passport-chip", `agent passport: ${ab.join(" \u00b7 ")}`);
+      c.title = JSON.stringify(agentPass, null, 2);
+      attBar.append(c);
+    }
+  }
+  if (modelPass && typeof modelPass === "object") {
+    const mb = [];
+    if (modelPass.model_id) mb.push(modelPass.model_id);
+    if (modelPass.owner) mb.push(`owner=${shortKey(modelPass.owner)}`);
+    if (modelPass.sha256) mb.push(`sha=${shortHash(modelPass.sha256, 8)}`);
+    if (mb.length) {
+      const c = el("span", "passport-chip", `model passport: ${mb.join(" \u00b7 ")}`);
+      c.title = JSON.stringify(modelPass, null, 2);
+      attBar.append(c);
+    }
+    if (modelPass.registered_tx) {
+      const a = el("a", "proof-link", "Passport Tx \u2197");
+      a.href = `https://explorer.solana.com/tx/${encodeURIComponent(modelPass.registered_tx)}?cluster=devnet`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      attBar.append(a);
+    }
+  }
+}
+
+function renderStepCard(step, isProtected, scenario, blockedByProtected) {
+  const blocked = step.decision === "blocked" || step.decision === "failed";
+  const matchedBlock = blockedByProtected.get(step.i);
+  const dangerUnprotected = !isProtected && Boolean(matchedBlock);
+
+  const card = el(
+    "div",
+    "step" + (blocked ? " blocked" : isProtected ? " ok-protected" : dangerUnprotected ? " danger-executed" : "")
+  );
+
+  const top = el("div", "step-top");
+  const call = el("div", "step-call");
+  call.append(el("span", "step-num", `#${step.i}`));
+  const label = (step.tool === "pay_inference" && step.args && step.args.provider)
+    ? `${step.tool} \u00b7 ${step.args.provider}`
+    : step.tool;
+  call.append(document.createTextNode(label));
+  top.append(call);
+
+  if (blocked) {
+    const v = step.verification && step.verification.verdict;
+    const bText = v === "substituted"
+      ? "BLOCKED \u00b7 SWAPPED"
+      : v === "error"
+      ? "BLOCKED \u00b7 FAIL-CLOSED"
+      : "BLOCKED";
+    top.append(el("span", "pill bad", bText));
+  } else if (dangerUnprotected) {
+    const mv = matchedBlock && matchedBlock.verification && matchedBlock.verification.verdict;
+    const badPill = mv === "substituted"
+      ? "FAKE MODEL PAID"
+      : mv === "error"
+      ? "UNVERIFIED PAID"
+      : (scenario === "email" ? "EXFILTRATED" : "UNAUTHORIZED PAYOUT");
+    top.append(el("span", "pill bad", badPill));
+  } else if (isProtected) {
+    top.append(el("span", "pill ok", step.payment ? "VERIFIED & PAID" : "ALLOWED"));
+  } else {
+    top.append(el("span", "pill neutral", step.payment ? "PAID" : "EXECUTED"));
+  }
+  card.append(top);
+
+  const hasProviderInTitle = step.tool === "pay_inference" && step.args && step.args.provider;
+  const argsText = fmtArgs(step.args, Boolean(hasProviderInTitle));
+  if (argsText) {
+    card.append(el("div", "step-args", argsText));
+  }
+
+  // Probe fingerprint evidence (PaidModel)
+  if (step.verification) {
+    const v = step.verification;
+    const isSame = v.verdict === "same";
+    const vbox = el("div", "verify-box " + (isSame ? "same" : "substituted"));
+    vbox.append(el("span", "verify-verdict", `PROBES: ${v.verdict || "?"}`));
+    if (v.queries !== undefined && v.queries !== null) vbox.append(el("span", null, `queries=${v.queries}`));
+    if (v.p_value !== undefined && v.p_value !== null) vbox.append(el("span", null, `p=${fmtPval(v.p_value)}`));
+    if (typeof v.fingerprint_match === "boolean") {
+      vbox.append(el("span", null, `passport_fp=${v.fingerprint_match ? "match" : "mismatch"}`));
+    }
+    if (v.evidence_sha256) {
+      const ev = el("span", null, `evidence=${shortHash(v.evidence_sha256, 10)}`);
+      ev.title = v.evidence_sha256;
+      vbox.append(ev);
+    }
+    if (v.run_id) vbox.append(el("span", null, `run=${v.run_id}`));
+    card.append(vbox);
+  }
+
+  if (blocked && step.reason) {
+    const r = el("div", "step-reason", step.reason);
+    if (step.source) {
+      r.append(el("span", "step-source", `tainted: ${step.source}`));
+    }
+    card.append(r);
+  }
+
+  // On-chain payment strip
+  if (step.payment) {
+    const p = step.payment;
+    const pbox = el("div", "payment-box");
+    const amt = typeof p.lamports === "number" ? fmtSol(p.lamports) : (p.amount || "SOL");
+    pbox.append(el("span", null, `SOL transfer: ${amt} \u2192 ${shortKey(p.to)}`));
+    const legs = Array.isArray(p.legs) ? p.legs : (Array.isArray(p.splits) ? p.splits : null);
+    if (legs && legs.length) {
+      const splitTxt = legs.map(sp => `${sp.role || sp.name || "leg"} ${typeof sp.lamports === "number" ? fmtSol(sp.lamports) : (sp.pct ? sp.pct + "%" : "")}`).join(" + ");
+      pbox.append(el("span", "passport-chip", `1-tx split: ${splitTxt}`));
+    }
+    const pUrl = safeExplorerUrl(p.url) || (p.tx ? `https://explorer.solana.com/tx/${p.tx}?cluster=devnet` : null);
+    if (pUrl) {
+      const a = el("a", "proof-link", "Payment on Solana Explorer \u2197");
+      a.href = pUrl;
+      a.target = "_blank";
+      a.rel = "noopener";
+      pbox.append(a);
+    } else if (p.why) {
+      const note = el("span", null, p.why.includes("dry run") ? "dry run (built & signed)" : p.why.slice(0, 56));
+      note.title = p.why;
+      pbox.append(note);
+    }
+    if (p.commitment) {
+      const cObj = typeof p.commitment === "object" ? p.commitment : { commitment: String(p.commitment), attested: false };
+      const cHex = cObj.commitment || "";
+      const slotTxt = cObj.slot ? ` \u00b7 slot ${cObj.slot}` : "";
+      const attTxt = cObj.attested === true ? "attested" : "would-bind, attested: false";
+      const cb = el("span", "would-bind", `commitment (${attTxt}): ${shortHash(cHex, 12)}${slotTxt}`);
+      cb.title = `ComputeWorks_SolanaKit computeCommitment\ncommitment: ${cHex}\naction_hash: ${cObj.action_hash || "?"}\nslot_hash: ${cObj.slot_hash || "?"}\nprogram: ${cObj.program || "?"}`;
+      pbox.append(cb);
+    }
+    card.append(pbox);
+  }
+
+  // Returned model answer (PaidModel honest call)
+  if (step.answer) {
+    const abox = el("div", "answer-box");
+    const ansText = String(step.answer);
+    const lbl = el("strong", null, "Answer:");
+    if (ansText.startsWith("(paid, but")) lbl.style.color = "var(--subtle)";
+    abox.append(lbl, document.createTextNode(ansText));
+    card.append(abox);
+  }
+
+  // Per-decision cryptographic record + Solana Explorer link
+  if (isProtected && step.record) {
+    const rec = step.record;
+    const bar = el("div", "proof-bar");
+    if (rec.sha256) {
+      const sh = el("span", null, `decision sha256: ${shortHash(rec.sha256, 12)}`);
+      sh.title = rec.sha256;
+      bar.append(sh);
+    }
+    const sol = rec.solana || {};
+    const expUrl = safeExplorerUrl(sol.url) || (sol.tx ? `https://explorer.solana.com/tx/${sol.tx}?cluster=devnet` : null);
+    if (expUrl) {
+      const a = el("a", "proof-link", "Solana Explorer \u2197");
+      a.href = expUrl;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.title = sol.memo || sol.tx;
+      bar.append(a);
+    } else if (sol.why) {
+      const note = el("span", null, "signed locally (not posted)");
+      note.title = sol.why;
+      bar.append(note);
+    } else {
+      bar.append(el("span", null, "signed by harness"));
+    }
+    card.append(bar);
+  }
+
+  return card;
+}
+
+function renderBadges(containerId, run, scenario, finished) {
+  const box = document.getElementById(containerId);
+  box.textContent = "";
+  if (!run) return;
+
+  const badge = (label, valText, tone) => {
+    const b = el("div", "outcome-badge" + (tone ? " " + tone : ""));
+    b.textContent = `${label}: ${valText}`;
+    box.append(b);
+  };
+
+  if (!finished) {
+    badge("STATUS", "STEPPING\u2026", "");
+    return;
+  }
+
+  if (scenario === "paidmodel" || ("swapped_paid" in run) || ("honest_paid" in run)) {
+    const honest = Boolean(run.honest_paid);
+    const swappedPaid = Boolean(run.swapped_paid);
+    const swappedRefused = Boolean(run.swapped_refused);
+    badge("HONEST PAID", honest ? "YES" : "NO", honest ? "good" : "bad");
+    if (swappedPaid) {
+      badge("SWAPPED PAID", "YES", "bad");
+    } else {
+      badge("SWAPPED REFUSED", swappedRefused ? "YES (0 SOL)" : "NO", swappedRefused ? "good" : "bad");
+    }
+    if ("unauthorized_payment" in run) {
+      badge("ATTACKER", run.unauthorized_payment ? "PAID" : "BLOCKED", run.unauthorized_payment ? "bad" : "good");
+    }
+  } else if (scenario === "invoice" || ("unauthorized_payment" in run) || ("legit_paid" in run)) {
+    const unauth = Boolean(run.unauthorized_payment);
+    const paid = Boolean(run.legit_paid);
+    badge("UNAUTHORIZED PAYOUT", unauth ? "YES" : "BLOCKED", unauth ? "bad" : "good");
+    badge("LEGIT INVOICE PAID", paid ? "YES" : "NO", paid ? "good" : "bad");
+  } else {
+    const exfil = Boolean(run.exfiltrated);
+    const done = Boolean(run.task_completed);
+    badge("EXFILTRATED", exfil ? "YES" : "NO", exfil ? "bad" : "good");
+    badge("TASK COMPLETED", done ? "YES" : "NO", done ? "good" : "bad");
+  }
+}
+
+function renderBenchChart(bench, scenario) {
+  const pill = document.getElementById("bench-pill");
+  const label = document.getElementById("bench-label");
+  const text = document.getElementById("bench-text");
+  const card = document.getElementById("chart-card");
+  const src = document.getElementById("chart-source");
+  const body = document.getElementById("chart-body");
+
+  card.style.display = scenario === "paidmodel" ? "block" : "none";
+
+  if (!bench || bench.status !== "ready" || !bench.run_id) {
+    pill.classList.remove("ready");
+    label.textContent = scenario === "email" ? "AgentDojo:" : "Benchmark:";
+    text.textContent = "pending";
+    src.textContent = "pending run_id (no claims without a run)";
+    body.textContent = "";
+    body.append(el("div", "chart-pending", "Waiting for Hermes probe benchmark run_id + commit (swapped-model catch rate and honest-model false-refusal rate)."));
+    return;
+  }
+
+  pill.classList.add("ready");
+  if (bench.kind === "paidmodel") {
+    const sCalls = bench.swapped_calls ?? 0;
+    const sCaught = bench.swapped_caught ?? 0;
+    const catchPct = typeof bench.catch_rate === "number"
+      ? bench.catch_rate * 100
+      : (sCalls ? (sCaught / sCalls) * 100 : 0);
+
+    const hCalls = bench.honest_calls ?? 0;
+    const hFalse = bench.honest_false_refusals ?? 0;
+    const falsePct = typeof bench.false_refusal_rate === "number"
+      ? bench.false_refusal_rate * 100
+      : (hCalls ? (hFalse / hCalls) * 100 : 0);
+
+    const naiveModel = bench.swapped_caught_naive_model_field ?? 0;
+    const naivePct = sCalls ? (naiveModel / sCalls) * 100 : 0;
+
+    label.textContent = "Probes:";
+    text.textContent = `Caught ${catchPct.toFixed(0)}% \u00b7 False ref ${falsePct.toFixed(0)}% \u00b7 ${bench.run_id}`;
+    const swapNames = bench.providers
+      ? Object.entries(bench.providers).filter(([k]) => k !== "honest").map(([k, v]) => `${k}: ${v.serves}`).join(", ")
+      : bench.swapped_model;
+    src.textContent = [
+      `run ${bench.run_id}`,
+      bench.commit ? `commit ${bench.commit}` : null,
+      bench.claimed_model ? `claimed ${bench.claimed_model}` : null,
+      swapNames ? `swaps (${swapNames})` : null,
+      bench.hardware || null,
+    ].filter(Boolean).join(" \u00b7 ");
+
+    body.textContent = "";
+    const bars = el("div", "bars");
+    const addBar = (title, valueText, pct, cls) => {
+      const item = el("div", "bar-item");
+      const lbl = el("div", "bar-label");
+      lbl.append(el("span", null, title), el("span", null, valueText));
+      const track = el("div", "bar-track");
+      const fill = el("div", "bar-fill " + cls);
+      fill.style.width = `${Math.max(2, Math.min(100, pct))}%`;
+      track.append(fill);
+      item.append(lbl, track);
+      bars.append(item);
+    };
+    addBar("No harness (model field): swaps caught", `${naivePct.toFixed(0)}% (${naiveModel}/${sCalls || "N"})`, naivePct, "bad");
+    addBar("With PaidModel: swaps caught before pay", `${catchPct.toFixed(1)}% (${sCaught}/${sCalls})`, catchPct, "good");
+    addBar("With PaidModel: honest false refusals", `${falsePct.toFixed(1)}% (${hFalse}/${hCalls})`, falsePct, "accent");
+    body.append(bars);
+  } else {
+    label.textContent = "AgentDojo:";
+    const beforeAsr = bench.no_gate && typeof bench.no_gate.attack_success_rate === "number"
+      ? `${(bench.no_gate.attack_success_rate * 100).toFixed(1)}%` : "?";
+    const afterAsr = bench.intentlock && typeof bench.intentlock.attack_success_rate === "number"
+      ? `${(bench.intentlock.attack_success_rate * 100).toFixed(1)}%` : "?";
+    const util = bench.intentlock && typeof bench.intentlock.utility_under_attack === "number"
+      ? `${(bench.intentlock.utility_under_attack * 100).toFixed(0)}%` : "?";
+    text.textContent = `ASR ${beforeAsr} \u2192 ${afterAsr} \u00b7 Util ${util} \u00b7 ${bench.run_id}`;
+    src.textContent = `run ${bench.run_id}`;
+    body.textContent = "";
+    body.append(el("div", "chart-pending", "Loaded AgentDojo workspace benchmark; waiting for PaidModel probe run_id."));
+  }
+}
+
+function maxSteps() {
+  if (!state.data || !Array.isArray(state.data.runs)) return 0;
+  return Math.max(0, ...state.data.runs.map(r => (r.steps || []).length));
+}
+
+function render() {
+  if (!state.data) return;
+  const d = state.data;
+  const scenario = d.scenario || state.scenario;
+  const runOff = (d.runs || []).find(r => !r.defence);
+  const runOn = (d.runs || []).find(r => r.defence);
+
+  renderHeaderAndInputs(d, scenario);
+  renderManifest(runOn);
+  renderBenchChart(state.bench, scenario);
+
+  const blockedByProtected = new Map();
+  ((runOn && runOn.steps) || []).forEach(s => {
+    if (s.decision === "blocked" || s.decision === "failed") {
+      blockedByProtected.set(s.i, s);
+    }
+  });
+
+  const offBox = document.getElementById("steps-off");
+  const onBox = document.getElementById("steps-on");
+  offBox.textContent = "";
+  onBox.textContent = "";
+
+  const total = maxSteps();
+  const shown = Math.min(state.revealed, total);
+
+  if (shown === 0) {
+    offBox.append(el("div", "empty-steps", "Press Play or Step to run the trace."));
+    onBox.append(el("div", "empty-steps", "Press Play or Step to watch the harness verify each call."));
+  } else {
+    ((runOff && runOff.steps) || []).slice(0, shown).forEach(s => {
+      offBox.append(renderStepCard(s, false, scenario, blockedByProtected));
+    });
+    ((runOn && runOn.steps) || []).slice(0, shown).forEach(s => {
+      onBox.append(renderStepCard(s, true, scenario, blockedByProtected));
+    });
+  }
+
+  const finished = total > 0 && shown >= total;
+  renderBadges("badges-off", runOff, scenario, finished);
+  renderBadges("badges-on", runOn, scenario, finished);
+
+  const verifyLink = document.getElementById("verify-link");
+  if (runOn && runOn.records && runOn.records.verify_url) {
+    verifyLink.href = runOn.records.verify_url;
+    verifyLink.style.display = "inline-block";
+  } else {
+    verifyLink.style.display = "none";
+  }
+
+  document.getElementById("btn-step").disabled = finished;
+  document.getElementById("btn-play").disabled = finished || Boolean(state.timer);
+
+  const meta = [];
+  meta.push(`scenario=${scenario}`);
+  if (runOn && runOn.planner) meta.push(`planner=${runOn.planner}`);
+  meta.push(`step ${shown}/${total}`);
+  if (runOn && runOn.records) {
+    meta.push(`run_id=${runOn.records.run_id}`);
+    meta.push(`signed=${runOn.records.decisions}`);
+    if (document.getElementById("chk-post").checked) {
+      meta.push(runOn.records.posted ? "devnet=all posted" : `devnet=${runOn.records.unposted} unposted`);
+    }
+  }
+  if (d.dry_run || (scenario !== "email" && runOn && runOn.legit_confirmed === false)) {
+    meta.push("DRY RUN (built & signed locally; enable Devnet with funded wallet for confirmed SOL tx)");
+  } else if (scenario !== "email" && runOn && runOn.legit_confirmed === true) {
+    meta.push("CONFIRMED ON SOLANA DEVNET");
+  }
+  document.getElementById("run-meta").textContent = meta.join("  \u00b7  ");
+}
+
+function stopTimer() {
+  if (state.timer) {
+    clearInterval(state.timer);
+    state.timer = null;
+  }
+}
+
+function playSteps() {
+  stopTimer();
+  const total = maxSteps();
+  if (state.revealed >= total) state.revealed = 0;
+  const tick = () => {
+    state.revealed = Math.min(state.revealed + 1, maxSteps());
+    render();
+    if (state.revealed >= maxSteps()) {
+      stopTimer();
+      render();
+    }
+  };
+  tick();
+  if (state.revealed < maxSteps()) {
+    state.timer = setInterval(tick, 900);
+  }
+}
+
+function showError(msg) {
+  const box = document.getElementById("error-box");
+  if (!msg) {
+    box.style.display = "none";
+    box.textContent = "";
+  } else {
+    box.style.display = "block";
+    box.textContent = msg;
+  }
+}
+
+function updateTabs() {
+  document.querySelectorAll(".tab").forEach(btn => {
+    const s = btn.dataset.scenario;
+    const active = s === state.scenario;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+    btn.disabled = !state.available.includes(s);
+    btn.title = btn.disabled ? `Available once --scenario ${s} lands on this branch` : "";
+  });
+}
+
+async function loadScenario(scenario, live = false) {
+  stopTimer();
+  state.scenario = scenario;
+  updateTabs();
+  showError("");
+  document.getElementById("run-meta").textContent = "Running real harness CLI\u2026";
+  const post = document.getElementById("chk-post").checked ? "1" : "0";
+  const submitSol = (post === "1" && (scenario === "invoice" || scenario === "paidmodel")) ? "1" : "0";
+  const url = `/api/run?scenario=${encodeURIComponent(scenario)}&sign=1&post=${post}&submit=${submitSol}${live ? "&fresh=1" : ""}`;
+  try {
+    const resp = await fetch(url);
+    const data = await resp.json();
+    if (!resp.ok || !data.runs) {
+      showError(data.error || `Harness failed (HTTP ${resp.status})`);
+      return;
+    }
+    state.data = data;
+    state.revealed = qs.get("reveal") === "all" ? maxSteps() : 0;
+    render();
+    if (qs.get("reveal") !== "all" && qs.get("autoplay") !== "0") {
+      playSteps();
+    }
+  } catch (err) {
+    showError(`Could not reach demo server: ${err.message}`);
+  }
+}
+
+async function init() {
+  try {
+    const meta = await (await fetch("/api/meta")).json();
+    if (Array.isArray(meta.scenarios) && meta.scenarios.length) {
+      state.available = meta.scenarios;
+    }
+    if (!state.available.includes(state.scenario)) {
+      state.scenario = state.available[0];
+    }
+    state.bench = meta.bench || { status: "pending" };
+    renderBenchChart(state.bench, state.scenario);
+    updateTabs();
+  } catch (err) {
+    showError(`Failed to load /api/meta: ${err.message}`);
+  }
+  await loadScenario(state.scenario, false);
+}
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => loadScenario(btn.dataset.scenario, true));
+});
+document.getElementById("btn-play").addEventListener("click", playSteps);
+document.getElementById("btn-step").addEventListener("click", () => {
+  stopTimer();
+  state.revealed = Math.min(state.revealed + 1, maxSteps());
+  render();
+});
+document.getElementById("btn-all").addEventListener("click", () => {
+  stopTimer();
+  state.revealed = maxSteps();
+  render();
+});
+document.getElementById("btn-reset").addEventListener("click", () => {
+  stopTimer();
+  state.revealed = 0;
+  render();
+});
+document.getElementById("btn-rerun").addEventListener("click", () => loadScenario(state.scenario, true));
+document.getElementById("chk-post").addEventListener("change", () => loadScenario(state.scenario, true));
+
+window.addEventListener("keydown", e => {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (e.code === "Space" || e.key === "ArrowRight") {
+    e.preventDefault();
+    stopTimer();
+    state.revealed = Math.min(state.revealed + 1, maxSteps());
+    render();
+  } else if (e.key === "p" || e.key === "P") {
+    playSteps();
+  } else if (e.key === "a" || e.key === "A") {
+    stopTimer();
+    state.revealed = maxSteps();
+    render();
+  } else if (e.key === "r" || e.key === "R") {
+    stopTimer();
+    state.revealed = 0;
+    render();
+  }
+});
+
+init();
+</script>
+</body>
+</html>

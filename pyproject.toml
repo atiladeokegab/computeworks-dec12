@@ -11,6 +11,7 @@ dependencies = [
 intentlock = "intentlock.cli:main"
 intentlock-chain = "intentlock.chain:main"
 intentlock-passport = "intentlock.passport:main"
+intentlock-ui = "intentlock.ui:main"
 
 [dependency-groups]
 dev = [
