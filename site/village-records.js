@@ -45,10 +45,28 @@
       return out;
     };
     const rid = (on.records && on.records.run_id) || null;
-    return { run: rid, agent: null, agentLine: (on.trace || [])[0] || null, attestation: null, cluster: obj.cluster || null,
+    return { run: rid, claim: obj.claim || null, agent: null, agentLine: (on.trace || [])[0] || null, attestation: null, cluster: obj.cluster || null,
       log: on.records ? on.records.log : null, signer: on.records ? on.records.signer : null, dry_run: !!obj.dry_run,
       beats: toBeats(on, rid), off: off ? toBeats(off, rid) : null };
   }
-  const api = { parseRecords, parseTrace };
+  // One line for the receipt chip: what was decided, the split, and the transaction that records it. Only the record's own fields.
+  const ROLE = { provider: "shop", model_owner: "model owner", data_owner: "data owner" }, S = l => Math.round(l / 1e5) / 1e4;
+  function receiptLine(b) {
+    const c = b.c, pay = c.payment, sv = b.rec && b.rec.solana, paid = c.decision === "allowed" && !!pay;
+    const head = b.kind === "spot_failed" ? "Hidden check failed" + (paid ? ": this call was paid, none after" : ": 0 SOL")
+      : paid ? "Paid " + S(pay.lamports) + " SOL" : ({ refused: "Fake refused", attack_blocked: "Hidden payment blocked" }[b.kind] || "Not paid") + ": 0 SOL";
+    return { paid, head, seq: c.seq, split: paid && pay.legs.length ? pay.legs.map(l => (ROLE[l.role] || l.role) + " " + S(l.lamports)).join(" + ") : null, tx: (sv && sv.tx) || null };
+  }
+  // A validator's getTransaction (jsonParsed) answer into what a receipt shows. Nothing here comes from the trace.
+  function txFacts(res) {
+    if (!res || !res.transaction) return null;
+    const m = res.meta || {}, msg = res.transaction.message, ins = msg.instructions || [];
+    return { ok: !m.err, slot: res.slot, time: res.blockTime || null, fee: m.fee,
+      signer: ((msg.accountKeys || []).find(k => k.signer) || {}).pubkey || null,
+      programs: [...new Set(ins.map(i => i.programId))],
+      transfers: ins.filter(i => i.parsed && i.parsed.type === "transfer").map(i => ({ to: i.parsed.info.destination, lamports: i.parsed.info.lamports })),
+      memo: (ins.find(i => i.program === "spl-memo") || {}).parsed || null };
+  }
+  const api = { parseRecords, parseTrace, receiptLine, txFacts };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.VillageRecords = api;
 })(typeof window !== "undefined" ? window : globalThis);

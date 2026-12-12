@@ -17,6 +17,11 @@ copy zeus/arena web site && cp -a site/web/. site/ && rm -rf site/web   # arena.
 rm -f site/demo.html         # needs the local intentlock-ui server
 copy hephaestus/docs docs/deck site
 copy zeus/verifyjs web/verify.html site   # works over plain http too (pure-JS SHA-256/Ed25519)
+copy zeus/explorer web/tx.html site; copy zeus/explorer web/tx-explorer.js site   # reads the box's /rpc; on Pages it says the RPC did not answer
+copy zeus/attestview web/attest.html site
+# On Pages (https) the arena cannot reach our validator; make its message link to the live box.
+sed -i -e 's|On the live box this row|On the <a href=\\"http://136.71.64.250:8080/arena\\">live box</a> this row|' -e 's/\.textContent = NO_RPC/.innerHTML = NO_RPC/g' site/arena.html
+grep -q '8080/arena\\">live box' site/arena.html || echo "WARNING: arena's cannot-reach message is not linked to the live box" >&2
 copy devin2/chain records site
 copy zeus/evidence docs/evidence site
 cp docs/paidmodel.html site/   # this branch owns it
@@ -37,6 +42,7 @@ cat > site/index.html <<EOF
 <ul>
 <li><a href="arena.html">Arena</a>: plays a real recorded, signed run.</li>
 <li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the arena running against our harness, and <a href="http://136.71.64.250:8080/verify.html?record=/records/20261212T142132Z-paidmodel-c3c9b3.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T142132Z-paidmodel-c3c9b3&amp;rpc=http://136.71.64.250:8080/rpc">verify its run there</a>, on-chain checks included (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="tx.html">Transactions</a> and <a href="attest.html">attestation lookup</a>: they read our validator through the live box, so this public https copy cannot reach it (expected; use the live demo).</li>
 <li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a></li>
 <li><a href="evidence/solana.html">Solana evidence</a>: every decision of the signed run, with its transaction and memo ($CLUSTER).</li>
 <li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN">Verify a real signed run</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain. Its transactions went to: <b>$CLUSTER</b>, so the public page cannot see them (on-chain rows show "not found"). Or <a href="verify.html">paste your own record</a>.</li>
