@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PaidModel: verify every decision</title>
+<link rel="icon" href="data:,"><title>PaidModel: verify every decision</title>
 <style>
   :root { --green: #0a7a2f; --red: #b00020; --ink: #16181d; --muted: #5b616b; --line: #e6e8eb; }
   * { box-sizing: border-box; }
@@ -39,6 +39,7 @@
   @media (max-width: 560px) { body { font-size: 16px; } ul.checks { padding-left: .5rem; } .banner .big { font-size: 1.15rem; } }
 </style>
 <main>
+<p class="muted"><a href="http://136.71.64.250:8080/">PaidModel home</a></p>
 <h1>Verify every decision PaidModel made</h1>
 <p class="lede">Every payment the agent tried went through the gate. The harness signed each decision (allowed or blocked, with the
 reason) and anchored its hash on <span class="chain">Solana</span>. This page re-checks all of it in your browser: each record's
@@ -116,7 +117,6 @@ async function rpc(method, params) {   // retries a rate-limited (429) RPC with 
     return j.result;
   }
 }
-const keyChecks = {};  // one attestation lookup per signing key, not one per record
 // <attested-signer> The signing key's attestation, read from the chain the way intentlock/enclave.py check_registered does (devin2/chain 6611e0c).
 // tests/test_verify_html.py runs tests/verify_attested_signer.vector.mjs against this block.
 const ATTESTED_SIGNER_DISC = "2bff7228e91c7fee", TDX_TYPE = 5, PDA_SEED = "attested_signer_v2";
@@ -184,11 +184,18 @@ function parse(text) {
   try { const j = JSON.parse(text); return Array.isArray(j) ? j : [j]; }
   catch { return text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l)); }
 }
-let records0 = [];
-async function verifyAll(records) {
+let records0 = [], queue = Promise.resolve();
+// One Verify at a time: the page's check state (sink, deferred) is shared, so a second click waits for the first.
+// The expected signer and run are read when the job is queued, so editing the fields while it waits cannot change it.
+const verifyQueued = records => {
+  const expect = { signer: document.getElementById("signer").value.trim(), run: document.getElementById("run").value.trim() };
+  return (queue = queue.then(() => verifyAll(records, expect), () => verifyAll(records, expect)));
+};
+async function verifyAll(records, { signer, run }) {
   deferred = 0; records0 = records;
+  const keyChecks = {};   // this run's attestation lookups, one per signing key, shared by its records and banner only
   let prev = "0".repeat(64);
-  const top = [], recs = [], signer = document.getElementById("signer").value.trim(), run = document.getElementById("run").value.trim();
+  const top = [], recs = [];
   banner("wait", "Checking " + records.length + " records…");
   sink = top;
   row("records", records.length > 0, `${records.length} records`);
@@ -196,7 +203,7 @@ async function verifyAll(records) {
   for (const rec of records) {
     const body = JSON.parse(rec.record_canonical), r = { body, checks: [], tx: rec.solana && rec.solana.tx };
     recs.push(r); sink = r.checks;
-    try { await verify(rec); } catch (e) { row("on chain", false, `could not reach ${RPC}: ${e.message}`); }
+    try { await verify(rec, keyChecks); } catch (e) { row("on chain", false, `could not reach ${RPC}: ${e.message}`); }
     row("chain", body.prev_sha256 === prev, "names the record before it"); prev = rec.sha256;
     row("signer", rec.signer === signer, `signed by ${rec.signer}, expected ${signer || "not given"}`);
     row("run", body.run_id === run && body.seq === recs.length, `record ${recs.length} of run ${run || "not given"}`);
@@ -204,11 +211,15 @@ async function verifyAll(records) {
   document.getElementById("verdict").textContent = JSON.stringify(recs.length === 1 ? recs[0].body : recs.map(r => r.body), null, 2);
   // The key's label comes from the chain (its AttestedSignerAccount), never from the record alone.
   const first = records[0], att = first && JSON.parse(first.record_canonical).attestation;
-  let key = { tdx: false, label: "checked on the live demo (this page cannot reach our validator from here)" };
-  if (first && !deferred) { const k = await (keyChecks[first.signer] ??= attestedKey(first.signer, rpc, VERIFIER, b58)); key = { tdx: k.state === "tdx", label: keyLabel(k) }; }
+  // A label only for a key whose own signature verified, that is the expected signer, and whose every record is intact.
+  const passed = name => recs[0] && recs[0].checks.some(c => c.name === name && c.state === "pass");
+  const broken = recs.find(r => r.checks.some(c => ["hash", "signature", "chain", "signer", "run"].includes(c.name) && c.state === "fail"));
+  let key = { tdx: false, label: "pending: checked on the live demo (this page cannot reach our validator from here)" };
+  if (first && (broken || !(passed("signature") && passed("signer")))) key.label = `not shown: record #${(broken || recs[0]).body.seq} did not verify (hash, signature, chain link, signer or run)`;
+  else if (first && !deferred) { const k = await (keyChecks[first.signer] ??= attestedKey(first.signer, rpc, VERIFIER, b58)); key = { tdx: k.state === "tdx", label: keyLabel(k) }; }
   render(top, recs, key, first ? first.signer : signer, run || (recs[0] && recs[0].body.run_id));
 }
-async function verify(rec) {
+async function verify(rec, keyChecks) {
   const bytes = new TextEncoder().encode(rec.record_canonical);
   const digest = await sha256hex(bytes);
   let all = row("hash", digest === rec.sha256, digest);
@@ -323,15 +334,15 @@ document.querySelectorAll(".chain").forEach(s => s.textContent = CHAIN);
 document.getElementById("where").textContent = RPC_BLOCKED
   ? `This page is served over https and cannot reach ${RPC} (plain http), so the on-chain checks link to the live demo.`
   : `On-chain lookups go to ${RPC}: ${CHAIN}.`;
-document.getElementById("go").onclick = () => verifyAll(parse(document.getElementById("input").value));
+document.getElementById("go").onclick = () => verifyQueued(parse(document.getElementById("input").value));
 document.getElementById("file").onchange = async e => {
-  const text = await e.target.files[0].text(); document.getElementById("input").value = text; verifyAll(parse(text));
+  const text = await e.target.files[0].text(); document.getElementById("input").value = text; verifyQueued(parse(text));
 };
 const qs = new URLSearchParams(location.search), src = qs.get("record");
 document.getElementById("signer").value = qs.get("signer") || ""; document.getElementById("run").value = qs.get("run") || "";
 document.getElementById("own").open = !src;
 if (!src) banner("wait", "Paste a run's records below, or open this page with ?record=");
-if (src) fetch(src).then(r => r.text()).then(t => { document.getElementById("input").value = t; verifyAll(parse(t)); })
+if (src) fetch(src).then(r => r.text()).then(t => { document.getElementById("input").value = t; return verifyQueued(parse(t)); })
   .catch(e => banner("fail", "Could not load the records", [`${src}: ${e.message}`]));
 </script>
 </html>

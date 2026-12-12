@@ -1,32 +1,51 @@
 #!/usr/bin/env bash
-# Rebuild site/ (GitHub Pages) from the latest arena, deck and verify page on their own branches.
+# Rebuild site/ (GitHub Pages) from the arena, deck, verify, explorer and evidence at their pinned reviewed commits.
 # Usage: scripts/build_site.sh   (run from anywhere inside this repo; then commit site/ and push zeus/pages)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 REMOTE=${REMOTE:-$(git remote | grep -qx github && echo github || echo origin)}  # 'origin' in Actions
 git fetch -q "$REMOTE"
 
-# Newest of the remote branch and the local branch (a local branch ahead of the remote wins).
-ref() { if git rev-parse -q --verify "$1" >/dev/null && git merge-base --is-ancestor "$REMOTE/$1" "$1"; then echo "$1"; else echo "$REMOTE/$1"; fi; }
-# copy <branch> <path in branch> <dest dir>: export a file or directory from a branch without checking it out
-copy() { local r; r=$(ref "$1"); mkdir -p "$3"; git archive "$r" "$2" | tar -x -C "$3" --strip-components="$(tr -cd / <<<"$2" | wc -c)"; echo "$1 -> $(git rev-parse --short "$r") $2" >> site/SOURCES.txt; }
+# Every source is pinned to a reviewed commit that is on main (lead's rule, 12 Dec 15:01Z): never a branch tip.
+# Change a pin only when the lead names the new reviewed commit.
+declare -A PIN=(
+  [zeus/arena]=ef7fe6372b24b7d80aac22c2e6f4af666c15a95a
+  [zeus/deck]=f7533d721de76e82ab4d6b0c5be11900aec2b1ef
+  [zeus/verifyjs]=0201e478bbe79ce12b3c3d11e0ed7628886453f0
+  [zeus/explorer]=67930d340e808a39d4b888aa91d78a35d2765791
+  [zeus/attestview]=35253560c068196e8a7dbd3d8814ef0a573c5c12
+  [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
+  [zeus/evidence]=ae3d93a3cbf8ee18c104a1f76269a88d78119497
+)
+# copy <branch> <path in it> <dest dir>: export a file or directory from the branch's pinned commit without checking it out
+copy() { local r=${PIN[$1]}; git merge-base --is-ancestor "$r" "$REMOTE/main" || echo "WARNING: pin $1 ${r:0:7} is not on $REMOTE/main" >&2
+  mkdir -p "$3"; git archive "$r" "$2" | tar -x -C "$3" --strip-components="$(tr -cd / <<<"$2" | wc -c)"; echo "$1 -> ${r:0:7} $2" >> site/SOURCES.txt; }
 
 rm -rf site && mkdir -p site
 : > site/SOURCES.txt
 copy zeus/arena web site && cp -a site/web/. site/ && rm -rf site/web   # arena.html with its assets/, scripts and traces/; verify.html is replaced below
 rm -f site/demo.html         # needs the local intentlock-ui server
-copy hephaestus/docs docs/deck site
+copy zeus/deck docs/deck site
 copy zeus/verifyjs web/verify.html site   # works over plain http too (pure-JS SHA-256/Ed25519)
 copy zeus/explorer web/tx.html site; copy zeus/explorer web/tx-explorer.js site   # reads the box's /rpc; on Pages it says the RPC did not answer
 copy zeus/attestview web/attest.html site
 # On Pages (https) the arena cannot reach our validator; make its message link to the live box.
 sed -i -e 's|On the live box this row|On the <a href=\\"http://136.71.64.250:8080/arena\\">live box</a> this row|' -e 's/\.textContent = NO_RPC/.innerHTML = NO_RPC/g' site/arena.html
+sed -i 's|<div class="brand">PaidModel</div>|<div class="brand"><a href="index.html" style="color:inherit;text-decoration:none" title="PaidModel home">PaidModel</a></div>|' site/arena.html   # back to the Pages index
+grep -q 'href="index.html"' site/arena.html || echo "WARNING: arena has no link back to the index" >&2
 grep -q '8080/arena\\">live box' site/arena.html || echo "WARNING: arena's cannot-reach message is not linked to the live box" >&2
 copy devin2/chain records site
 copy zeus/evidence docs/evidence site
 cp docs/paidmodel.html site/   # this branch owns it
-rm -f site/deck/SCRIPT.md site/deck/STORY.md   # speaker notes stay in the repo, not on the stage site
+# evidence page: scroll its wide tables inside themselves on phones, and link back home
+sed -i -e '0,/<\/style>/s|</style>|@media(max-width:700px){body{margin:1em;overflow-wrap:anywhere}table{display:block;overflow-x:auto}td,th{overflow-wrap:normal;min-width:4em}}</style>|' -e '0,/<h1/s|<h1|<p><a href="../index.html">PaidModel home</a></p><h1|' site/evidence/solana.html
+grep -q 'PaidModel home' site/evidence/solana.html || echo "WARNING: evidence page has no home link" >&2
+rm -f site/deck/SCRIPT.md site/deck/STORY.md
+sed -i '0,/<body>/s|<body>|<body><a href="../index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;font:13px system-ui,sans-serif;color:#7ee0a8;background:rgba(11,13,18,.7);padding:4px 8px;border-radius:6px">PaidModel home</a>|' site/deck/index.html
+grep -q 'PaidModel home' site/deck/index.html || echo "WARNING: deck has no home link" >&2   # speaker notes stay in the repo, not on the stage site
 touch site/.nojekyll
+# No favicon request (it 404s on github.io): an empty icon on every page that has none
+for f in $(find site -name '*.html'); do grep -q 'rel="icon"' "$f" || sed -i '0,/<title>/s|<title>|<link rel="icon" href="data:,"><title>|' "$f"; done
 
 [ -f site/arena.html ] && ls site/traces/* >/dev/null || { echo "no arena or trace in zeus/arena web/" >&2; exit 1; }
 RECORD=$(cd site && ls records/*.jsonl evidence/*-paidmodel-*.jsonl | awk -F/ '{print $NF" "$0}' | sort | tail -1 | cut -d' ' -f2)  # newest run by file name
@@ -35,18 +54,36 @@ CLUSTER=${CLUSTER//_/ }
 cat > site/index.html <<EOF
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PaidModel: pay for the model you asked for, and prove it</title>
-<style>body{font:18px/1.5 system-ui,sans-serif;max-width:720px;margin:3rem auto;padding:0 1rem;background:#0b0d12;color:#e8eaf0}a{color:#7ee0a8}li{margin:.6rem 0}code{font-size:14px;color:#9aa3b2}</style>
+<link rel="icon" href="data:,"><title>PaidModel: pay for the model you asked for, and prove it</title>
+<style>body{font:18px/1.5 system-ui,sans-serif;max-width:760px;margin:3rem auto;padding:0 1rem;background:#0b0d12;color:#e8eaf0}a{color:#7ee0a8}li{margin:.6rem 0}h2{font-size:1.1rem;margin:2rem 0 .4rem;color:#9aa3b2;text-transform:uppercase;letter-spacing:.04em}code{font-size:14px;color:#9aa3b2;word-break:break-all}</style>
 <h1>PaidModel</h1>
-<p>An agent that pays for AI inference per call on Solana devnet, and only pays when it can check it got the model it paid for.</p>
+<p>Ada's support agent buys Qwen3-1.7B answers per call from GPU nodes on Solana. Any node can claim any model, and a poisoned ticket can tell her agent to pay someone else. With PaidModel her agent pays only for the model it was sold, only to the payees her own task approved, and every decision is signed and pinned on chain. Problem, users and how it runs in production: <a href="https://github.com/atiladeokegab/computeworks-dec12#readme">README</a>.</p>
+<h2>Try it</h2>
 <ul>
-<li><a href="arena.html">Arena</a>: plays a real recorded, signed run.</li>
-<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the arena running against our harness, and <a href="http://136.71.64.250:8080/verify.html?record=/records/20261212T142132Z-paidmodel-c3c9b3.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T142132Z-paidmodel-c3c9b3&amp;rpc=http://136.71.64.250:8080/rpc">verify its run there</a>, on-chain checks included (live until 18:30 today; own Solana validator, not devnet).</li>
-<li><a href="http://136.71.64.250:8080/tx.html">Transactions</a> and <a href="http://136.71.64.250:8080/attest.html">attestation lookup</a> on the live box, read from our validator (live until 18:30 today). Copies here (<a href="tx.html">transactions</a>, <a href="attest.html">attestation</a>) cannot reach the validator from https.</li>
-<li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a></li>
+<li><a href="http://136.71.64.250:8080/"><b>Start here: the live demo box</b></a>: the judges' landing page, with the village, transactions, attestation and verify (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="http://136.71.64.250:8080/arena">Live village</a>: the village arena running against our harness. The real model is paid; the fakes and the poisoned payee get 0 SOL (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="arena.html">Arena replay</a>: the same village playing a real recorded, signed run, always online.</li>
+</ul>
+<h2>Attestation on the official devnet programs</h2>
+<ul>
+<li>Verifier <code>EKfH…ZZZh</code>: <a href="https://explorer.solana.com/tx/51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr?cluster=devnet">issue_tdx_challenge</a>, signed and paid by our sealed key <code>4DoTEm…</code>: succeeded.</li>
+<li>Reference consumer <code>A5cS…cUZZ</code>: <a href="https://explorer.solana.com/tx/DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe?cluster=devnet">execute_session_action</a>: refused our key, fail-closed, because the verifier has no Intel TDX policy on devnet yet, so no key can be attested there today.</li>
+<li><a href="http://136.71.64.250:8080/attest.html">Attestation lookup</a> on the live box: reads the AttestedSignerAccount, the model passport transaction, a payment checked against the account, and this devnet route (<a href="attest.html">copy here</a> cannot reach our validator from https).</li>
+</ul>
+<h2>See the transactions</h2>
+<ul>
+<li><a href="http://136.71.64.250:8080/tx.html">Transaction explorer</a> for our own validator (explorer.solana.com cannot reach it), live until 18:30 today.</li>
 <li><a href="evidence/solana.html">Solana evidence</a>: every decision of the signed run, with its transaction and memo ($CLUSTER).</li>
-<li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN">Verify a real signed run</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain. Its transactions went to: <b>$CLUSTER</b>, so the public page cannot see them (on-chain rows show "not found"). Or <a href="verify.html">paste your own record</a>.</li>
-<li><a href="https://github.com/atiladeokegab/computeworks-dec12">Source on GitHub</a></li>
+</ul>
+<h2>Verify it yourself</h2>
+<ul>
+<li><a href="http://136.71.64.250:8080/verify.html?record=/records/20261212T142132Z-paidmodel-c3c9b3.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T142132Z-paidmodel-c3c9b3&amp;rpc=http://136.71.64.250:8080/rpc">Verify the live run</a>, on-chain checks included (live until 18:30 today).</li>
+<li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN&amp;rpc=http://136.71.64.250:8080/rpc">Verify a signed run here</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain; its transactions went to $CLUSTER, so the on-chain checks run on the live demo. Or <a href="verify.html?rpc=http://136.71.64.250:8080/rpc">paste your own record</a>.</li>
+</ul>
+<h2>More</h2>
+<ul>
+<li><a href="https://github.com/atiladeokegab/computeworks-dec12/blob/main/SECURITY.md">Security: threat model</a>, what each defence proves and what is not defended yet.</li>
+<li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a> · <a href="https://github.com/atiladeokegab/computeworks-dec12">Source on GitHub</a></li>
 </ul>
 <p><small>Built from: <a href="SOURCES.txt">SOURCES.txt</a></small></p>
 </html>

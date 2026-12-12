@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PaidModel: attestation lookup</title>
+<link rel="icon" href="data:,">
 <style>
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #111; }
   h2 { margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: .2rem; }
@@ -12,7 +13,11 @@
   .ok { color: #0a7a2f; font-weight: 600; } .bad { color: #b00020; font-weight: 600; } .wait { color: #8a6d00; font-weight: 600; }
   .verdict { font-size: 1.1rem; padding: .8rem 1rem; border-left: 4px solid #0a7a2f; background: #f3faf5; }
   .verdict.bad { border-color: #b00020; background: #fdf3f4; } .verdict.wait { border-color: #8a6d00; background: #fdf8e8; } .note { color: #555; font-size: 14px; }
+  @media (max-width: 600px) { td:first-child { width: 7.5rem; } }
+  td, .verdict { overflow-wrap: anywhere; }   /* long base58 keys and snake_case labels wrap at 390 */
+  pre { background: #f4f4f4; padding: .6rem .8rem; white-space: pre-wrap; margin: .4rem 0; }
 </style>
+<p class="note"><a href="http://136.71.64.250:8080/">PaidModel home</a> · <a href="http://136.71.64.250:8080/tx.html">Transactions</a> · <a href="http://136.71.64.250:8080/verify.html">Verify</a></p>
 <h1>Attestation lookup</h1>
 <p>Everything on this page is read live from the chain in your browser. The run record and the passport come from this
 server, and every claim in them is checked here against the chain. Section 1 reads the account that proves which key lives inside the sealed Intel TDX machine.
@@ -32,6 +37,44 @@ Section 3 takes a real payment from the latest run and checks it against that ac
 <h2>4. Official devnet route (Solana Foundation verifier and reference consumer)</h2>
 <div id="devv" class="verdict">loading</div>
 <table id="dev"></table>
+
+<h2>5. App binding: what the sealed machine says it is running</h2>
+<p>The sealed machine signed a statement of exactly which signer code it runs. Intel's keys vouch for the machine.
+The code hashes are the machine's own word, not a measured boot.</p>
+<p class="note">Unlike sections 1 to 4, this section is not read live: it comes from the evidence files in the repository. The command below checks them against the chain.</p>
+<h3>Version 1: the signer code (14:44:22Z)</h3>
+<table>
+  <tr><td>quote</td><td>One fresh Intel TDX quote, made inside the sealed machine pm-tdx at 14:44:22Z on 12 Dec 2026</td></tr>
+  <tr><td>REPORTDATA</td><td>sha256 of a small JSON statement, <code>evidence/app-binding.json</code></td></tr>
+  <tr><td>sealed key it names</td><td><code>4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62</code></td></tr>
+  <tr><td>signer.py</td><td><code>b37b684ad741a8a4dbfa42af590cc34af418a343ff4b23501875a373777a63ac</code></td></tr>
+  <tr><td>cc.py</td><td><code>382980ec4451d339a2fe351aa4db9ca544e228a026f4ba0ea39ca5e776524799</code></td></tr>
+  <tr><td>payees.json</td><td><code>7eea311080f93a012985d80ce77720376896acc23fed63e7ecf14993d0eac1bc</code></td></tr>
+  <tr><td>files</td><td>Each hash equals the published copy in <code>signer/</code></td></tr>
+  <tr><td>made after</td><td>A blockhash at slot 9217 of our own Solana validator (not devnet)</td></tr>
+</table>
+<p><b>What it proves.</b> A TDX machine with exactly the enrolled measurement, on the same physical host as the enrolment, made this statement after slot 9217:</p>
+<ul>
+  <li>the Intel signature chain verifies;</li>
+  <li>the machine's PCK, QE identity and TD platform digest are in our on-chain BackendPolicy <code>AHtA6RkTGDFmZorM37V6BQfzvYzKS9zZugjYYJAreREJ</code> (its entries are in section 1);</li>
+  <li>sha256(MRTD) equals the chip_id_hash stored in the enrolled key's account <code>9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R</code> (section 1);</li>
+  <li>the enrolment's own verifier program, <code>JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi</code>, accepts its QE report in a simulation.</li>
+</ul>
+<p><b>What it does not prove.</b> The file hashes are reported by software running as root inside the machine. This is not a measured boot of the app: no RTMR was extended. It also says nothing about what runs after that moment.</p>
+<p><b>Check it yourself.</b> It runs 19 checks, including 3 tampered controls that must fail, and exits 0 only if all of them come out right. It needs git and <a href="https://docs.astral.sh/uv/">uv</a>.</p>
+<pre><code id="abcmd"></code></pre>
+
+<h3>Version 2: the secret spot-check prompts (14:50:47Z)</h3>
+<p>The sealed machine hashed the private spot-check probe set itself (16 probes) and bound that hash into a fresh TDX quote,
+made after slot 10100 (<a id="ab-json2">evidence/app-binding-v2.json</a>, <a id="ab-quote2">evidence/app-binding-v2.quote.bin</a>).</p>
+<table>
+  <tr><td>probe_set_sha256</td><td><code>d1657dc2cf7b4aa3b3032a9c4f806e1d001410f9fadcbb0e7a0e903409e6567a</code></td></tr>
+  <tr><td>signed run</td><td>Run <code>20261212T144358Z-paidmodel-808bcb</code> names that same hash in all 3 of its signed spot checks, including #15, where sneaky was caught.</td></tr>
+</table>
+<p><b>What it does not prove.</b> The prompts are secret from the providers, not from us: we have root on the machine. The hash is the machine's own word, not a measured boot.</p>
+<p><b>Check it yourself.</b> 21 checks, exit 0 only if all come out right. Run it in the <code>signer/</code> directory of the clone above:</p>
+<pre><code id="abcmd2"></code></pre>
+<p class="note">Files: <a id="ab-security">SECURITY.md</a> (the paragraph "What the code in the TD says about itself"), <a id="ab-json">evidence/app-binding.json</a>, <a id="ab-quote">evidence/app-binding.quote.bin</a>, <a id="ab-readme">signer/README.md</a>.</p>
 
 <script>
 // Our own Solana validator (not devnet) unless ?rpc= says otherwise; /rpc is the demo box's read-only proxy to it.
@@ -73,11 +116,27 @@ function decodePolicy(d) {
 const SIGNER_DISCRIMINATOR = "2bff7228e91c7fee";
 // ---- decoder (attest:end) ----
 
+// Off the demo box (GitHub Pages, a file copy) /rpc and /api/* answer an HTML 404, not JSON: say where the live data is.
+const LIVE = "http://136.71.64.250:8080", LIVE_PAGE = LIVE + "/attest.html";
+class OffBox extends Error {}
+async function json(r) {
+  if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw new OffBox(r.url + " answered " + r.status + ", not JSON");
+  return r.json();
+}
+function failed(id, e) {
+  const el = document.getElementById(id), table = el.tagName === "TABLE", box = e instanceof OffBox && location.origin !== LIVE;
+  el.textContent = "";
+  if (!table) el.className = "verdict wait";
+  const at = table ? Object.assign(el.insertRow().insertCell(), { colSpan: 2 }) : el;
+  if (!box) return at.append("Error: " + e.message);
+  const a = document.createElement("a"); a.href = a.textContent = LIVE_PAGE;
+  at.append("Live data is on the demo box: ", a);
+}
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function rpc(method, params, url = RPC) {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
-  const j = await r.json(); if (j.error) throw Error(method + ": " + (j.error.message || JSON.stringify(j.error)));
+  const j = await json(r); if (j.error) throw Error(method + ": " + (j.error.message || JSON.stringify(j.error)));
   return j.result;
 }
 const account = (k, url) => rpc("getAccountInfo", [k, { encoding: "base64", commitment: "confirmed" }], url).then(r => r && r.value);
@@ -86,6 +145,11 @@ function put(id, rows) {
   const t = document.getElementById(id); t.innerHTML = "";
   for (const [k, val, cls] of rows) {
     const tr = t.insertRow(); tr.insertCell().textContent = k;
+    if (val && val.href) {   // {text, href, after}: a link plus a plain note after it
+      const c = tr.insertCell(), a = document.createElement("a"); a.href = val.href; a.textContent = val.text; a.target = "_blank"; a.rel = "noopener"; c.append(a);
+      if (val.after) { const s = document.createElement("code"); s.textContent = val.after; if (cls) s.className = cls; c.append(s); }
+      continue;
+    }
     const c = tr.insertCell(), el = document.createElement(cls === "link" ? "a" : "code");
     if (cls === "link") { el.href = val; el.textContent = val; el.target = "_blank"; el.rel = "noopener"; }
     else { el.textContent = String(val); if (cls) el.className = cls; }
@@ -93,6 +157,10 @@ function put(id, rows) {
   }
 }
 function verdict(id, text, cls) { const v = document.getElementById(id); v.textContent = text; v.className = "verdict " + (cls || ""); }
+const SIG = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/, KEY = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const devnetTx = s => SIG.test(s) ? { text: s, href: "https://explorer.solana.com/tx/" + s + "?cluster=devnet" } : String(s);
+const devnetAcct = (k, after) => KEY.test(k) ? { text: k, href: "https://explorer.solana.com/address/" + k + "?cluster=devnet", after } : k + (after || "");
+const ownTx = (s, run) => SIG.test(s) ? { text: s, href: "tx.html?sig=" + s + (run ? "&run=" + encodeURIComponent(run) : "") } : String(s);   // our validator: explorer.solana.com cannot reach it
 const memos = t => (t ? t.transaction.message.instructions : []).filter(i => i.program === "spl-memo").map(i => i.parsed);
 
 let REC = null, SLOT = 0n;
@@ -121,10 +189,10 @@ async function showAccount() {
 }
 
 async function showPassport() {
-  let p = null; try { p = await (await fetch("/api/passport")).json(); } catch (e) { /* page also works without the server */ }
+  let p = null; try { p = await json(await fetch("/api/passport")); } catch (e) { /* the transaction below still works without the server */ }
   const sig = (p && p.solana && p.solana.tx) || PASSPORT_TX, t = await tx(sig);
   const ok = !!t && t.meta && t.meta.err === null, m = memos(t), want = p && p.sha256 ? "paidmodel:passport:v1:" + p.sha256 : null;
-  put("pass", [["transaction", sig], ["status", !t ? "not found on " + CLUSTER : ok ? "confirmed, executed without error" : "failed", ok ? "ok" : "bad"],
+  put("pass", [["transaction", ownTx(sig)], ["status", !t ? "not found on " + CLUSTER : ok ? "confirmed, executed without error" : "failed", ok ? "ok" : "bad"],
     ["slot", t ? t.slot : "-"], ["time", t && t.blockTime ? new Date(t.blockTime * 1000).toISOString() : "-"],
     ["signed by (model owner)", t ? t.transaction.message.accountKeys[0].pubkey : "-"], ["memo", m.join(" | ") || "-"],
     ...(want ? [["passport sha256", p.sha256 + (m.includes(want) ? "  (matches the memo)" : "  does NOT match the memo"), m.includes(want) ? "ok" : "bad"]] : []),
@@ -133,13 +201,13 @@ async function showPassport() {
 
 async function latestRecords() {
   if (QS.get("record")) return { url: QS.get("record"), text: await (await fetch(QS.get("record"))).text() };
-  const run = await (await fetch("/api/run")).json();   // the recorded run the arena replays
+  const run = await json(await fetch("/api/run"));   // the recorded run the arena replays
   const logs = (run.runs || []).map(r => r.records && r.records.log).filter(Boolean);
   const url = "/records/" + logs[logs.length - 1].split("/").pop();
   return { url, text: await (await fetch(url)).text() };
 }
 async function showPayment() {
-  let src; try { src = await latestRecords(); } catch (e) { return verdict("payv", "No run records found (" + e.message + "). Open with ?record=/records/<run>.jsonl", "bad"); }
+  let src; try { src = await latestRecords(); } catch (e) { if (e instanceof OffBox) throw e; return verdict("payv", "No run records found (" + e.message + "). Open with ?record=/records/<run>.jsonl", "bad"); }
   const recs = src.text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
   const rec = [...recs].reverse().find(r => { const b = JSON.parse(r.record_canonical); return b.decision === "allowed" && b.payment && r.solana && r.solana.tx; });
   if (!rec) return verdict("payv", "The latest run has no allowed payment with a transaction.", "bad");
@@ -156,7 +224,7 @@ async function showPayment() {
     ? "This payment was signed by " + r.signer + ", which account " + ACCOUNT + " proves is a key held by sealed Intel TDX code, valid until slot " + r.expires_slot + " (current slot " + SLOT + ")."
     : "This payment does not check out against the account: " + checks.filter(c => !c[1]).map(c => c[0]).join("; "), all ? "" : "bad");
   put("pay", [["record", src.url + "  #" + body.seq + " " + body.decision + " " + body.tool],
-    ["transaction", rec.solana.tx], ["slot", t ? t.slot : "-"], ["fee payer", payer || "-"],
+    ["transaction", ownTx(rec.solana.tx, body.run_id)], ["slot", t ? t.slot : "-"], ["fee payer", payer || "-"],
     ["paid", moves.map(m => (m.lamports / 1e9) + " SOL to " + m.destination).join("; ") || "-"],
     ...checks.map(([k, v]) => [k, v ? "PASS" : "FAIL", v ? "ok" : "bad"]),
     ["full check of every record", "/verify.html?record=" + encodeURIComponent(src.url) + "&signer=" + rec.signer + "&run=" + body.run_id + "&rpc=" + encodeURIComponent(RPC), "link"]]);
@@ -165,22 +233,38 @@ async function showPayment() {
 async function showDevnet() {
   const [pol, signer, bal] = await Promise.all([account(OFFICIAL.policy, DEVNET), account(OFFICIAL.signerPda, DEVNET),
     rpc("getBalance", [OFFICIAL.workload], DEVNET).then(r => r.value)]);
-  let run = null; try { const r = await fetch("/traces/official-route.json"); if (r.ok) run = await r.json(); } catch (e) { /* not run yet */ }
+  let run = null; try { run = await json(await fetch("/traces/official-route.json")); } catch (e) { /* not served here (Pages): use the copy below */ }
+  // The official route's two devnet transactions, as recorded in /traces/official-route.json at 14:52:25Z (the explorer shows both).
+  if (!run) run = { tx: { issue_tdx_challenge: "51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr",
+    consumer_execute_session_action: { sig: "DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe", err: { InstructionError: [0, "IncorrectProgramId"] } } } };
   const rec = signer && signer.owner === OFFICIAL.verifier ? decodeSigner(fromB64(signer.data[0])) : null;
   verdict("devv", rec ? "Enrolled on the official devnet verifier: " + rec.platform + " key " + rec.signer + ", valid until slot " + rec.expires_slot + "."
     : !pol ? (bal ? "Funded. The official verifier still has no Intel TDX policy, so verify_tdx_quote cannot pass for anyone yet; the organiser's one transaction creates it."
                : "Waiting for devnet SOL. Also, the official verifier has no Intel TDX policy yet, so no team can verify a TDX quote there today.")
     : "TDX policy exists on the official verifier; enrolment runs next.", rec ? "" : "wait");
-  put("dev", [["verifier (official)", OFFICIAL.verifier], ["TDX BackendPolicy", OFFICIAL.policy + (pol ? "  exists" : "  does not exist yet"), pol ? "ok" : "wait"],
-    ["workload key devnet balance", (bal / 1e9) + " SOL", bal ? "ok" : "wait"],
-    ["our AttestedSignerAccount there", OFFICIAL.signerPda + (rec ? "  exists" : "  not yet"), rec ? "ok" : "wait"],
-    ["reference consumer (official)", OFFICIAL.consumer + "  (placeholder: pins measurement [0x42; 48] on AMD SEV-SNP, so it rejects every real enclave; our call is recorded as fail-closed)"],
-    ...(run ? Object.entries(run.tx || {}).map(([k, v]) => [k, v + (run.err && run.err[k] ? "  rejected: " + JSON.stringify(run.err[k]) : "")]) : [["transactions", "none yet"]])]);
+  put("dev", [["verifier (official)", devnetAcct(OFFICIAL.verifier)], ["TDX BackendPolicy", devnetAcct(OFFICIAL.policy, pol ? "  exists" : "  does not exist yet"), pol ? "ok" : "wait"],
+    ["workload key devnet balance", devnetAcct(OFFICIAL.workload, "  " + (bal / 1e9) + " SOL"), bal ? "ok" : "wait"],
+    ["our AttestedSignerAccount there", devnetAcct(OFFICIAL.signerPda, rec ? "  exists" : "  not yet"), rec ? "ok" : "wait"],
+    ["reference consumer (official)", devnetAcct(OFFICIAL.consumer, "  (placeholder: pins measurement [0x42; 48] on AMD SEV-SNP, so it rejects every real enclave; our call is recorded as fail-closed)")],
+    ...(run ? Object.entries(run.tx || {}).map(([k, v]) => {   // v is a signature, or {sig, err, ...} in older route files
+      const sig = typeof v === "string" ? v : v && v.sig, err = (v && v.err) || (run.err && run.err[k]);
+      return [k, Object.assign(devnetTx(sig), { after: err ? "  refused: " + JSON.stringify(err) : "  succeeded" }), err ? "wait" : "ok"];
+    }) : [["transactions", "none yet"]])]);
+  if (run && !rec) verdict("devv", "Transacts with the official devnet verifier; the official consumer refuses it until the organisers add a TDX policy.", "wait");
 }
 
+// Section 5: the app-binding evidence (SECURITY.md, evidence/, signer/) is on main.
+const AB_REPO = "https://github.com/atiladeokegab/computeworks-dec12", AB_BRANCH = "main";
+for (const [id, path] of [["ab-security", "SECURITY.md"], ["ab-json", "evidence/app-binding.json"], ["ab-quote", "evidence/app-binding.quote.bin"], ["ab-readme", "signer/README.md"],
+    ["ab-json2", "evidence/app-binding-v2.json"], ["ab-quote2", "evidence/app-binding-v2.quote.bin"]])
+  document.getElementById(id).href = AB_REPO + "/blob/" + AB_BRANCH + "/" + path;
+// The commands always name the demo box: it is the only public RPC of our validator (Pages cannot proxy one).
+const AB_RPC = RPC.startsWith("/") ? LIVE + RPC : RPC, AB_RUN = "../evidence/verify_app_binding.py";
+document.getElementById("abcmd").textContent = "git clone " + AB_REPO + " && cd computeworks-dec12/signer && uv run python " + AB_RUN + " --rpc " + AB_RPC;
+document.getElementById("abcmd2").textContent = "uv run python " + AB_RUN + " --json ../evidence/app-binding-v2.json --quote ../evidence/app-binding-v2.quote.bin --records " + LIVE + "/records/20261212T144358Z-paidmodel-808bcb.jsonl --rpc " + AB_RPC;
 document.getElementById("where").textContent = "Chain: " + CLUSTER + " via " + RPC + ". Devnet section: " + DEVNET + ".";
-showAccount().then(showPayment).catch(e => verdict("payv", "Error: " + e.message, "bad"));
-showPassport().catch(e => put("pass", [["error", e.message, "bad"]]));
+showAccount().then(showPayment, e => { failed("acct", e); failed("payv", e); }).catch(e => failed("payv", e));
+showPassport().catch(e => failed("pass", e));
 showDevnet().catch(e => verdict("devv", "Could not read devnet: " + e.message, "wait"));
 </script>
 </html>
