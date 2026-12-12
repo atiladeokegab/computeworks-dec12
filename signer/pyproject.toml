@@ -1,0 +1,6 @@
+[project]
+name = "paidmodel-attest-client"
+version = "0.1.0"
+description = "Governance and Intel TDX enrolment client for our devnet copy of solana-confidential-compute-verifier"
+requires-python = ">=3.11"
+dependencies = ["solders>=0.21", "cryptography>=42"]

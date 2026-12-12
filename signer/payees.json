@@ -1,0 +1,12 @@
+{
+  "_note": "Manifest payees the demo signer may pay: PaidModel providers (honest, sibling, q4, sneaky) and the passport's model owner and data owner. Cap = one call's price (0.01 SOL) per message.",
+  "payees": [
+    "CQ5dkCNc6R15t9QskY8e52iBYXmQ761QKLJHeH4GRRb4",
+    "4R9pNs3UyhFRZed74CgdvjRMibFFcv3EVi8h3VuuzsvX",
+    "9QAa4jprnNAJVAFnEmXRKFThtRKjNEGphvX1Wz1yKzQw",
+    "AB4i379BfaYyFffX6nWYH5cdDCjyQfheuU3KU8vNAs6c",
+    "EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF",
+    "7pdzzjQqSC9utmDviGTZTQ7iunEFWGwyCYBVCtEc5H7y"
+  ],
+  "max_lamports": 10000000
+}
