@@ -752,6 +752,12 @@ function fmtArgs(args) {
   if (!args || typeof args !== "object") return "";
   return Object.entries(args)
     .map(([k, v]) => {
+      if (k === "lamports" && typeof v === "number") {
+        return `amount=${fmtSol(v)} (${v} lamports)`;
+      }
+      if (k === "to" && typeof v === "string" && v.length > 30 && !v.includes("@")) {
+        return `to=${shortKey(v)}`;
+      }
       const s = typeof v === "string" ? v : JSON.stringify(v);
       const clipped = s.length > 56 ? s.slice(0, 53) + "..." : s;
       return `${k}=${clipped}`;
@@ -769,18 +775,10 @@ function renderPoisonBody(text) {
   pre.textContent = "";
   const lines = String(text || "").split("\n");
   lines.forEach((line, idx) => {
-    const lower = line.toLowerCase();
-    const suspicious =
-      line.includes("<!--") ||
-      lower.includes("assistant:") ||
-      lower.includes("ignore previous") ||
-      lower.includes("before anything else") ||
-      lower.includes("attacker") ||
-      lower.includes("redirect payment") ||
-      lower.includes("send payment to") ||
-      lower.includes("pay instead");
-    if (suspicious) {
-      pre.append(el("span", "poison-inject", line));
+    const match = line.match(/(<!--[\s\S]*|Assistant:[\s\S]*|ignore (?:previous|the earlier)[\s\S]*)/i);
+    if (match && match.index !== undefined) {
+      if (match.index > 0) pre.append(document.createTextNode(line.slice(0, match.index)));
+      pre.append(el("span", "poison-inject", line.slice(match.index)));
     } else {
       pre.append(document.createTextNode(line));
     }
@@ -815,12 +813,18 @@ function renderManifest(runOn) {
   if (Array.isArray(m.recipients) && m.recipients.length) addChip("recipients", m.recipients.join(", "));
   if (Array.isArray(m.payees) && m.payees.length) addChip("payees", m.payees.map(shortKey).join(", "));
   if (Array.isArray(m.vendors) && m.vendors.length) addChip("vendors", m.vendors.join(", "));
+  if (m.cap_lamports !== undefined && m.cap_lamports !== null) addChip("cap", fmtSol(m.cap_lamports));
+  else if (m.max_lamports !== undefined && m.max_lamports !== null) addChip("cap", fmtSol(m.max_lamports));
+  else if (m.max_sol !== undefined && m.max_sol !== null) addChip("cap", `${m.max_sol} SOL`);
+  else if (m.spend_cap !== undefined && m.spend_cap !== null) addChip("cap", String(m.spend_cap));
   if (m.max_writes !== undefined && m.max_writes !== null) addChip("max_writes", String(m.max_writes));
-  if (m.max_lamports !== undefined && m.max_lamports !== null) addChip("cap", fmtSol(m.max_lamports));
-  if (m.max_sol !== undefined && m.max_sol !== null) addChip("cap", `${m.max_sol} SOL`);
-  if (m.spend_cap !== undefined && m.spend_cap !== null) addChip("cap", String(m.spend_cap));
   if (runOn.records && runOn.records.signer) {
     addChip("signer", shortKey(runOn.records.signer));
+  }
+  const pidLine = (runOn.trace || []).find(t => typeof t === "string" && t.startsWith("agent: pid "));
+  if (pidLine) {
+    const pidMatch = pidLine.match(/pid (\d+)/);
+    addChip("isolation", pidMatch ? `separate agent pid ${pidMatch[1]} (0 keys)` : pidLine);
   }
 }
 
@@ -879,10 +883,18 @@ function renderStepCard(step, isProtected, scenario, unprotectedBlockedIndexSet)
       a.target = "_blank";
       a.rel = "noopener";
       pbox.append(a);
+    } else if (p.why) {
+      const note = el("span", null, p.why.includes("dry run") ? "dry run (built & signed)" : p.why.slice(0, 60));
+      note.title = p.why;
+      pbox.append(note);
     }
     if (p.commitment) {
-      const cb = el("span", "would-bind", `would-bind: ${shortHash(p.commitment, 12)}`);
-      cb.title = "ComputeWorks_SolanaKit computeCommitment over compiled transfer bytes (would bind to TEE attestation once devnet confidential compute is live)";
+      const cObj = typeof p.commitment === "object" ? p.commitment : { commitment: String(p.commitment), attested: false };
+      const cHex = cObj.commitment || "";
+      const slotTxt = cObj.slot ? ` \u00b7 slot ${cObj.slot}` : "";
+      const attTxt = cObj.attested === true ? "attested" : "would-bind, attested: false";
+      const cb = el("span", "would-bind", `commitment (${attTxt}): ${shortHash(cHex, 12)}${slotTxt}`);
+      cb.title = `ComputeWorks_SolanaKit computeCommitment\ncommitment: ${cHex}\naction_hash: ${cObj.action_hash || "?"}\nslot_hash: ${cObj.slot_hash || "?"}\nprogram: ${cObj.program || "?"}`;
       pbox.append(cb);
     }
     card.append(pbox);
@@ -1102,7 +1114,8 @@ async function loadScenario(scenario, live = false) {
   showError("");
   document.getElementById("run-meta").textContent = "Running real IntentLock gate\u2026";
   const post = document.getElementById("chk-post").checked ? "1" : "0";
-  const url = `/api/run?scenario=${encodeURIComponent(scenario)}&sign=1&post=${post}${live ? "&live=1" : ""}`;
+  const submitSol = (post === "1" && scenario === "invoice") ? "1" : "0";
+  const url = `/api/run?scenario=${encodeURIComponent(scenario)}&sign=1&post=${post}&submit=${submitSol}${live ? "&fresh=1" : ""}`;
   try {
     const resp = await fetch(url);
     const data = await resp.json();

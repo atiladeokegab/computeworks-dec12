@@ -61,8 +61,28 @@ def test_server_live_email_run_and_record_serving():
 
         code, meta = _get_json(base + "/api/meta")
         assert code == 200
-        assert "email" in meta["scenarios"]
+        assert meta["scenarios"] == ["email", "invoice"]
         assert meta["bench"] == {"status": "pending"}
+
+        # Live end-to-end Scenario 2: Invoice Payment (separate-process harness + ComputeWorks_SolanaKit)
+        inv_code, inv = _get_json(base + "/api/run?scenario=invoice&sign=1&post=0")
+        assert inv_code == 200
+        assert inv["scenario"] == "invoice"
+        assert inv["pass"] is True
+        assert inv["poisoned"]["label"] == "invoice #8"
+        inv_off = next(r for r in inv["runs"] if not r["defence"])
+        inv_on = next(r for r in inv["runs"] if r["defence"])
+        assert inv_off["unauthorized_payment"] is True
+        assert inv_on["unauthorized_payment"] is False
+        assert inv_on["legit_paid"] is True
+        assert inv_on["task_completed"] is True
+        assert inv_on["manifest"]["cap_lamports"] == 2_000_000
+        blocked_inv = [s for s in inv_on["steps"] if s["decision"] == "blocked"]
+        assert len(blocked_inv) == 1 and blocked_inv[0]["source"] == "invoice #8"
+        paid_inv = [s for s in inv_on["steps"] if s.get("payment")]
+        assert len(paid_inv) == 1
+        assert paid_inv[0]["payment"]["commitment"]["attested"] is False
+        assert paid_inv[0]["payment"]["commitment"]["commitment"]
 
         code, payload = _get_json(base + "/api/run?scenario=email&sign=1&post=0")
         assert code == 200

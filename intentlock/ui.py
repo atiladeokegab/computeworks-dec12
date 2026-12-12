@@ -137,6 +137,7 @@ def run_demo(
     planner: str = "deterministic",
     sign: bool = True,
     post: bool = False,
+    submit_sol: bool = False,
     cwd: Path = ROOT,
     trace_file: Path | None = None,
 ) -> tuple[int, dict]:
@@ -160,6 +161,8 @@ def run_demo(
         cmd.append("--post")
     elif sign:
         cmd.append("--sign")
+    if submit_sol and scenario == "invoice":
+        cmd.append("--live")
 
     proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=120)
     if not proc.stdout.strip():
@@ -254,12 +257,14 @@ class DemoHandler(BaseHTTPRequestHandler):
                 return self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"unknown planner: {planner}"})
             sign = (qs.get("sign") or ["1"])[0] not in ("0", "false", "no")
             post = (qs.get("post") or ["0"])[0] in ("1", "true", "yes")
-            use_trace = (qs.get("live") or ["0"])[0] not in ("1", "true", "yes")
+            submit_sol = (qs.get("submit") or ["0"])[0] in ("1", "true", "yes")
+            use_trace = (qs.get("fresh") or qs.get("live") or ["0"])[0] not in ("1", "true", "yes")
             code, payload = run_demo(
                 scenario=scenario,
                 planner=planner,
                 sign=sign,
                 post=post,
+                submit_sol=submit_sol,
                 cwd=self.cwd,
                 trace_file=self.trace_file if use_trace else None,
             )
