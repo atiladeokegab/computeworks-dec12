@@ -8,7 +8,7 @@ html,body{margin:0;height:100%;background:#1d2a1a;overflow:hidden;font-family:sy
 #stage{position:absolute;left:50%;top:50%;width:1440px;overflow:hidden;height:900px;transform-origin:50% 50%}
 canvas{position:absolute;left:0;top:0;width:1440px;height:900px;image-rendering:pixelated;cursor:pointer}
 #hud{position:absolute;left:0;right:0;top:0;height:60px;display:flex;align-items:center;gap:8px;padding:0 10px;white-space:nowrap;background:#fbf3dcee;border-bottom:3px solid var(--edge);color:var(--ink);font-weight:700}
-#hud .brand{font-size:22px}
+#hud .brand{font-size:22px;color:inherit;text-decoration:none}#hud .brand:hover{text-decoration:underline}
 #hud .stat{display:flex;align-items:baseline;gap:6px;font-size:15px;color:#6b5640}
 #hud .stat b{font-size:21px;color:var(--ink);font-variant-numeric:tabular-nums}
 #pill{font-size:14px;padding:4px 10px;border-radius:999px;border:2px solid var(--edge);color:var(--ink);background:#fff}
@@ -57,7 +57,7 @@ body.film #ctl,body.film .hint{display:none}
   <canvas id="cv" width="1440" height="900" aria-label="Village map: click a building or a person to read its real record"></canvas>
   <div id="layer"></div>
   <div id="hud">
-    <div class="brand">PaidModel</div>
+    <a class="brand" href="http://136.71.64.250:8080/" title="PaidModel home">PaidModel</a>
     <div class="stat">Spent <b id="h-spent">0 SOL</b></div>
     <div class="stat">Paid <b id="h-paid">0</b></div>
     <div class="stat"><span id="l-fakes">Fake shops caught</span> <b id="h-fakes">0</b></div>
@@ -205,7 +205,8 @@ let CUT = null, chatT = 2;   // CUT: the open shop cutaway { s, i, q, spot, reve
 const CHAT = { keeper: () => [MODEL_LABEL + " here!", "Pay per call!", "GPUs are warm!"], guard: () => ["No hidden payments past me.", "Gate's watched."], ada: () => ["My agent holds no key.", "Three of us, one agent."], walker: () => ["Which shop is real?", "Same sign on every shop...", "Receipts are on the board.", "Busy day at the market."] };
 function chatter() { const who = [...keepers.filter(k => !k.hidden && !k.label && !k.path).map(k => [k, "keeper"]), [guard, "guard"], [ada, "ada"], ...walkers.map(w => [w, "walker"])], [a, kind] = who[Math.floor(Math.random() * who.length)], lines = CHAT[kind](); bubble(a, lines[Math.floor(Math.random() * lines.length)], "chat", 2000); }
 // The inside of the shop the banker is testing: racks, a worker, the model on the bench. The model's name stays "?" until the hidden tests are back.
-function drawCut(t) { const c = CUT; if (!c) return; const s = c.s, w = 170, h = 118, x = Math.max(215, Math.min(s.x - 45, 520)), y = 46, kp = keepers[s.i];
+function drawCut(t) { const c = CUT; if (!c) return; const s = c.s, w = 170, h = 118, x = 444, y = 238, kp = keepers[s.i];   // beside the receipts board, so the shop's sign and the agent stay in view
+  g.strokeStyle = "#f2b632"; g.lineWidth = 2; g.strokeRect(s.x - 3, s.y - 3, s.w + 6, s.h + 6); g.beginPath(); g.moveTo(s.x + s.w / 2, s.y + s.h + 3); g.lineTo(s.x + s.w / 2, STREET_Y + 20); g.lineTo(x + w / 2, STREET_Y + 20); g.lineTo(x + w / 2, y); g.stroke();
   g.fillStyle = "#0006"; g.fillRect(x + 3, y + 3, w, h); g.fillStyle = "#2a2433"; g.fillRect(x, y, w, h); g.fillStyle = "#3a3346"; g.fillRect(x + 2, y + h - 34, w - 4, 32); g.strokeStyle = "#f2b632"; g.lineWidth = 2; g.strokeRect(x, y, w, h);
   g.fillStyle = "#fbf3dc"; g.font = "bold 8px sans-serif"; g.textAlign = "left"; g.fillText("INSIDE · sign says " + MODEL_LABEL, x + 6, y + 11);
   for (let i = 0; i < 3; i++) { const rx = x + 8 + i * 30, ry = y + 33; g.fillStyle = "#15131c"; g.fillRect(rx, ry, 24, 62); g.strokeStyle = "#6b6480"; g.lineWidth = 1; g.strokeRect(rx, ry, 24, 62);
@@ -302,9 +303,9 @@ function frame(now) {
   // cat
   if (Math.abs(cat.tx - cat.x) < 1 && Math.random() < dt * .4) cat.tx = 230 + Math.random() * 250; cat.x += Math.sign(cat.tx - cat.x) * Math.min(Math.abs(cat.tx - cat.x), 18 * dt);
   g.fillStyle = "#e08a3a"; g.fillRect(cat.x - 6, cat.y - 5, 12, 6); g.fillRect(cat.x + (cat.tx >= cat.x ? 4 : -8), cat.y - 9, 5, 5); g.fillRect(cat.x + (cat.tx >= cat.x ? -9 : 6), cat.y - 8 + Math.sin(t / 200) * 2, 3, 6);
-  drawCut(t);
   if (!REDUCED && (chatT -= dt) <= 0) { chatT = 2.6; chatter(); }
   const sorted = actors.slice().sort((a, b) => a.y - b.y); for (const a of sorted) drawFolk(a, t);
+  drawCut(t);
   // birds
   for (const b of birds) { b.x += b.v * dt; if (b.x > WW + 40) { b.x = -40; b.y = 50 + Math.random() * 80; } const w = Math.sin(t / 120 + b.y) * 3; g.strokeStyle = "#2b2118"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(b.x - 5, b.y - w); g.lineTo(b.x, b.y); g.lineTo(b.x + 5, b.y - w); g.stroke(); }
   // flying coins, notes, parchments
