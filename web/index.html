@@ -33,11 +33,12 @@
 <div class="muted">
   <p>Why: Moonshot's <a href="https://github.com/MoonshotAI/K2-Vendor-Verifier">K2 Vendor Verifier</a> found some resellers at 85.8–87.1% on a tool-call test where the official API scored 100%.</p>
   <p>Who pays: agent platforms, 1% of verified spend inside the same transaction; GPU marketplaces, $499 a month per verified endpoint.</p>
+  <p>In production: a drop-in payment gate paying in mainnet SOL or USDC, the signer sealed in TDX and attested on the official verifier once it has a TDX policy, and private, rotating probe pools.</p>
   <p>On Solana: the payment split and the signed decision are one atomic transaction, signed by the TDX-sealed key: no record, no payment.</p>
 </div>
 <ol>
   <li><a class="big" href="/arena">Watch it</a>
-    <p>The village replay of the latest sealed run: real shop, fake shops refused, a cheat paid once and then caught. Also: <a href="/town3d.html?autoplay=1">3D town</a>.</p></li>
+    <p>The village replay of the latest sealed run: real shop, fake shops refused, a cheat paid once and then caught. Also: <a href="/town3d.html?autoplay=1">3D town (bonus)</a>.</p></li>
   <li><a class="big" id="l-tx" href="/tx.html">See every transaction</a>
     <p>Each signed decision and payment on our own validator, with who received what: <span id="run-label">the latest run</span> (TDX-sealed).</p></li>
   <li id="li-attest"><a class="big" id="l-attest" href="/attest.html">Check the attestation</a>

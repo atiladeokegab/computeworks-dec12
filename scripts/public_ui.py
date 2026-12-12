@@ -21,7 +21,7 @@ import urllib.request
 from collections import defaultdict, deque
 from http import HTTPStatus
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from intentlock import ui  # noqa: E402
@@ -107,7 +107,9 @@ def public_links(payload: dict) -> dict:
         rec = run.get("records") if isinstance(run, dict) else None
         run_id = rec.get("run_id", "") if isinstance(rec, dict) else ""
         run = json.loads(OWN_TX.sub(lambda m: f"/tx.html?{urlencode({'sig': m.group(1), 'run': run_id})}", json.dumps(run)))
-        if isinstance(rec, dict) and str(rec.get("verify_url", "")).startswith("/verify.html?record=") and "&signer=" not in rec["verify_url"]:
+        if isinstance(rec, dict) and run_id and not rec.get("verify_url"):   # older traces (704707) carry no verify_url
+            run["records"]["verify_url"] = f"/verify.html?record=/records/{quote(run_id)}.jsonl"
+        if isinstance(rec, dict) and str(run["records"].get("verify_url", "")).startswith("/verify.html?record=") and "&signer=" not in run["records"]["verify_url"]:
             run["records"]["verify_url"] += "&" + urlencode({"signer": rec.get("signer", ""), "run": run_id, "rpc": "/rpc"})
         out.append(run)
     return {**payload, "runs": out}

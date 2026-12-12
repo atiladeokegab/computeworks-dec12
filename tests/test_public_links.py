@@ -19,4 +19,6 @@ def test_own_validator_links_go_to_box_tx_page_and_verify_url_is_complete():
     assert out["trace"][0] == f"paid (/tx.html?sig={SIG}&run=R1)"
     assert out["records"]["verify_url"] == "/verify.html?record=/records/R1.jsonl&signer=K1&run=R1&rpc=%2Frpc"
     assert "127.0.0.1" not in str(out)
+    old = public_ui.public_links({"runs": [{"records": {"run_id": "R2", "signer": "K1"}}]})["runs"][0]["records"]["verify_url"]
+    assert old == "/verify.html?record=/records/R2.jsonl&signer=K1&run=R2&rpc=%2Frpc"
     assert public_ui.public_links(public_ui.public_links({"runs": [run]})) == public_ui.public_links({"runs": [run]})
