@@ -21,7 +21,7 @@ def test_inlined_libs_are_the_vendored_files():
 
 def test_page_names_the_chain_it_checks():
     assert "anchored its hash on Solana devnet" not in HTML and "its memo on devnet" not in HTML
-    assert '"our own Solana validator (not devnet)"' in HTML
+    assert '"our own Solana validator, not devnet"' in HTML
 
 
 NODE = r"""
@@ -52,3 +52,16 @@ def test_pure_js_matches_webcrypto_on_a_real_run():
     assert len(out) == 15
     for r in out:
         assert r["js"] == r["subtle"] == [True, True, False]   # hash ok, signature ok, a flipped byte fails
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_attested_signer_block_passes_build_attests_vector():
+    block = HTML.split("// <attested-signer>")[1].split("\n", 1)[1].split("// </attested-signer>")[0]
+    vector = (ROOT / "tests" / "verify_attested_signer.vector.mjs").read_text()
+    out = subprocess.run(["node", "--input-type=module", "-e", block + vector], capture_output=True, text=True)
+    assert out.returncode == 0 and "all checks pass" in out.stdout, out.stderr
+
+
+def test_presentation_only_links_reachable_pages():
+    assert "explorer.solana.com" not in HTML and "127.0.0.1" not in HTML
+    assert "/tx.html?" in HTML and 'id="own"' in HTML
