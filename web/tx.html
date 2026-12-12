@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transactions on our own Solana validator</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; color: #111; }
+  .net { display: inline-block; font-size: 13px; font-weight: 600; border: 1.5px solid #111; border-radius: 999px; padding: 1px 10px; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0 1.5rem; }
+  .scroll { overflow-x: auto; }
+  th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+  th { font-size: 13px; color: #555; font-weight: 600; }
+  td.k { width: 11rem; color: #555; }
+  .ok { color: #0a7a2f; font-weight: 600; } .bad { color: #b00020; font-weight: 600; } .dim { color: #666; }
+  code, a[title] { font-family: ui-monospace, monospace; font-size: 13px; word-break: break-all; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .src { font-size: 13px; color: #555; border-left: 3px solid #ccc; padding-left: .6rem; }
+  form { margin: 1rem 0; } input { font: 13px ui-monospace, monospace; width: 32rem; max-width: 70vw; padding: .3rem; } button { font: inherit; padding: .3rem .8rem; }
+</style>
+<p><a href="?">All runs</a> &middot; <span class="net">Own Solana validator (not devnet)</span></p>
+<h1 id="title">Transactions</h1>
+<p class="dim" id="lede">A small explorer for our own Solana validator, which explorer.solana.com cannot reach. It reads the box's read-only RPC in your browser.</p>
+<form id="find"><input name="sig" placeholder="transaction signature"> <button>Look up</button></form>
+<div id="out"></div>
+<script src="tx-explorer.js"></script>
+<script>
+"use strict";
+const X = TxExplorer, Q = new URLSearchParams(location.search);
+const RPC = "/rpc";   // the box's read-only proxy to the validator (getTransaction, getAccountInfo, getSignaturesForAddress)
+const NET = "Own Solana validator (not devnet)";
+const DEFAULT_RUN = "20261212T140608Z-paidmodel-704707";
+const out = document.getElementById("out");
+
+// DOM built with textContent only: nothing from the chain or the records is parsed as HTML
+function el(tag, text, attrs) { const e = document.createElement(tag); if (text != null) e.textContent = text; for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); return e; }
+function add(parent, ...kids) { kids.forEach(k => k && parent.appendChild(typeof k === "string" ? document.createTextNode(k) : k)); return parent; }
+function code(s) { return el("code", s); }
+function txLink(sig, run, short) { return el("a", short ? sig.slice(0, 10) + "..." + sig.slice(-6) : sig, { title: sig,  href: "?sig=" + encodeURIComponent(sig) + (run ? "&run=" + encodeURIComponent(run) : "") }); }
+function kv(rows) { const t = el("table"); for (const [k, v] of rows) { const tr = add(el("tr"), el("td", k, { class: "k" })); add(tr, add(el("td"), ...(Array.isArray(v) ? v : [v]))); t.appendChild(tr); } return t; }
+function note(text, cls) { out.appendChild(el("p", text, { class: cls || "src" })); }
+
+async function rpc(method, params) {
+  const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  if (!r.ok) throw new Error("RPC " + r.status);
+  const j = await r.json(); if (j.error) throw new Error(j.error.message || "RPC error"); return j.result;
+}
+async function firstOk(urls, as) { for (const u of urls) { try { const r = await fetch(u); if (r.ok) return { url: u, body: await (as === "json" ? r.json() : r.text()) }; } catch (e) { /* try the next path */ } } return null; }
+const recordsFor = run => firstOk(["/records/" + run + ".jsonl", "records/" + run + ".jsonl", "../records/" + run + ".jsonl"]);
+const exportFor = run => firstOk(["/evidence/" + run + "-transactions.json", "evidence/" + run + "-transactions.json", "../evidence/" + run + "-transactions.json"], "json");
+
+async function loadRun(run) {
+  const got = run && X.RUN.test(run) ? await recordsFor(run) : null;
+  return got ? Object.assign(X.parseRecords(got.body), { file: got.url }) : null;
+}
+
+async function showTx(sig, run) {
+  document.getElementById("title").textContent = "Transaction";
+  if (!X.SIG.test(sig)) return note("That is not a Solana transaction signature.", "bad");
+  const R = await loadRun(run || DEFAULT_RUN);
+  let tx = null, source = "Live from the box's RPC (" + NET + ").", down = "";
+  try { tx = await rpc("getTransaction", [sig, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]); } catch (e) { down = "The box's RPC did not answer (" + e.message + "). "; }
+  if (!tx) {
+    const ex = await exportFor((R && R.run) || run || DEFAULT_RUN);
+    if (ex && ex.body[sig] && ex.body[sig].transaction) { tx = ex.body[sig]; source = (down || "Not on the live validator now (it may have been reset). ") + "Shown from the committed getTransaction export " + ex.url.replace(/^\.*\//, "") + ", fetched from the same validator during the run."; }
+  }
+  if (!tx) return note("Transaction not found on " + NET + " or in the run's committed export.", "bad");
+  const s = X.summarizeTx(tx, R ? R.labels : {}, R ? R.bySha : {});
+  const who = (pk, label) => [code(pk), label ? el("span", "  " + label, { class: "dim" }) : null];
+  out.appendChild(kv([
+    ["Signature", code(sig)],
+    ["Network", NET],
+    ["Result", el("span", s.ok ? "Success" : "Failed: " + s.err, { class: s.ok ? "ok" : "bad" })],
+    ["Slot", el("span", String(s.slot), { class: "num" })],
+    ["Block time", s.blockTime ? s.blockTime + " (UTC)" : "not recorded"],
+    ["Fee", el("span", X.sol(s.fee), { class: "num" })],
+    ["Fee payer", who(s.feePayer, (R && R.labels[s.feePayer]) || "")],
+    ["Signers", s.signers.flatMap((g, i) => [i ? el("br") : null, ...who(g.pubkey, g.label)])],
+    ["Programs", s.programs.flatMap((p, i) => [i ? el("br") : null, ...who(p.id, p.name)])],
+    ...s.memos.map(m => ["Memo", [code(m.text), m.meaning ? el("div", m.meaning) : null]]),
+    ...(R ? [["Run", el("a", R.run, { href: "?run=" + encodeURIComponent(R.run) })]] : []),
+  ]));
+  out.appendChild(el("h2", "SOL balance changes"));
+  if (!s.changes.length) out.appendChild(el("p", "None besides the fee.", { class: "dim" }));
+  else { const t = add(el("table"), add(el("tr"), el("th", "Account"), el("th", "Who"), el("th", "Before"), el("th", "After"), el("th", "Change")));
+    for (const c of s.changes) t.appendChild(add(el("tr"), add(el("td"), code(c.pubkey)), el("td", c.label || "-"), el("td", X.sol(c.pre), { class: "num" }), el("td", X.sol(c.post), { class: "num" }), el("td", X.signedSol(c.delta), { class: "num " + (c.delta > 0 ? "ok" : "bad") })));
+    out.appendChild(add(el("div", null, { class: "scroll" }), t)); }
+  note(source);
+}
+
+async function showRun(run) {
+  document.getElementById("title").textContent = "Run " + run;
+  if (!X.RUN.test(run)) return note("That is not a run id.", "bad");
+  const R = await loadRun(run);
+  if (!R) return note("No records file for this run on the box (records/" + run + ".jsonl).", "bad");
+  out.appendChild(kv([["Network", NET], ["Records", el("a", R.file, { href: R.file })], ["Decisions", R.rows.length + " signed records, each anchored by one transaction"], ["Agent signer", [code(R.signer)]]]));
+  const t = add(el("table"), add(el("tr"), el("th", "#"), el("th", "Decision"), el("th", "Who"), el("th", "Paid"), el("th", "Transaction")));
+  for (const r of R.rows) t.appendChild(add(el("tr"), el("td", String(r.seq), { class: "num" }),
+    el("td", (r.decision === "allowed" ? "allowed " : "blocked ") + r.tool + (r.spot_failed ? " (hidden check failed)" : ""), { class: r.decision === "allowed" && !r.spot_failed ? "ok" : "bad" }),
+    el("td", r.provider || "-"), el("td", r.lamports ? X.sol(r.lamports) : "0", { class: "num" }), add(el("td"), r.tx ? txLink(r.tx, R.run, true) : el("span", "not posted", { class: "dim" }))));
+  out.appendChild(add(el("div", null, { class: "scroll" }), t));
+  if (R.passport && R.passport.registered_tx) add(out, add(el("p"), "Model passport (" + R.passport.model_id + ") registered in ", txLink(R.passport.registered_tx, R.run), "."));
+  const a = R.attestation;
+  if (a && a.attested_signer_pda) {
+    let acc = null, src = "live";
+    try { acc = ((await rpc("getAccountInfo", [a.attested_signer_pda, { encoding: "base64", commitment: "confirmed" }])) || {}).value; } catch (e) { acc = null; }
+    if (!acc) { const ex = await exportFor(run); acc = ex && ex.body.attested_signer_account && ex.body.attested_signer_account.value; src = acc ? "from the committed export" : ""; }
+    out.appendChild(el("h2", "Signer enrolment"));
+    out.appendChild(kv([["Label", a.label || ""], ["AttestedSignerAccount", code(a.attested_signer_pda)], ["Owner program", acc ? [code(acc.owner), el("span", "  " + (X.PROGRAMS[acc.owner] || ""), { class: "dim" })] : el("span", "account not found", { class: "bad" })], ["Read", src || "-"]]));
+  }
+}
+
+function showIndex() {
+  document.getElementById("title").textContent = "Runs";
+  add(out, add(el("p"), "Default run: ", el("a", DEFAULT_RUN, { href: "?run=" + DEFAULT_RUN })));
+}
+
+document.getElementById("find").addEventListener("submit", e => { e.preventDefault(); const v = e.target.sig.value.trim(); location.search = X.SIG.test(v) ? "?sig=" + encodeURIComponent(v) : "?run=" + encodeURIComponent(v); });
+const sig = Q.get("sig"), run = Q.get("run");
+(sig ? showTx(sig, run) : run ? showRun(run) : showIndex()).catch(e => note("Error: " + e.message, "bad"));
+</script>
