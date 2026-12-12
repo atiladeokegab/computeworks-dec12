@@ -1,59 +1,26 @@
-// Act 2 — Logos (Slides 3–5): Three proofs (drawn one per click), Sealed Intel Machine, Measured Results.
+// Act 2, Logos (slides 3-6): the coin travels past each check; lines draw as each part is spoken.
+const S3_NODES = [315, 745, 1175, 1605];
+const s3step = (t, k) => {
+  t('#s3-coin', { transform: `translate(${S3_NODES[k]}px, 290px)` }, { dur: 700 });
+  t('#s3-done', { strokeDashoffset: 1 - (S3_NODES[k] - 120) / 1680 }, { dur: 700 });
+  t(`#s3-nodes .s3-node:nth-child(${k + 1})`, { fill: '#2FBF6C', stroke: '#2FBF6C' }, { dur: 400, delay: 400 });
+};
 Deck.scene({
-  // Slide 3, Step 0: 1 of 3 · Model Proof (hidden test darts into 3 Qwen stalls)
-  l1_model(t) {
-    t('#w-vendors, #w-enclave, #w-enc-beam, #w-sol-verifier, #w-market, #w-road-ext', { opacity: 0 }, { dur: 250 });
-    t('#w-shield, #w-split, #w-chain, #w-passport', { opacity: 0 }, { dur: 0 });
-    // Agent glides from Slide 2 observer into Slide 3 left anchor
-    t('#w-agent', { transform: 'translate(275px, 460px) scale(0.95)', opacity: 1 }, { dur: 750 });
-    t('#w-stalls', { transform: 'translate(860px, 460px) scale(1)', opacity: 1 }, { dur: 650, delay: 120 });
-    t('#w-dart-1', { opacity: 1, strokeDashoffset: 0 }, { dur: 650, delay: 240 });
-    t('#w-dart-2', { opacity: 1, strokeDashoffset: 0 }, { dur: 650, delay: 360 });
-    t('#w-dart-3', { opacity: 1, strokeDashoffset: 0 }, { dur: 650, delay: 480 });
-  },
+  l1_arrive() {},
+  l1_probe(t) { s3step(t, 0); },
+  l1_gate(t) { s3step(t, 1); },
+  l1_pay(t) { s3step(t, 2); },
+  l1_spot(t) { s3step(t, 3); },
 
-  // Slide 3, Step 1: 2 of 3 · Spend Proof (IntentLock shield + 1-tx 3-way gold split + Solana chain blocks)
-  l1_spend(t) {
-    t('#w-shield', { transform: 'translate(420px, 460px) scale(0.88)', opacity: 1 }, { dur: 650 });
-    t('#w-split', { opacity: 1 }, { dur: 500, delay: 140 });
-    t('#w-sp-1, #w-sp-2, #w-sp-3', { strokeDashoffset: 0 }, { dur: 700, delay: 200, stagger: 110 });
-    t('#w-chain', { transform: 'translate(1410px, 645px) scale(0.86)', opacity: 1 }, { dur: 700, delay: 340 });
-  },
+  l2_paid() {},
+  l2_refused() {},
+  l2_receipt(t) { t('#s4-pair', { opacity: 0 }, { dur: 400 }); },
 
-  // Slide 3, Step 2: 3 of 3 · Agent Proof (Agent Passport stamps onto the agent + locks chain)
-  l1_agent(t) {
-    t('#w-passport', { opacity: 1 }, { dur: 600 });
-    t('#w-agent', { transform: 'translate(275px, 460px) scale(1.0)', opacity: 1 }, { dur: 500 });
-  },
+  l3_key() {},
+  l3_ours(t) { t('#s5-l-ours', { strokeDashoffset: 0 }, { dur: 600 }); t('.s5-dot-ours', { opacity: 1 }, { dur: 300, delay: 450 }); },
+  l3_verifier(t) { t('#s5-l-ver', { strokeDashoffset: 0 }, { dur: 600 }); t('.s5-dot-ver', { opacity: 1 }, { dur: 300, delay: 450 }); },
+  l3_consumer(t) { t('#s5-l-con', { strokeDashoffset: 0 }, { dur: 400 }); t('.s5-dot-con', { opacity: 1 }, { dur: 300, delay: 300 }); },
 
-  // Slide 4, Step 0: Sealed Intel Machine (shield expands into hardware vault)
-  l2_machine(t) {
-    t('#w-stalls, #w-dart-1, #w-dart-2, #w-dart-3, #w-split', { opacity: 0 }, { dur: 280 });
-    t('#w-enc-beam, #w-sol-verifier', { opacity: 0 }, { dur: 0 });
-    t('#w-agent', { transform: 'translate(260px, 460px) scale(0.88)', opacity: 1 }, { dur: 700 });
-    t('#w-shield', { transform: 'translate(465px, 460px) scale(0.68)', opacity: 0.9 }, { dur: 650 });
-    t('#w-enclave', { transform: 'translate(780px, 460px) scale(1)', opacity: 1 }, { dur: 750, delay: 120 });
-    t('#w-chain', { transform: 'translate(1485px, 650px) scale(0.74)', opacity: 0.5 }, { dur: 650 });
-  },
-
-  // Slide 4, Step 1: Solana Verifier beam + registration
-  l2_solana(t) {
-    t('#w-enc-beam', { opacity: 1, strokeDashoffset: 0 }, { dur: 750 });
-    t('#w-sol-verifier', { transform: 'translate(1485px, 445px) scale(1)', opacity: 1 }, { dur: 700, delay: 220 });
-    t('#w-chain', { transform: 'translate(1485px, 650px) scale(0.78)', opacity: 1 }, { dur: 600, delay: 260 });
-  },
-
-  // Slide 4, Step 2: Honest receipt status (no new world cut; focus rests cleanly)
-  l2_honest(t) {
-    t('#w-sol-verifier', { transform: 'translate(1485px, 435px) scale(1.02)', opacity: 1 }, { dur: 450 });
-  },
-
-  // Slide 5: Clear #world so measured bars own the entire 1920x1080 stage cleanly
-  l3_swaps(t) {
-    t('#w-agent, #w-shield, #w-enclave, #w-enc-beam, #w-sol-verifier, #w-chain, #w-market, #w-road-ext', { opacity: 0 }, { dur: 320 });
-  },
-
-  l3_gate(t) {
-    // HTML reveal handles the verified AgentDojo comparison bar cleanly
-  },
+  l4_walls() {},
+  l4_escape() {},
 });
