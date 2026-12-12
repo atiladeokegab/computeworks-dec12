@@ -61,7 +61,7 @@ async function showTx(sig, run) {
   if (!X.SIG.test(sig)) return note("That is not a Solana transaction signature.", "bad");
   run = run || await latestRun();
   const R = await loadRun(run);
-  let tx = null, source = "Live from the box's RPC (" + NET + ").", down = "";
+  let tx = null, source = "Read from the recorded snapshot (12 Dec) of the box's RPC (" + NET + ").", down = "";
   try { tx = await rpc("getTransaction", [sig, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]); } catch (e) { down = "The box's RPC did not answer (" + e.message + "). "; }
   if (!tx) {
     const ex = (R && R.run) || run ? await exportFor((R && R.run) || run) : null;
@@ -104,7 +104,7 @@ async function showRun(run) {
   out.appendChild(add(el("div", null, { class: "scroll" }), t));
   const a = R.attestation;
   if (a && a.attested_signer_pda) {
-    let acc = null, src = "live";
+    let acc = null, src = "read from the recorded snapshot (12 Dec)";
     try { acc = ((await rpc("getAccountInfo", [a.attested_signer_pda, { encoding: "base64", commitment: "confirmed" }])) || {}).value; } catch (e) { acc = null; }
     if (!acc) { const ex = await exportFor(run); acc = ex && ex.body.attested_signer_account && ex.body.attested_signer_account.value; src = acc ? "from the committed export" : ""; }
     out.appendChild(el("h2", "Signer enrolment"));
