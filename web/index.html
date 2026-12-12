@@ -205,7 +205,12 @@ const $ = id => document.getElementById(id);
 for (const img of document.querySelectorAll("img[data-shot]")) if (window.WALK_SHOTS) img.src = WALK_SHOTS[img.dataset.shot];
 if (PAGES) { const o = $("other"); o.href = LIVE + "/"; o.textContent = "Live demo box"; }
 // The hero plays the story itself: the arena is same-origin, so press its Play button once it has loaded.
-$("live").addEventListener("load", () => { try { const d = $("live").contentDocument; setTimeout(() => { const b = d.getElementById("btn-play"); if (b) b.click(); }, 1200); } catch (e) { /* not same-origin: it shows the village still */ } });
+// Wait for the arena's records (its REC) first: pressing Play before they load throws inside the arena.
+$("live").addEventListener("load", () => { let n = 0; const t = setInterval(() => { try {
+  const w = $("live").contentWindow, b = w.document.getElementById("btn-play");
+  if (++n > 40 || !b) return clearInterval(t);
+  if (w.eval("typeof REC !== 'undefined' && !!REC")) { clearInterval(t); b.click(); }
+} catch (e) { clearInterval(t); /* not same-origin: it shows the village still */ } }, 300); });
 function show(run) {
   const id = document.createElement("span"); id.className = "run"; id.textContent = run.split("-").pop(); id.title = run;
   $("run-label").replaceChildren("run ", id);
