@@ -2,7 +2,7 @@
 
 ![A real Qwen3-1.7B shop passes the hidden tests and is paid, split three ways; a fake shop fails them and is refused, 0 SOL.](docs/assets/demo.gif)
 
-*The real shop is verified and paid, split three ways; a fake is refused for 0 SOL. Try it in the [live village](http://136.71.64.250:8080/arena) or watch the [replay on GitHub Pages](https://atiladeokegab.github.io/computeworks-dec12/arena.html).*
+*The real shop is verified and paid, split three ways; a fake is refused for 0 SOL. Start at the [live demo](http://136.71.64.250:8080/), try it in the [live village](http://136.71.64.250:8080/arena) or watch the [replay on GitHub Pages](https://atiladeokegab.github.io/computeworks-dec12/arena.html).*
 
 # PaidModel
 
