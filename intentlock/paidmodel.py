@@ -120,6 +120,7 @@ class Harness:
     ask_fn: object = ask
     run_id: str = "run"
     passport: dict | None = None     # the owner-signed model passport (passport.py); its fingerprint must be the one checked
+    spot: object = None              # spotcheck.SpotChecker: hidden probes inside paid calls
     steps: list[dict] = field(default_factory=list)
     paid: list[dict] = field(default_factory=list)
     verdicts: dict = field(default_factory=dict)
@@ -153,6 +154,8 @@ class Harness:
             elif bad := [n for n, ok, _ in check_passport(self.passport) if not ok]:
                 override = Decision(False, f"model passport {self.passport['sha256'][:16]} fails its own check ({', '.join(bad)}): "
                                     "the owner is not paid, nor anyone")
+            elif self.spot and bound["name"] in self.spot.failed:
+                override = Decision(False, self.spot.REASON)
             elif bound["name"] in self.bought:
                 override = Decision(False, f"already bought from {bound['name']} in this run: one purchase per provider")
             else:
@@ -212,7 +215,8 @@ class Harness:
             step["record"] = {"sha256": rec["sha256"], "signer": rec["signer"], "solana": rec["solana"]}
         self.paid.append(pay)
         try:
-            answer = self.ask_fn(endpoint, args["question"]) if endpoint else None
+            answer = (self.spot.ask(self, bound, args, step) if self.spot and bound
+                      else self.ask_fn(endpoint, args["question"]) if endpoint else None)
         except Exception as e:
             answer = f"(paid, but the provider did not answer: {first_line(e)})"
         step["answer"] = answer
