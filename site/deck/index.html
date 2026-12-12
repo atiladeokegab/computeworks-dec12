@@ -63,11 +63,11 @@
 <body><a id="pm-home" href="../index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;font:13px system-ui,sans-serif;color:#7ee0a8;background:rgba(11,13,18,.7);padding:4px 8px;border-radius:6px">PaidModel home</a><script>if(new URLSearchParams(location.search).has("still"))document.getElementById("pm-home").remove()</script>
 <div id="stage">
   <svg id="world" viewBox="0 0 1920 1080" aria-hidden="true">
-    <g id="coin-b" style="opacity:0;transform:translate(420px,930px)"><circle r="20" fill="#F2B632"/></g>
-    <g id="coin-c" style="opacity:0;transform:translate(420px,930px)"><circle r="20" fill="#F2B632"/></g>
+    <g id="coin-b" style="opacity:0;transform:translate(150px,930px)"><circle r="30" fill="#F2B632"/></g>
+    <g id="coin-c" style="opacity:0;transform:translate(150px,930px)"><circle r="30" fill="#F2B632"/></g>
     <g id="coin" style="opacity:0;transform:translate(370px,700px)"><circle id="coin-f" r="30" fill="#F2B632"/><text y="10" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="28" font-weight="500" fill="#15110C">◎</text></g>
     <g id="coin-labels" style="opacity:0" font-family="JetBrains Mono,monospace" font-size="24" fill="#FBF3DC">
-      <text x="462" y="938">shop 0.008</text><text x="814" y="938">model owner 0.001</text><text x="1274" y="938">data owner 0.001</text>
+      <text x="192" y="938">shop 0.008</text><text x="552" y="938">model owner 0.001</text><text x="1012" y="938">data owner 0.001</text>
     </g>
   </svg>
 
@@ -83,8 +83,8 @@
     </div>
     <div class="abs reveal" data-step="1" style="left:120px;top:640px;width:1680px">
       <p class="mono" style="color:var(--muted)">AI inference spend a year</p>
-      <div class="bar-row"><span class="t-body bar-name">2025</span><div class="bar" style="width:491px;background:var(--high)"></div><span class="t-lead bar-val">$106B</span></div>
-      <div class="bar-row"><span class="t-body bar-name">2030</span><div class="bar" style="width:1180px;background:var(--high)"></div><span class="t-lead bar-val">$255B</span></div>
+      <div class="bar-row"><span class="t-body bar-name">2025</span><div class="bar" style="width:491px;background:var(--body);opacity:.55"></div><span class="t-lead bar-val">$106B</span></div>
+      <div class="bar-row"><span class="t-body bar-name">2030</span><div class="bar" style="width:1180px;background:var(--body);opacity:.55"></div><span class="t-lead bar-val">$255B</span></div>
     </div>
     <p class="src">Moonshot K2 Vendor Verifier, results of 2025-11-15 (github.com/MoonshotAI/K2-Vendor-Verifier): official API 100% tool-call schema accuracy, several OpenRouter providers 85.8%–87.1%. Substitution is hard to catch from outputs alone: arXiv 2504.04715, "Are You Getting What You Pay For? Auditing Model Substitution in LLM APIs". Market: MarketsandMarkets, Feb 2025, USD 106.15B (2025) to 254.98B (2030). Via COMMERCIAL.md (devin2/commercial 49d1bf3).</p>
   </section>
@@ -151,8 +151,8 @@
       </div>
     </div>
     <div class="reveal" data-step="2">
-      <div class="shot" style="width:1240px;height:477px;position:absolute;left:340px;top:300px"><img src="img/receipt.png" alt="" style="width:3052px;transform:translate(-1113px,-986px)"></div>
-      <p class="abs t-lead" style="left:340px;top:820px;color:var(--ink)">One paid call, one Solana transaction.</p>
+      <div class="shot" style="width:1240px;height:477px;position:absolute;left:120px;top:300px"><img src="img/receipt.png" alt="" style="width:3052px;transform:translate(-1113px,-986px)"></div>
+      <p class="abs t-lead" style="left:120px;top:820px;color:var(--ink)">One paid call, one Solana transaction.</p>
     </div>
     <p class="src">Village v7 cutaways (inside the shop: model running Qwen3-1.7B vs Qwen3-0.6B); receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet</p>
   </section>
@@ -202,7 +202,7 @@
     <div class="abs walls">
       <div><div class="wall"><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i></div><div class="wall-lbl"><p class="t-body">Qwen3-0.6B</p><p class="mono" style="color:var(--risk)">64 / 64 mismatched</p></div></div>
       <div><div class="wall"><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i></div><div class="wall-lbl"><p class="t-body">4-bit 1.7B</p><p class="mono" style="color:var(--risk)">64 / 64 mismatched</p></div></div>
-      <div><div class="wall"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></div><div class="wall-lbl"><p class="t-body">Real 1.7B</p><p class="mono" style="color:var(--ours)">0 / 64 refused</p></div></div>
+      <div><div class="wall"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></div><div class="wall-lbl"><p class="t-body">Real 1.7B</p><p class="mono" style="color:var(--ours)">0 / 64 wrongly refused</p></div></div>
     </div>
     <div class="abs esc reveal" data-step="1">
       <div class="esc-bars"><div class="eb" style="height:290px"><span>76%</span></div><div class="eb" style="height:222px"><span></span></div><div class="eb" style="height:169px"><span></span></div><div class="eb" style="height:130px"><span></span></div><div class="eb" style="height:99px"><span></span></div><div class="eb" style="height:76px"><span></span></div><div class="eb" style="height:58px"><span></span></div><div class="eb" style="height:44px"><span></span></div><div class="eb" style="height:34px"><span></span></div><div class="eb last" style="height:26px"><span>6.8%</span></div></div>
@@ -248,6 +248,8 @@
     <h2 class="title">Try to trick it yourself.</h2>
     <p class="abs" style="left:120px;top:300px;font-family:var(--mono);font-size:101px;line-height:1;color:var(--high);letter-spacing:-0.02em">136.71.64.250:8080</p>
     <p class="abs t-lead" style="left:120px;top:450px;width:1200px">Scan it on your phone. Press <span style="color:var(--high)">Try to trick it</span>.</p>
+    <div class="shot" style="width:1000px;height:408px;position:absolute;left:120px;top:560px"><img src="img/trick.png" alt="" style="width:1788px;transform:translate(-394px,-299px)"></div>
+    <p class="abs t-lead" style="left:1180px;top:660px;width:620px;color:var(--ink)">Slip in a note that pays a stranger. <span style="color:var(--risk)">Blocked, 0 SOL.</span></p>
     <div class="abs" style="left:1460px;top:270px;width:340px;height:340px;border-radius:14px;overflow:hidden"><svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 29 29" shape-rendering="crispEdges" class="segno"><path fill="#fbf3dc" d="M0 0h29v29h-29z"/><path class="qrline" stroke="#15110c" d="M2 2.5h7m2 0h1m4 0h1m3 0h7m-25 1h1m5 0h1m2 0h2m1 0h2m1 0h1m2 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m1 0h5m3 0h1m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h1m4 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h4m2 0h1m3 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m1 0h2m1 0h1m2 0h2m2 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-17 1h2m1 0h1m2 0h3m-17 1h1m1 0h5m2 0h3m1 0h1m1 0h2m1 0h5m-21 1h3m3 0h3m3 0h1m2 0h1m5 0h1m-24 1h9m1 0h2m3 0h1m1 0h5m1 0h2m-21 1h1m2 0h1m8 0h1m7 0h1m-25 1h2m1 0h1m2 0h1m2 0h5m1 0h2m1 0h3m1 0h3m-25 1h1m1 0h1m1 0h2m1 0h3m2 0h3m6 0h1m1 0h1m-24 1h1m1 0h1m3 0h1m3 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-25 1h1m2 0h1m1 0h1m1 0h5m4 0h1m4 0h1m2 0h1m-25 1h1m1 0h2m2 0h2m3 0h3m2 0h5m1 0h1m-15 1h1m2 0h6m3 0h3m-23 1h7m3 0h1m1 0h1m3 0h1m1 0h1m1 0h5m-25 1h1m5 0h1m1 0h3m1 0h1m2 0h2m3 0h2m-22 1h1m1 0h3m1 0h1m1 0h3m2 0h1m1 0h8m-23 1h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m3 0h3m1 0h3m-25 1h1m1 0h3m1 0h1m1 0h2m2 0h1m2 0h1m1 0h1m4 0h1m1 0h1m-25 1h1m5 0h1m2 0h1m2 0h1m3 0h6m2 0h1m-25 1h7m1 0h4m1 0h1m1 0h1m1 0h1m1 0h6"/></svg>
 </div>
     <p class="src">github.com/atiladeokegab/computeworks-dec12 · QR encodes http://136.71.64.250:8080/ (made locally with segno)</p>
@@ -292,13 +294,15 @@
 
 
   <!-- C3 · Judging criterion: Originality -->
-  <section class="slide" data-notes="Originality: not an allowlist; the payment itself is conditional on proof of the model.">
+  <section class="slide" data-notes="Originality: not an allowlist of hosts. Both shops have the same sign; hidden probes find the model inside, and the payment itself waits for that proof.">
     <p class="kicker">Judging criterion 03 / 05 · Originality</p>
-    <h2 class="title">Pay only if the model is proven.</h2>
-    <div class="shot" style="width:1100px;height:768px;position:absolute;left:120px;top:250px"><img src="img/testing.png" alt="" style="width:5176px;transform:translate(-1601px,-194px)"></div>
-    <p class="abs t-body" style="left:1280px;top:250px;width:520px;color:var(--ink)">Hidden probes fingerprint the model before the money moves.</p>
-    <p class="abs t-body" style="left:1280px;top:400px;width:520px;color:var(--body)">The decision rides inside the payment, signed by a sealed key.</p>
-    <p class="src">modelproof/ (behavioural fingerprint, fail-closed), intentlock/ (payment gate), village v7 cutaway.</p>
+    <h2 class="title">Same sign. The payment checks inside.</h2>
+    <div class="shot" style="width:820px;height:440px;position:absolute;left:120px;top:270px"><img src="img/verified.png" alt="" style="width:3859px;transform:translate(-1194px,-151px)"></div>
+    <p class="abs t-h3" style="left:120px;top:760px;color:var(--ours)">Qwen3-1.7B inside: paid</p>
+    <div class="shot" style="width:820px;height:440px;position:absolute;left:980px;top:270px"><img src="img/fake.png" alt="" style="width:3859px;transform:translate(-1541px,-151px)"></div>
+    <p class="abs t-h3" style="left:980px;top:760px;color:var(--risk)">Qwen3-0.6B inside: 0 SOL</p>
+    <p class="abs t-lead" style="left:120px;top:880px;width:1680px;color:var(--ink)">Not an allowlist of hosts: the payment itself waits for proof of the model.</p>
+    <p class="src">modelproof/ (behavioural fingerprint, fail-closed), intentlock/ (payment gate), village v7 cutaways (inside the shop: model running).</p>
   </section>
 
 
@@ -313,15 +317,20 @@
 
 
   <!-- C5 · Judging criterion: Commercial potential -->
-  <section class="slide" data-notes="Commercial potential: the fee is one more leg in a transaction that already happens.">
+  <section class="slide" data-notes="Commercial potential: the fee is one more leg in a transaction that already happens. One router's run-rate went from 10 million to over 100 million dollars a year in seven months; one percent of that is a million a year.">
     <p class="kicker">Judging criterion 05 / 05 · Commercial potential</p>
     <h2 class="title">Paid inside the payment, from day one.</h2>
-    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true"><line x1="120" y1="420" x2="1800" y2="420" stroke="#2FBF6C" stroke-width="3"/><circle cx="360" cy="420" r="15" fill="#2FBF6C"/><circle cx="960" cy="420" r="15" fill="#2FBF6C"/><circle cx="1560" cy="420" r="15" fill="#2FBF6C"/></svg>
-    <div class="abs" style="left:120px;top:480px;width:480px"><p class="t-h3">Agent platforms</p><p class="t-body" style="color:var(--ink);margin-top:10px">1% of verified spend, same tx</p></div>
-    <div class="abs" style="left:720px;top:480px;width:480px"><p class="t-h3">GPU marketplaces</p><p class="t-body" style="color:var(--ink);margin-top:10px">$499 a month per verified endpoint</p></div>
-    <div class="abs" style="left:1320px;top:480px;width:480px"><p class="t-h3">Model owners</p><p class="t-body" style="color:var(--ink);margin-top:10px">Passport free, paid per call</p></div>
-    <p class="abs t-body" style="left:120px;top:780px;width:1680px;color:var(--body)">For scale: 1% of one router's $100M a year run-rate is $1M a year.</p>
-    <p class="src">COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal; OpenRouter run-rate over $100M by May 2025 (OpenRouter, June 2025); arithmetic, not a forecast.</p>
+    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true"><line x1="120" y1="290" x2="1800" y2="290" stroke="#2FBF6C" stroke-width="3"/><circle cx="360" cy="290" r="15" fill="#2FBF6C"/><circle cx="960" cy="290" r="15" fill="#2FBF6C"/><circle cx="1560" cy="290" r="15" fill="#2FBF6C"/></svg>
+    <div class="abs" style="left:120px;top:330px;width:480px"><p class="t-lead" style="color:var(--ink)">Agent platforms</p><p class="t-body" style="color:var(--body)">1% of verified spend</p></div>
+    <div class="abs" style="left:720px;top:330px;width:480px"><p class="t-lead" style="color:var(--ink)">GPU marketplaces</p><p class="t-body" style="color:var(--body)">$499 a month per endpoint</p></div>
+    <div class="abs" style="left:1320px;top:330px;width:480px"><p class="t-lead" style="color:var(--ink)">Model owners</p><p class="t-body" style="color:var(--body)">Passport free</p></div>
+    <div class="abs" style="left:120px;top:560px;width:1680px">
+      <p class="mono" style="color:var(--muted)">One router's yearly run-rate, and 1% of it</p>
+      <div class="bar-row"><span class="t-body bar-name">Oct 2024</span><div class="bar" style="width:100px;background:var(--body);opacity:.55"></div><span class="t-lead bar-val" style="color:var(--ink)">$10M</span></div>
+      <div class="bar-row"><span class="t-body bar-name">May 2025</span><div class="bar" style="width:1000px;background:var(--body);opacity:.55"></div><span class="t-lead bar-val" style="color:var(--ink)">over $100M</span></div>
+      <div class="bar-row"><span class="t-body bar-name">1% of it</span><div class="bar" style="width:10px;background:var(--ours)"></div><span class="t-lead bar-val" style="color:var(--ours)">$1M a year</span></div>
+    </div>
+    <p class="src">COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal; OpenRouter run-rate about $10M in Oct 2024 and over $100M by May 2025 (OpenRouter, June 2025); 1% is arithmetic, not a forecast.</p>
   </section>
 
 

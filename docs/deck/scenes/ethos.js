@@ -7,5 +7,5 @@ Deck.scene({
   e1_ada(t) { coinTo(t, 372, 700); coinFill(t, '#F2B632'); },
   e1_question(t) { coinTo(t, 1080, 610); },
   e2_without(t) { coinTo(t, 374, 560); },
-  e2_paid(t) { coinTo(t, 686, 470); coinFill(t, '#E25555'); },
+  e2_paid(t) { coinTo(t, 686, 508); coinFill(t, '#E25555'); },
 });
