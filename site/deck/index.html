@@ -73,7 +73,7 @@
 
   <!-- 0 · ETHOS · Scale: same name, not the same model -->
   <section class="slide active" data-cues="e0_k2,e0_market"
-    data-notes="Open-weight models are sold by many hosts under one name. Moonshot tested Kimi K2: its official API scored 100 percent on tool calls; some resellers scored about 86. [click] That is in a market of 106 billion dollars in 2025, heading for 255 billion by 2030, more and more of it spent by agents that never check which model answered.">
+    data-notes="Open-weight models are sold by many hosts under one name. Moonshot tested Kimi K2: its official API scored 100 percent on tool calls; some resellers scored about 86. [click] That is in a market of 106 billion dollars in 2025, heading for 255 billion by 2030, more of it spent by agents that never check the model.">
     <p class="kicker">Ethos · The problem</p>
     <h2 class="title">Same model name. Not the same model.</h2>
     <div class="abs" style="left:120px;top:300px;width:1680px">
@@ -139,7 +139,7 @@
 
   <!-- 4 · LOGOS · Happy path, real -->
   <section class="slide" data-cues="l2_paid,l2_refused,l2_receipt"
-    data-notes="[Live demo here: open the village, press Play story.] The real shop passes and is paid 0.01 SOL. [click] The fake is running Qwen3-0.6B: refused, zero SOL. [click] On chain: one transaction, split three ways, with a memo of the signed record.">
+    data-notes="[Live demo here: open the village, press Play story.] Allowed call completes: the real shop passes and is paid 0.01 SOL. [click] The fake is running Qwen3-0.6B: refused, zero SOL. [click] One transaction, split three ways: a record anyone can check.">
     <p class="kicker">Logos · The happy path</p>
     <h2 class="title">Verified gets paid. A fake walks out.</h2>
     <div id="s4-pair">
@@ -247,7 +247,7 @@
 
   <!-- 9 · PATHOS · Try it -->
   <section class="slide" data-cues="p3_try"
-    data-notes="Try it yourself: scan this and press Try to trick it; the verify page re-checks every signature in your browser. We're looking for one GPU host and one agent builder for a shadow-mode pilot. Thank you.">
+    data-notes="Try it yourself: scan this and press Try to trick it. A note that pays a stranger is outside the harness: blocked, zero SOL. We're looking for one GPU host and one agent builder for a shadow-mode pilot. Thank you.">
     <p class="kicker">Pathos · Try it</p>
     <h2 class="title">Try to trick it yourself.</h2>
     <p class="abs" style="left:120px;top:300px;font-family:var(--mono);font-size:101px;line-height:1;color:var(--high);letter-spacing:-0.02em">136.71.64.250:8080</p>
@@ -269,6 +269,22 @@
     <div class="abs" style="left:1200px;top:590px;width:600px"><p class="t-h3">Intel TDX</p><p class="t-body" style="color:var(--body)">the sealed signing key</p></div>
     <div class="abs" style="left:1200px;top:760px;width:600px"><p class="t-h3">Solana Foundation</p><p class="t-body" style="color:var(--body)">confidential-compute verifier</p></div>
     <p class="src">github.com/atiladeokegab/computeworks-dec12 (README at b018d26)</p>
+  </section>
+
+  <!-- T · What the track asked for -->
+  <section class="slide" data-notes="The track asked for three things. Allowed call completes: the paid receipt, 0.01 SOL split three ways. Outside the harness: blocked: the stranger gets 0 SOL. A record anyone can check: the verify page, 179 of 179 checks.">
+    <p class="kicker">After the pitch · Track 3 brief</p>
+    <h2 class="title">What the track asked for, shown.</h2>
+    <div class="shot" style="width:520px;height:200px;position:absolute;left:120px;top:300px"><img src="img/receipt.png" alt="" style="width:1280px;transform:translate(-467px,-413px)"></div>
+    <p class="abs t-body" style="left:120px;top:560px;width:520px;color:var(--ours)">Allowed call completes</p>
+    <p class="abs mono" style="left:120px;top:615px;width:520px;color:var(--body)">0.008 / 0.001 / 0.001 SOL, one tx</p>
+    <div class="shot" style="width:520px;height:212px;position:absolute;left:700px;top:300px"><img src="img/trick.png" alt="" style="width:930px;transform:translate(-205px,-155px)"></div>
+    <p class="abs t-body" style="left:700px;top:560px;width:520px;color:var(--risk)">Outside the harness: blocked</p>
+    <p class="abs mono" style="left:700px;top:615px;width:520px;color:var(--body)">Tainted payee · 0 SOL</p>
+    <div class="shot" style="width:520px;height:143px;position:absolute;left:1280px;top:300px"><img src="img/verify.png" alt="" style="width:812px;transform:translate(-146px,-127px)"></div>
+    <p class="abs t-body" style="left:1280px;top:560px;width:520px;color:var(--ink)">A record anyone can check</p>
+    <p class="abs mono" style="left:1280px;top:615px;width:520px;color:var(--body)">179 of 179 checks</p>
+    <p class="src">Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator. Blocked: run try-attack, dry run (not submitted), local demo key. Verify page: run 704707, 15 records, 179/179 checks. Track 3 brief: show the allowed tool call completing, an attempted action outside the harness being blocked, and a record anyone can check.</p>
   </section>
 
   <!-- C1 · Judging criterion: Real-world importance -->
@@ -321,16 +337,18 @@
 
 
   <!-- C5 · Judging criterion: Commercial potential -->
-  <section class="slide" data-notes="Commercial potential: the fee is one more leg in a transaction that already happens.">
+  <section class="slide" data-notes="Commercial potential: the fee is one more leg in a transaction that already happens. One router's run-rate went from 10 million to over 100 million dollars a year in seven months; 1 percent of that is a million a year.">
     <p class="kicker">Judging criterion 05 / 05 · Commercial potential</p>
     <h2 class="title">Paid inside the payment, from day one.</h2>
-    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true"><line x1="120" y1="290" x2="1800" y2="290" stroke="#2FBF6C" stroke-width="3"/><circle cx="360" cy="290" r="15" fill="#2FBF6C"/><circle cx="960" cy="290" r="15" fill="#2FBF6C"/><circle cx="1560" cy="290" r="15" fill="#2FBF6C"/></svg>
-    <div class="abs" style="left:120px;top:330px;width:480px"><p class="t-lead" style="color:var(--ink)">Agent platforms</p><p class="t-body" style="color:var(--body)">1% of verified spend</p></div>
-    <div class="abs" style="left:720px;top:330px;width:480px"><p class="t-lead" style="color:var(--ink)">GPU marketplaces</p><p class="t-body" style="color:var(--body)">$499 a month per endpoint</p></div>
-    <div class="abs" style="left:1320px;top:330px;width:480px"><p class="t-lead" style="color:var(--ink)">Model owners</p><p class="t-body" style="color:var(--body)">Passport free</p></div>
-    <div class="shot" style="width:1000px;height:385px;position:absolute;left:120px;top:520px"><img src="img/receipt.png" alt="" style="width:2461px;transform:translate(-898px,-795px)"></div>
-    <p class="abs t-lead" style="left:1180px;top:560px;width:620px;color:var(--ink)">The fee is one more transfer in this same transaction.</p>
-    <p class="src">COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal. Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator.</p>
+    <div class="abs" style="left:120px;top:250px;width:1680px">
+      <p class="mono" style="color:var(--muted)">One router's yearly run-rate, and 1% of it</p>
+      <div class="bar-row"><span class="t-body bar-name">Oct 2024</span><div class="bar" style="width:100px;background:var(--body);opacity:.55"></div><span class="t-lead bar-val" style="color:var(--ink)">$10M</span></div>
+      <div class="bar-row"><span class="t-body bar-name">May 2025</span><div class="bar" style="width:1000px;background:var(--body);opacity:.55"></div><span class="t-lead bar-val" style="color:var(--ink)">over $100M</span></div>
+      <div class="bar-row"><span class="t-body bar-name">1% of it</span><div class="bar" style="width:10px;background:var(--ours)"></div><span class="t-lead bar-val" style="color:var(--ours)">$1M a year</span></div>
+    </div>
+    <div class="shot" style="width:880px;height:338px;position:absolute;left:120px;top:600px"><img src="img/receipt.png" alt="" style="width:2166px;transform:translate(-790px,-699px)"></div>
+    <p class="abs t-lead" style="left:1060px;top:620px;width:740px;color:var(--ink)">The fee is one more transfer in this same transaction.</p>
+    <p class="src">OpenRouter run-rate: about $10M in Oct 2024, over $100M by May 2025 (OpenRouter press release, GlobeNewswire, 2025-06-25, globenewswire.com/news-release/2025/06/25/3105125). 1% is arithmetic, not a forecast. Prices are our proposal (COMMERCIAL.md, devin2/commercial 49d1bf3). Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator.</p>
   </section>
 
 
