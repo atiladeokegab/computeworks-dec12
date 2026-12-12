@@ -17,6 +17,7 @@ declare -A PIN=(
   [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
   [zeus/evidence]=59933e6763e583d6be82183e084b960e46187a24
+  [zeus/landing]=   # empty: the index below. Set it to the cleared zeus/landing SHA to publish its web/index.html instead.
 )
 # copy <branch> <path in it> <dest dir>: export a file or directory from the branch's pinned commit without checking it out
 copy() { local r=${PIN[$1]}; git merge-base --is-ancestor "$r" "$REMOTE/main" || echo "WARNING: pin $1 ${r:0:7} is not on $REMOTE/main" >&2
@@ -95,6 +96,16 @@ cat > site/index.html <<EOF
 <p><small>Built from: <a href="SOURCES.txt">SOURCES.txt</a></small></p>
 </html>
 EOF
+
+# The landing page from a pinned source, rewritten for Pages; the index above stays if it is unpinned or keeps a box-only path.
+if [ -n "${PIN[zeus/landing]}" ]; then
+  copy zeus/landing web/index.html site/.landing
+  printf '{"runs":[{"defence":true,"records":{"run_id":"%s","signer":"%s"}}]}\n' "$RUN" "$SIGNER" > site/.landing/run.json
+  if python3 scripts/pages_landing.py site/.landing/index.html site/.landing/out.html "$RECORD" "$SIGNER" "$RUN"; then
+    mv site/.landing/out.html site/index.html && mkdir -p site/api && mv site/.landing/run.json site/api/run.json
+  else echo "  (landing fell back to the built-in index)" >> site/SOURCES.txt; fi
+  rm -rf site/.landing
+fi
 
 # Secret scan: refuse to publish keys, .env files or keypair JSON (public wallet addresses are fine).
 bad=$(find site -iname '.env*' -o -iname '*keypair*' -o -iname 'id.json' -o -iname '*.pem' -o -iname '*.key')
