@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import http.client
 import hashlib
 import json
 import os
@@ -73,6 +74,14 @@ def canonical(body: dict) -> str:
     return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+# A dropped or reset connection, a timeout or a busy server: worth another try. A JSON-RPC error or a failed check is not.
+NET_ERRORS = (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException)
+
+
+def _transient(e: Exception) -> bool:
+    return not isinstance(e, urllib.error.HTTPError) or e.code in (429, 502, 503, 504)
+
+
 def rpc(method: str, params: list, url: str = RPC, tries: int = 5) -> dict:
     """One JSON-RPC call; a rate limit (429) or a transient network error is retried with backoff, then a clean error."""
     req = urllib.request.Request(url, data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
@@ -82,13 +91,38 @@ def rpc(method: str, params: list, url: str = RPC, tries: int = 5) -> dict:
             with urllib.request.urlopen(req, timeout=30) as r:
                 out = json.load(r)
             break
-        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as e:
-            if attempt == tries - 1 or (isinstance(e, urllib.error.HTTPError) and e.code not in (429, 502, 503, 504)):
+        except NET_ERRORS as e:
+            if attempt == tries - 1 or not _transient(e):
                 raise RuntimeError(f"{method}: RPC {url} failed after {attempt + 1} tries: {e}") from None
             time.sleep(min(2 ** attempt, 8))
     if "error" in out:
         raise RuntimeError(f"{method}: {out['error'].get('message', out['error'])}")
     return out["result"]
+
+
+def fetch(url: str, tries: int = 4) -> str:
+    """A records file by URL; a dropped connection is retried 3 times with backoff, then a clean error."""
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                return r.read().decode()
+        except NET_ERRORS as e:
+            if attempt == tries - 1 or not _transient(e):
+                raise RuntimeError(f"{url} failed after {attempt + 1} tries: {e}") from None
+            time.sleep(min(2 ** attempt, 8))
+
+
+# The chain is named from the genesis hash the RPC returns, not from its URL or an env var.
+GENESIS_NAMES = {"EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG": "Solana devnet",
+                 "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY": "Solana testnet",
+                 "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d": "Solana mainnet-beta",
+                 "8Hfth3uPrtVJnhTsfsrV3kLNXGbsCJxsafZwE2Lmucyp": "our own Solana validator, not devnet"}   # the demo box's validator
+
+
+def chain_label(call=rpc) -> str:
+    """What the RPC actually serves, by genesis hash: devnet, testnet, mainnet or our demo validator; anything else is unknown."""
+    genesis = call("getGenesisHash", [])
+    return f"{GENESIS_NAMES.get(genesis, 'custom/unknown chain')} (genesis {genesis})"
 
 
 def keygen(path: Path) -> Keypair:
@@ -328,14 +362,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{kp.pubkey()}  balance {rpc('getBalance', [str(kp.pubkey())])['value'] / 1e9} SOL ({CLUSTER})")
         return 0
     try:
-        text = (urllib.request.urlopen(a.log, timeout=30).read().decode() if a.log.startswith(("https://", "http://"))
-                else Path(a.log).read_text())
+        text = fetch(a.log) if a.log.startswith(("https://", "http://")) else Path(a.log).read_text()
         call = (lambda m, p: rpc(m, p, url=a.rpc)) if a.rpc else rpc
+        label = chain_label(call)
         checks = verify([json.loads(l) for l in text.splitlines() if l.strip()], call=call, signer=a.expect_signer, run_id=a.expect_run)
     except (RuntimeError, OSError, ValueError) as e:
         print(f"ERROR  {e}", file=sys.stderr)
         return 2
-    print(f"checked against {public_rpc(a.rpc)}")
+    print(f"checked against {public_rpc(a.rpc)}: {label}")
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
     return 0 if checks and all(ok for _, ok, _ in checks) else 1

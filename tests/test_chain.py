@@ -233,3 +233,51 @@ def test_verify_reads_a_public_records_url_and_checks_against_the_given_rpc(tmp_
         srv.shutdown()
     out = capsys.readouterr().out
     assert code == 1 and "PASS  #1 allowed read_email signature" in out and "checked against http://rpc.example:8080/rpc" in out
+
+
+def test_rpc_retries_a_dropped_connection_but_not_a_json_rpc_error(monkeypatch):
+    import http.client
+    import io
+    calls = []
+    def flaky(req, timeout):
+        calls.append(1)
+        if len(calls) <= 2:
+            raise (ConnectionResetError("reset") if len(calls) == 1 else http.client.RemoteDisconnected("closed"))
+        return io.BytesIO(json.dumps({"result": 7}).encode())
+    monkeypatch.setattr(chain.time, "sleep", lambda s: None)
+    monkeypatch.setattr(chain.urllib.request, "urlopen", flaky)
+    assert chain.rpc("getSlot", [], url="http://x") == 7 and len(calls) == 3
+    calls.clear()
+    monkeypatch.setattr(chain.urllib.request, "urlopen", lambda req, timeout: calls.append(1) or io.BytesIO(b'{"error": {"message": "bad"}}'))
+    with pytest.raises(RuntimeError, match="bad"):
+        chain.rpc("getSlot", [], url="http://x")
+    assert len(calls) == 1
+
+
+def test_fetch_gives_up_after_3_retries_and_verify_exits_2(monkeypatch, capsys):
+    calls = []
+    def down(url, timeout):
+        calls.append(1)
+        raise ConnectionResetError("reset")
+    monkeypatch.setattr(chain.time, "sleep", lambda s: None)
+    monkeypatch.setattr(chain.urllib.request, "urlopen", down)
+    assert chain.main(["verify", "http://x/r.jsonl", "--rpc", "http://x/rpc", "--expect-run", "r"]) == 2
+    assert len(calls) == 4 and "failed after 4 tries" in capsys.readouterr().err
+
+
+def test_chain_label_comes_from_the_genesis_hash_the_rpc_returns():
+    devnet = lambda m, p: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG"
+    ours = lambda m, p: "8Hfth3uPrtVJnhTsfsrV3kLNXGbsCJxsafZwE2Lmucyp"
+    assert chain.chain_label(devnet).startswith("Solana devnet")
+    assert chain.chain_label(ours).startswith("our own Solana validator, not devnet")
+    other = lambda m, p: "11111111111111111111111111111111"
+    assert chain.chain_label(other) == "custom/unknown chain (genesis 11111111111111111111111111111111)"
+
+
+def test_verify_prints_the_chain_it_read_not_devnet(tmp_path, monkeypatch, capsys):
+    kp, led, _, recs = ledger_run(tmp_path)
+    monkeypatch.setattr(chain, "rpc", lambda m, p, url=None: "8Hfth3uPrtVJnhTsfsrV3kLNXGbsCJxsafZwE2Lmucyp" if m == "getGenesisHash" else None)
+    chain.main(["verify", str(tmp_path / "r.jsonl"), "--rpc", "http://rpc.example:8080/rpc",
+                "--expect-signer", str(kp.pubkey()), "--expect-run", "run-1"])
+    out = capsys.readouterr().out
+    assert "checked against http://rpc.example:8080/rpc: our own Solana validator, not devnet" in out and "Solana devnet" not in out
