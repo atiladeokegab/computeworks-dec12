@@ -1,0 +1,177 @@
+{
+ "label": "Enforcement demo with a test signer on our own local Solana validator (not devnet); production uses the TDX-attested key.",
+ "rpc": "http://127.0.0.1:8899 (own validator)",
+ "source": "paygate/src/lib.rs",
+ "test": "python paygate/test_paygate.py --demo <demo id> --prod <prod id> --payer <funded local keypair>",
+ "programs": {
+  "production": {
+   "id": "2cBDDYjhWhkd8vCBswxmap7mKuC8b7ea81qJW4EseVhc",
+   "trusts": "AttestedSignerAccount owned by verifier JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi (TDX signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62, PDA 9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R)"
+  },
+  "demo_test_signer": {
+   "id": "6X538eD7WPw2EBynogpXZB18SFrmjSi2cs4s3crBfQ4v",
+   "build": "cargo-build-sbf --arch v3 --features test-signer",
+   "trusts": "test signers it registers itself, same 154-byte AttestedSignerAccount layout"
+  }
+ },
+ "rules": [
+  "an Ed25519 precompile instruction in the same transaction verified the signer over record_hash (read through the Instructions sysvar)",
+  "that signer is the one in a valid, unexpired (slot and unix deadline) AttestedSignerAccount at its PDA, owned by the verifier",
+  "payees and total cap match the per-task allowlist PDA created first",
+  "each record pays once (receipt PDA [\"paid\", record_hash])"
+ ],
+ "headline": {
+  "pass": "33Mm4AcU9izQLbB6BzAAnNU5MEHmkEeyz1CmcE4U4SLm8CzNzrwuASDQDx1TeqdmBzVnzXAST1FVNEVFPxPtLjRE",
+  "fail_wrong_payee": "2wEqRbfnTSQgLdF7JeKM9jUSKqRZfMBvRiTQWczqKGdYV2rCNFtwgkAnZnDJAVuHY1uvZKQN6DHzcbcP9t421WUY",
+  "fail_non_attested_signer": "GpPQeDRxySiy7itr6kvesKN2mtpUDfY7QfhkMDovML3tsSZN7LYTwjG9ZGKyqkzeHLfzGXmiqWC86JBDC6ohVEX"
+ },
+ "test_signer": "6Nua239uQvyo6NrzjWNEHtrNtxuyZzcmA6aam58MeUzd",
+ "test_signer_pda": "Djg3pbM7jjZMpG9qPRznQ9QRgchg2kZTobN3S3btoKr3",
+ "allowlist": "5mbZAyThuzW6CsmvvoH8ja5r5z143TiLEgqKyfPkbfvr",
+ "payees": [
+  "2epBVCps2eu1L2EP6FisuyWvrhkd4QZPgNdu8NjhiF3b",
+  "9RWDnQZTdF5CEwsJwMf4Zz3jcKzQFDGiM3NM12GLTcgt",
+  "5ySLWKLJFW8kn77G195mn9yhp1aLiPzJHLQco6r2nzHd"
+ ],
+ "record_sha256": "e8f5b93c7d468619c57182b2c7ed166110cd473dcc508171c492365546dcbb2d",
+ "cases": {
+  "pass": {
+   "tx": "33Mm4AcU9izQLbB6BzAAnNU5MEHmkEeyz1CmcE4U4SLm8CzNzrwuASDQDx1TeqdmBzVnzXAST1FVNEVFPxPtLjRE",
+   "proves": "PASS: test signer signed record_hash in an Ed25519 instruction; its AttestedSignerAccount is valid and unexpired; payees and total match the allowlist; paid 0.008/0.001/0.001 SOL and logged record_hash",
+   "error": null,
+   "lamports_moved": [
+    8000000,
+    1000000,
+    1000000
+   ],
+   "ok": true
+  },
+  "fail_wrong_payee": {
+   "tx": "2wEqRbfnTSQgLdF7JeKM9jUSKqRZfMBvRiTQWczqKGdYV2rCNFtwgkAnZnDJAVuHY1uvZKQN6DHzcbcP9t421WUY",
+   "proves": "FAIL WrongPayee (custom 3): data-owner account not on the allowlist; 0 lamports moved",
+   "error": "WrongPayee",
+   "lamports_moved": [
+    0,
+    0,
+    0
+   ],
+   "ok": true
+  },
+  "fail_non_attested_signer": {
+   "tx": "GpPQeDRxySiy7itr6kvesKN2mtpUDfY7QfhkMDovML3tsSZN7LYTwjG9ZGKyqkzeHLfzGXmiqWC86JBDC6ohVEX",
+   "proves": "FAIL NotAttested (custom 5): a valid Ed25519 signature by a key with no AttestedSignerAccount; 0 lamports moved",
+   "error": "NotAttested",
+   "lamports_moved": [
+    0,
+    0,
+    0
+   ],
+   "ok": true
+  },
+  "fail_unattested_key_with_attested_pda": {
+   "tx": "57EDmGv4GHqbQ6Ty1nmYPScfXSj2xLYna4MnnY2gc3ukzVEBgWoeQsfp2ziHBAgNsyUh11ti5M4GxijVmS5aJwui",
+   "proves": "FAIL WrongSigner (custom 8): signed by another key while presenting the attested signer's account; 0 lamports moved",
+   "error": "WrongSigner",
+   "lamports_moved": [
+    0,
+    0,
+    0
+   ],
+   "ok": true
+  },
+  "fail_bad_signature": {
+   "tx": "44FoskDWekLMirVP4najruKEzbzDgmNNGk1wBFWyDvuswUH9LNpPiEmkyXUXWjqjhJ3bwN5fKK1kinPvTPsFG1Y7",
+   "proves": "FAIL: corrupted signature; the Ed25519 precompile rejects it (instruction 0, custom 2) and the whole transaction reverts; 0 lamports moved",
+   "error": null,
+   "lamports_moved": [
+    0,
+    0,
+    0
+   ],
+   "ok": true
+  },
+  "fail_signature_over_other_record": {
+   "tx": "35SExpVmcqCJeNQiFU4DjEMspbjELa8Ds7RwQHcUpaLc1NyQb5pdoJ8j7StKYzMtP3Haz3YUGUv714wnnjzP1DwU",
+   "proves": "FAIL WrongMessage (custom 9): the attested signer signed a different record; 0 lamports moved",
+   "error": "WrongMessage",
+   "lamports_moved": [
+    0,
+    0,
+    0
+   ],
+   "ok": true
+  },
+  "fail_over_cap": {
+   "tx": "3qDN9KayrZxwscfXDDUepiPskXvr8ZgPLK7CiduGY6ri8rmpbUnfdQ73PH2PuDQGV6aZiBQVpTSPhBLyMDEhaH5N",
+   "proves": "FAIL OverCap (custom 4): 0.011 SOL over the 0.01 SOL cap; 0 lamports moved",
+   "error": "OverCap",
+   "lamports_moved": [
+    0,
+    0,
+    0
+   ],
+   "ok": true
+  },
+  "fail_replay": {
+   "tx": "65AGq2FJhKbGcywmxJwsrDEMMhwmNRmQ2WaweRmETzgG7JSYBU4RtL4GkJXZW3j3bCoX2NdFZZmubB9yGsVRptLr",
+   "proves": "FAIL AlreadyPaid (custom 10): the PASS record sent again; receipt PDA already exists; 0 lamports moved",
+   "error": "AlreadyPaid",
+   "lamports_moved": [
+    0,
+    0,
+    0
+   ],
+   "ok": true
+  },
+  "prod_fail_test_signer_not_tdx": {
+   "tx": "2b4m71dq8KggshepKk5uWQzGGUnFdL1fBun8Wi2tq3n6s553PVMtsBeA34Kvn9FweUxAJTP7fANFjnD26CnznXg1",
+   "proves": "Production build: FAIL NotAttested: the test signer's account is not owned by the TDX verifier JfLi..., so the production program refuses it",
+   "error": "NotAttested",
+   "lamports_moved": [
+    0,
+    0,
+    0
+   ],
+   "ok": true
+  },
+  "prod_fail_real_tdx_pda_wrong_key": {
+   "tx": "DtwGBPUT7D6zn4SLNoizsrVY5PfEmkkykSxeX8tGdztJryZetVaEAP8vE5b9fCmU8ZGSaWBZE8v6f4HdMFXpvjU",
+   "proves": "Production build reads the real TDX AttestedSignerAccount 9arX... and refuses a signature by any other key: FAIL WrongSigner",
+   "error": "WrongSigner",
+   "lamports_moved": [
+    0,
+    0,
+    0
+   ],
+   "ok": true
+  }
+ },
+ "checks_go_red_when_removed": {
+  "payee": {
+   "mutant_program": "E76JZ6m1ry6XrBLuqRMXroWt5rottJUpi4uHkos4Cf7r",
+   "test_exit": 1,
+   "red_cases": [
+    "fail_wrong_payee: moved 8000000/1000000/1000000 err=null tx=3wm76XW1otdWw6Jr4FT6HcR9MKotC2GHsdpcksZWxD8jU985Q9snDKvfrCCMHPQWtUnj5sMXcLqvAjXBotrjdUGx"
+   ]
+  },
+  "attested_signer": {
+   "mutant_program": "Gz56YfgB47HRLi65abeiKRGYWWpbqznaiXHYVvmJNW8t",
+   "test_exit": 1,
+   "red_cases": [
+    "fail_unattested_key_with_attested_pda: moved 8000000/1000000/1000000 err=null tx=3rchwS8Qyk9jiigAAAcphiB1EVkTqxCyfDUReBCppsepLMa6D9H4GBzNrBxMD9DrsV5KQqEpQer4BLKh1AdQQ9Pc"
+   ]
+  },
+  "signature": {
+   "mutant_program": "hvJe7fnXVijPPer9vtcs1MSUzg9WKmUR3TSae73VBi3",
+   "test_exit": 1,
+   "red_cases": [
+    "fail_unattested_key_with_attested_pda: moved 8000000/1000000/1000000 err=null tx=4sbpdpuTbBHGm3D5nBbXVqd1yE5r8ANhcfFPNU5VxwhgMatEEBeBofQMpXFqfpk4EYJWoUTTtDUDCuyAGiyPDZxN",
+    "fail_signature_over_other_record: moved 0/0/0 err=AlreadyPaid tx=3p6H2gM4F9L6jCGme4imiJZtaCEhKrc9kaBzpokMHWTyd5phmoYd6PcPDVYH2vkVVLoQ2vgAVZRRfr3pvd6W4ebr"
+   ]
+  }
+ },
+ "limits": [
+  "The PASS uses a test signer: the sealed TDX signer signs the canonical record (about 1 KB), which with the Ed25519 instruction exceeds the 1232-byte transaction limit; production needs the signer to sign the 32-byte record hash.",
+  "Anyone may create the allowlist for a new task id; whoever creates it first sets it."
+ ]
+}

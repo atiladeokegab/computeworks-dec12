@@ -101,6 +101,17 @@ uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@main intentlo
 
 It checks each record's hash, signature and link to the record before it, the sealed key's on-chain registration, and that each transaction moved exactly the amounts the record names.
 
+## On-chain enforcement: paygate
+
+`paygate/` is a small native Solana program that pays only when the decision is authorised on chain. Its `pay(amounts, record_hash)` instruction moves lamports only if all of these hold in the same transaction:
+
+- an Ed25519 precompile instruction verified a signature over `record_hash` (read through the Instructions sysvar),
+- that signer has a valid, unexpired `AttestedSignerAccount` owned by the verifier `JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi`,
+- the payees and total match the task's allowlist PDA (shop, model owner, data owner, cap),
+- the record has not been paid before.
+
+Otherwise it returns a named error (WrongPayee, NotAttested, WrongSigner, WrongMessage, OverCap, AlreadyPaid) and moves 0 lamports. Transactions on our own validator, with what each proves: [`evidence/paygate.json`](evidence/paygate.json). This is an enforcement demo with a test signer; production uses the TDX-attested key. The production build (`2cBDDYjhWhkd8vCBswxmap7mKuC8b7ea81qJW4EseVhc`) reads the real TDX account `9arX...` and refuses any other key. Removing any one check makes `paygate/test_paygate.py` fail.
+
 ## Honest limits
 
 - **Our own Solana validator, not devnet:** devnet faucets were closed on event day. Anyone can read it through the demo's read-only RPC.
