@@ -24,7 +24,9 @@ ed25519 signature, that it names the record before it, and its memo on devnet.</
 <h2>Records</h2>
 <pre id="verdict">-</pre>
 <script>
-const RPC = "https://api.devnet.solana.com", PREFIX = "intentlock:v1:";
+// ?rpc=<url> checks against another cluster (e.g. our own solana-test-validator); default devnet.
+const DEVNET = "https://api.devnet.solana.com", RPC = new URLSearchParams(location.search).get("rpc") || DEVNET, PREFIX = "intentlock:v1:";
+const CLUSTER = RPC === DEVNET ? "cluster=devnet" : "cluster=custom&customUrl=" + encodeURIComponent(RPC);
 const VERIFIER = "JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi";   // our devnet confidential-compute verifier
 const A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function b58(s) {   // base58 to bytes
@@ -99,6 +101,10 @@ async function verify(rec) {
     all &= row("on-chain memo", memos.includes(PREFIX + digest), "tx " + tx);
     all &= row("on-chain signer", !!msg && msg.accountKeys[0].pubkey === rec.signer, "fee payer " + (msg ? msg.accountKeys[0].pubkey : "none"));
     const body = JSON.parse(rec.record_canonical), pay = body.decision === "allowed" ? body.payment : null;
+    const ins = msg ? msg.instructions : [], CB = "ComputeBudget111111111111111111111111111111";
+    const others = ins.filter(i => !(i.program === "spl-memo" || i.programId === CB || (i.program === "system" && i.parsed && i.parsed.type === "transfer")));
+    all &= row("on-chain instructions", ins.length > 0 && others.length === 0,
+      "only System transfer, Memo and ComputeBudget" + (others.length ? "; also " + others.map(i => i.program || i.programId).join(", ") : ""));
     const moves = msg ? msg.instructions.filter(i => i.program === "system" && i.parsed && i.parsed.type === "transfer").map(i => i.parsed.info) : [];
     const key = (src, to, l) => `${src}>${to}:${Number(l)}`;
     const got = moves.map(m => key(m.source, m.destination, m.lamports)).sort().join(" ");
@@ -110,8 +116,8 @@ async function verify(rec) {
           `${leg.lamports} lamports to ${leg.to}, same tx as the memo`);
     }
     const a = document.createElement("p"); a.innerHTML = `<a target="_blank" rel="noopener">Open on Solana Explorer</a>`;
-    a.querySelector("a").href = `https://explorer.solana.com/tx/${tx}?cluster=devnet`; document.getElementById("checks").append(a);
-  } else row("on-chain memo", false, "not posted: " + ((rec.solana && rec.solana.why) || "no transaction in the record"));
+    a.querySelector("a").href = `https://explorer.solana.com/tx/${tx}?${CLUSTER}`; document.getElementById("checks").append(a);
+  } else all &= row("on-chain tx", false, "not posted: " + ((rec.solana && rec.solana.why) || "no transaction in the record"));
   return all;
 }
 document.getElementById("go").onclick = () => verifyAll(parse(document.getElementById("input").value));
