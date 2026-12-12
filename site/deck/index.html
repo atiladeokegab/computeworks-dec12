@@ -115,7 +115,7 @@
 
   <!-- 3 · LOGOS · The four checks -->
   <section class="slide" data-cues="l1_arrive,l1_probe,l1_gate,l1_pay,l1_spot"
-    data-notes="PaidModel puts four checks around every paid call. [click] ModelProof: hidden probes must match the real model before payment. [click] IntentLock: money goes only to the approved shop, for the agreed amount. [click] One Solana transaction pays shop, model owner and data owner. [click] After payment, spot checks keep testing.">
+    data-notes="PaidModel puts four checks around every paid call: [click] ModelProof, [click] IntentLock, [click] one Solana transaction, [click] and spot checks after payment.">
     <p class="kicker">Logos · The solution</p>
     <h2 class="title">Four checks around every paid call.</h2>
     <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
@@ -135,6 +135,74 @@
       <div class="s3-col reveal" data-step="4"><div class="shot" style="width:390px;height:430px;"><img src="img/fake.png" alt="" style="width:4303px;transform:translate(-2199px,-249px)"></div><p class="mono">4 of 4 · after pay</p><p class="t-h3">Spot checks</p><p class="t-body">Probes keep testing</p></div>
     </div>
     <p class="src">modelproof/ (fingerprint, fail-closed), intentlock/ (gate), kit/ (one-tx split + Memo), spot checks after payment; pictures: village v6 start and v7 cutaway screenshots</p>
+  </section>
+
+  <!-- 3b · LOGOS · One real call through every part -->
+  <section class="slide" data-cues="c0_arrive,c1_intent,c2_proof,c3_spot,c4_key,c5_tx,c6_verify"
+    data-notes="Follow one real paid call, record 3 of run 704707, through every part. [click] IntentLock freezes the approved payees and the cap from the task. [click] ModelProof checks hidden probes against the real model's fingerprint. [click] Spot checks keep testing: every call at first, then one in four. [click] A key born sealed in an Intel TDX machine signs the decision. [click] One Solana transaction pays shop, model owner and data owner, with the record's hash. [click] And the verify page re-checks it all in your browser.">
+    <p class="kicker">Logos · One real call, run 704707</p>
+    <h2 class="title">One paid call, through every part.</h2>
+    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+      <line x1="240" y1="290" x2="1680" y2="290" stroke="rgba(251,243,220,0.14)" stroke-width="3"/>
+      <line id="c-done" x1="240" y1="290" x2="1680" y2="290" stroke="#2FBF6C" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <g id="c-nodes"><circle class="c-node" cx="240" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle class="c-node" cx="528" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle class="c-node" cx="816" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle class="c-node" cx="1104" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle class="c-node" cx="1392" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle class="c-node" cx="1680" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/></g>
+    </svg>
+    <p class="abs t-body" style="left:120px;top:320px;width:240px;text-align:center">IntentLock</p>
+    <p class="abs t-body" style="left:408px;top:320px;width:240px;text-align:center">ModelProof</p>
+    <p class="abs t-body" style="left:696px;top:320px;width:240px;text-align:center">Spot checks</p>
+    <p class="abs t-body" style="left:984px;top:320px;width:240px;text-align:center">Sealed signer</p>
+    <p class="abs t-body" style="left:1272px;top:320px;width:240px;text-align:center">One Solana tx</p>
+    <p class="abs t-body" style="left:1560px;top:320px;width:240px;text-align:center">Verify</p>
+    <p id="c-p0" class="abs t-lead" style="left:120px;top:470px;width:1680px;color:var(--ink)">Record 3: Ada's agent pays the real shop 0.01 SOL.</p>
+    <div id="c-p1" style="opacity:0">
+      <div class="shot" style="width:1000px;height:250px;position:absolute;left:120px;top:450px"><img src="img/verify.png" alt="" style="width:1561px;transform:translate(-280px,-604px)"></div>
+      <p class="abs mono" style="left:1180px;top:450px;color:var(--muted)">1 of 6</p>
+      <p class="abs t-h3" style="left:1180px;top:490px;width:620px">IntentLock</p>
+      <p class="abs t-body" style="left:1180px;top:580px;width:620px;color:var(--body)">Payees and caps frozen from the task. A note naming a stranger is blocked.</p>
+      <p class="abs mono" style="left:1180px;top:700px;width:620px;color:var(--ink)">record 2: blocked · record 3: allowed</p>
+      <p class="abs t-lead" style="left:1180px;top:820px;width:620px;color:var(--ours)">→ approved payee and cap</p>
+    </div>
+    <div id="c-p2" style="opacity:0">
+      <div class="shot" style="width:900px;height:483px;position:absolute;left:120px;top:450px"><img src="img/verified.png" alt="" style="width:4236px;transform:translate(-1311px,-166px)"></div>
+      <p class="abs mono" style="left:1180px;top:450px;color:var(--muted)">2 of 6</p>
+      <p class="abs t-h3" style="left:1180px;top:490px;width:620px">ModelProof</p>
+      <p class="abs t-body" style="left:1180px;top:580px;width:620px;color:var(--body)">Hidden probes must match the real model's fingerprint, or no pay.</p>
+      <p class="abs mono" style="left:1180px;top:700px;width:620px;color:var(--ink)">16-probe private pool · Qwen3-0.6B failed 64 of 64</p>
+      <p class="abs t-lead" style="left:1180px;top:820px;width:620px;color:var(--ours)">→ the real model, cleared</p>
+    </div>
+    <div id="c-p3" style="opacity:0">
+      <div class="shot" style="width:460px;height:507px;position:absolute;left:120px;top:450px"><img src="img/testing.png" alt="" style="width:2164px;transform:translate(-670px,-81px)"></div>
+      <p class="abs mono" style="left:1180px;top:450px;color:var(--muted)">3 of 6</p>
+      <p class="abs t-h3" style="left:1180px;top:490px;width:620px">Spot checks</p>
+      <p class="abs t-body" style="left:1180px;top:580px;width:620px;color:var(--body)">Inside normal paid calls, a hidden probe, sent like any question.</p>
+      <p class="abs mono" style="left:1180px;top:700px;width:620px;color:var(--ink)">q = 1 on the first 2 calls, then 0.25 · full swap caught within 11 calls: 95.8% (modelled)</p>
+      <p class="abs t-lead" style="left:1180px;top:820px;width:620px;color:var(--ours)">→ still the real model</p>
+    </div>
+    <div id="c-p4" style="opacity:0">
+      <div class="shot" style="width:1000px;height:169px;position:absolute;left:120px;top:450px"><img src="img/verify.png" alt="" style="width:1600px;transform:translate(-300px,-331px)"></div>
+      <p class="abs mono" style="left:1180px;top:450px;color:var(--muted)">4 of 6</p>
+      <p class="abs t-h3" style="left:1180px;top:490px;width:620px">Sealed signer</p>
+      <p class="abs t-body" style="left:1180px;top:580px;width:620px;color:var(--body)">A key born in an Intel TDX VM signs every decision. The agent holds no key.</p>
+      <p class="abs mono" style="left:1180px;top:700px;width:620px;color:var(--ink)">signer 4DoTEm… · AttestedSignerAccount 9arXR… · devnet issue_tdx_challenge: success (51Hc8N…)</p>
+      <p class="abs t-lead" style="left:1180px;top:820px;width:620px;color:var(--ours)">→ a signed decision</p>
+    </div>
+    <div id="c-p5" style="opacity:0">
+      <div class="shot" style="width:1000px;height:385px;position:absolute;left:120px;top:450px"><img src="img/receipt.png" alt="" style="width:2461px;transform:translate(-898px,-795px)"></div>
+      <p class="abs mono" style="left:1180px;top:450px;color:var(--muted)">5 of 6</p>
+      <p class="abs t-h3" style="left:1180px;top:490px;width:620px">One Solana tx</p>
+      <p class="abs t-body" style="left:1180px;top:580px;width:620px;color:var(--body)">Three payees in one transaction. The Memo holds the record's sha256.</p>
+      <p class="abs mono" style="left:1180px;top:700px;width:620px;color:var(--ink)">0.008 / 0.001 / 0.001 SOL · slot 4178, own Solana validator</p>
+      <p class="abs t-lead" style="left:1180px;top:820px;width:620px;color:var(--ours)">→ a record anyone can check</p>
+    </div>
+    <div id="c-p6" style="opacity:0">
+      <div class="shot" style="width:1000px;height:482px;position:absolute;left:120px;top:450px"><img src="img/verify.png" alt="" style="width:1506px;transform:translate(-253px,-35px)"></div>
+      <p class="abs mono" style="left:1180px;top:450px;color:var(--muted)">6 of 6</p>
+      <p class="abs t-h3" style="left:1180px;top:490px;width:620px">Verify</p>
+      <p class="abs t-body" style="left:1180px;top:580px;width:620px;color:var(--body)">Every hash, signature, chain link and transaction, re-checked in the browser.</p>
+      <p class="abs mono" style="left:1180px;top:700px;width:620px;color:var(--ink)">179 of 179 checks · verify --offline rebuilds each tx from its signed bytes</p>
+      <p class="abs t-lead" style="left:1180px;top:820px;width:620px;color:var(--ours)">→ nothing taken on trust</p>
+    </div>
+    <p class="src">Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet. IntentLock: intentlock/ gate, decisions signed and chained; memo intentlock:v1:&lt;sha256&gt;. ModelProof: 16-probe private pool, probe_set_sha256 d1657dc2…, hashed inside the TD for the v2 quote (offline/SECURITY.md; not sealed from our own root); 64/64 from Hermes run 791bdd. Spot checks: intentlock/spotcheck.py, q = 0.25, probation 2 calls; 95.8% within 11 calls is modelled (0.75^11 = 4.2%). Sealed signer: AttestedSignerAccount 9arXR… on our own validator; official devnet verifier tx 51Hc8NEqXAK4…qo7tr issue_tdx_challenge success; the official consumer refuses it until the organisers add a TDX policy. Verify: verifyjs 99ce5d3; offline f459ec2.</p>
   </section>
 
   <!-- 4 · LOGOS · Happy path, real -->
