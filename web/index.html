@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PaidModel: your agent only pays for the model it was sold</title>
@@ -8,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&amp;family=Inter:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
 <style>
-  /* Tokens are deck v11's: green = ours/passed, gold = the current step. */
+  /* Tokens and faces are deck v11's: green = ours/passed, gold = the current step. */
   :root { color-scheme: dark; --bg: #15110C; --ink: #FBF3DC; --body: #D9CBB0; --muted: #9A8A72; --hair: rgba(251,243,220,.14); --ours: #2FBF6C; --high: #F2B632;
     --serif: "Instrument Serif", Georgia, serif; --sans: Inter, "Segoe UI", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; --rail: 56px; }
   * { box-sizing: border-box; margin: 0; }
@@ -17,7 +18,6 @@
   body { background: var(--bg); color: var(--body); font: 300 17px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
   a { color: var(--ink); text-underline-offset: 3px; }
   :focus-visible { outline: 2px solid var(--high); outline-offset: 3px; }
-  img { display: block; width: 100%; height: auto; border-radius: 10px; outline: 1px solid var(--hair); outline-offset: -1px; }
   h1, h2 { font-family: var(--serif); font-weight: 400; color: var(--ink); letter-spacing: -.012em; }
   h1 { font-size: clamp(34px, 4.4vw, 54px); line-height: 1.06; }
   h2 { font-size: 34px; line-height: 1.1; }
@@ -27,8 +27,17 @@
   .top b { font: 400 22px var(--serif); color: var(--ink); }
   .hero { display: grid; gap: 24px; align-items: center; padding-bottom: 32px; }
   .hero h1 { margin-bottom: 24px; }
-  .btn, button { display: inline-block; font: 500 17px/1.2 var(--sans); color: #15110C; background: var(--high); border: 0; border-radius: 8px; padding: 12px 18px; text-decoration: none; cursor: pointer; }
-  .rail { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--hair); }
+  .hero .go { gap: 10px; } .hero .btn { font-size: 16px; padding: 12px 14px; }
+  .go { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+  .btn { display: inline-block; font: 500 17px/1.2 var(--sans); color: #15110C; background: var(--high); border-radius: 8px; padding: 12px 18px; text-decoration: none; }
+  .btn.quiet { background: none; color: var(--ink); outline: 1.5px solid var(--hair); outline-offset: -1.5px; }
+  .stage, .shot { display: block; position: relative; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; background: #2d4a22; outline: 1px solid var(--hair); outline-offset: -1px; }
+  .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; }
+  .film { display: grid; grid-template-columns: 200px 1fr; gap: 20px; align-items: center; padding-top: 8px; padding-bottom: 36px; }
+  .film .shot::after { content: ""; position: absolute; left: 50%; top: 50%; margin: -14px 0 0 -9px; border: 14px solid transparent; border-left: 22px solid var(--ink); border-right: 0; }
+  .film p { max-width: 34em; }
+  .rail { position: sticky; top: 0; z-index: 2; background: var(--bg); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
   .rail ol { list-style: none; padding: 0 24px; max-width: 1180px; margin: 0 auto; height: var(--rail); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .rail a { display: flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 400; white-space: nowrap; }
   .rail i { font: 500 13px/1 var(--mono); width: 26px; height: 26px; flex: none; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center; }
@@ -36,108 +45,131 @@
   .rail a[aria-current] { color: var(--ink); } .rail a[aria-current] i { background: var(--high); border-color: var(--high); color: #15110C; }
   .step { display: grid; gap: 20px; align-content: center; padding-top: 28px; padding-bottom: 36px; scroll-margin-top: var(--rail); }
   .of { margin-bottom: 6px; }
-  .say { margin-top: 12px; color: var(--body); max-width: 34em; }
-  .num { margin-top: 16px; font-size: 14px; font-weight: 400; color: var(--body); }
+  .say { margin-top: 12px; max-width: 34em; }
+  .num { margin-top: 16px; font-size: 14px; font-weight: 400; }
   .num b { display: block; font: 500 30px/1.2 var(--sans); letter-spacing: -.01em; color: var(--ours); }  /* sans: the serif zero reads as () */
-  .hand { margin-top: 14px; color: var(--ours); font-weight: 400; }
-  .go { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
-  .cmd { margin-top: 16px; }
-  .cmd code { display: block; font: 400 12px/1.5 var(--mono); color: var(--muted); word-break: break-all; margin-bottom: 8px; }
-  .cmd button { background: none; color: var(--ink); padding: 0; font-weight: 400; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
-  #more { border-top: 1px solid var(--hair); padding-top: 40px; padding-bottom: 28px; scroll-margin-top: var(--rail); }
-  #more h2 { margin-bottom: 16px; }
-  #more dl { display: grid; gap: 14px; max-width: 46em; }
+  .tech { margin-top: 12px; font: 400 12px/1.5 var(--mono); color: var(--muted); max-width: 44em; }
+  .hand { margin-top: 12px; color: var(--ours); font-weight: 400; }
+  .step .go { margin-top: 20px; }
+  .cmd { margin-top: 14px; }
+  .cmd code { display: block; font: 400 12px/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; margin-bottom: 8px; }
+  .cmd button { font: 400 14px var(--sans); background: none; border: 0; color: var(--ink); padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .run { font-family: var(--mono); }
+  #arch, #more { border-top: 1px solid var(--hair); padding-top: 40px; padding-bottom: 40px; scroll-margin-top: var(--rail); }
+  #arch h2, #more h2 { margin-bottom: 8px; }
+  #arch p { max-width: 46em; margin-bottom: 20px; }
+  #arch img { display: block; width: 100%; height: auto; }
+  #more dl { display: grid; gap: 14px; max-width: 46em; margin-top: 8px; }
   #more dd { margin: 2px 0 0; }
   footer { padding-top: 16px; padding-bottom: 48px; font-size: 14px; font-weight: 400; display: flex; flex-wrap: wrap; gap: 8px 20px; }
   @media (min-width: 900px) {
-    .hero { grid-template-columns: 5fr 7fr; gap: 48px; min-height: calc(100vh - 60px); padding-bottom: 60px; }
+    .hero { grid-template-columns: 5fr 7fr; gap: 48px; min-height: calc(100vh - 60px); min-height: calc(100svh - 60px); padding-bottom: 60px; }
     .step { grid-template-columns: 7fr 5fr; gap: 56px; align-items: center; min-height: calc(100vh - var(--rail)); }
   }
-  @media (max-width: 899px) { .rail a span { display: none; } .rail a[aria-current] span { display: inline; } }
+  @media (max-width: 899px) { .rail a span { display: none; } .rail a[aria-current] span { display: inline; } .film { grid-template-columns: 120px 1fr; } }
 </style>
-<header class="wrap top"><b>PaidModel</b><span class="mono">Own Solana validator, not devnet &middot; live until 19 Dec</span></header>
+</head>
+<body>
+<header class="wrap top" id="top"><b>PaidModel</b><span class="mono">Own Solana validator, not devnet &middot; live until 19 Dec</span></header>
 <main>
 <section class="hero">
   <div>
     <h1>Your agent only pays for the model it was sold.</h1>
-    <a class="btn" href="#s1">Start the walkthrough</a>
+    <p class="go"><a class="btn" href="#step-1">Start the walkthrough</a> <a class="btn quiet" href="https://atiladeokegab.github.io/computeworks-dec12/film/">Watch the 3-minute film</a></p>
   </div>
-  <a href="arena.html"><img src="img/paid.png" alt="The village replay: Ada's agent gets its answer from the real Qwen3-1.7B shop and pays 0.01 SOL, split three ways. Opens the replay." width="1920" height="1080"></a>
+  <a class="stage" href="/arena" aria-label="Open the village replay">
+    <iframe id="live" src="/arena" title="The village replay, playing" tabindex="-1" loading="eager"></iframe>
+  </a>
+</section>
+<section class="wrap film" aria-label="The film">
+  <a class="shot" href="https://atiladeokegab.github.io/computeworks-dec12/film/" tabindex="-1" aria-hidden="true"><img data-shot="film" alt="A frame of the demo film: the village, a real shop paid 0.01 SOL" width="640" height="360"></a>
+  <p><span class="mono">The film</span><br>Three minutes, the whole story in the village; the six steps below follow <span id="run-label">the latest run</span>, one paid call through every part. <a href="https://atiladeokegab.github.io/computeworks-dec12/film/">Play the film</a></p>
 </section>
 <nav class="rail" aria-label="One paid call, through every part"><ol>
-  <li><a href="#s1"><i>1</i><span>IntentLock</span></a></li>
-  <li><a href="#s2"><i>2</i><span>ModelProof</span></a></li>
-  <li><a href="#s3"><i>3</i><span>Spot checks</span></a></li>
-  <li><a href="#s4"><i>4</i><span>Sealed signer</span></a></li>
-  <li><a href="#s5"><i>5</i><span>One Solana tx</span></a></li>
-  <li><a href="#s6"><i>6</i><span>Verify</span></a></li>
+  <li><a href="#step-1"><i>1</i><span>IntentLock</span></a></li>
+  <li><a href="#step-2"><i>2</i><span>ModelProof</span></a></li>
+  <li><a href="#step-3"><i>3</i><span>Spot checks</span></a></li>
+  <li><a href="#step-4"><i>4</i><span>Sealed signer</span></a></li>
+  <li><a href="#step-5"><i>5</i><span>One Solana tx</span></a></li>
+  <li><a href="#step-6"><i>6</i><span>Verify</span></a></li>
 </ol></nav>
-<section class="step" id="s1" aria-labelledby="h1">
-  <img src="img/village10.png" alt="The village replay: a note naming a stranger is stamped Blocked, 0 SOL" width="1280" height="720" loading="lazy">
+<section class="step" id="step-1" aria-labelledby="h1">
+  <a class="shot" href="/arena" tabindex="-1" aria-hidden="true"><img data-shot="blocked" alt="The village: a note naming a stranger is stamped Blocked, 0 SOL" width="1280" height="720"></a>
   <div>
     <p class="mono of">1 of 6</p>
     <h2 id="h1">IntentLock</h2>
     <p class="say">Payees and caps are frozen from Ada's task, so a note naming a stranger is blocked.</p>
-    <p class="num"><b>0</b> SOL to the stranger</p>
+    <p class="num"><b>0 SOL</b> to the stranger</p>
+    <p class="tech">allowlist and caps fixed before any untrusted text is read; a payee from tainted input is refused</p>
     <p class="hand">&rarr; approved payee and cap</p>
-    <p class="go"><a class="btn" href="arena.html">Watch the stranger get blocked</a> <a class="next" href="#s2">Next: ModelProof &darr;</a></p>
+    <p class="go"><a class="btn" href="/arena">Watch the stranger get blocked</a> <a class="next" href="#step-2">Next: ModelProof &darr;</a></p>
   </div>
 </section>
-<section class="step" id="s2" aria-labelledby="h2">
-  <img src="img/testing.png" alt="The village replay: the banker runs hidden tests inside a shop whose sign says Qwen3-1.7B" width="1280" height="720" loading="lazy">
+<section class="step" id="step-2" aria-labelledby="h2">
+  <a class="shot" href="/evidence/solana.html" tabindex="-1" aria-hidden="true"><img data-shot="tests" alt="The village: the banker runs hidden tests inside a shop whose sign says Qwen3-1.7B" width="1280" height="720"></a>
   <div>
     <p class="mono of">2 of 6</p>
     <h2 id="h2">ModelProof</h2>
     <p class="say">A hidden-probe fingerprint proves the shop serves the model it claims.</p>
     <p class="num"><b>16</b> probes in the private pool</p>
+    <p class="tech">fingerprint tokens and logprobs checked against the model passport; passport sha256 in the record</p>
     <p class="hand">&rarr; a shop proven to serve Qwen3-1.7B</p>
-    <p class="go"><a class="btn" href="evidence/solana.html">See every decision of the run</a> <a class="next" href="#s3">Next: Spot checks &darr;</a></p>
+    <p class="go"><a class="btn" href="/evidence/solana.html">See every decision of the run</a> <a class="next" href="#step-3">Next: Spot checks &darr;</a></p>
   </div>
 </section>
-<section class="step" id="s3" aria-labelledby="h3">
-  <img src="img/refused.png" alt="The village replay: one shop verified and paid, a fake shop refused with 0 SOL" width="1280" height="720" loading="lazy">
+<section class="step" id="step-3" aria-labelledby="h3">
+  <a class="shot" href="/arena" tabindex="-1" aria-hidden="true"><img data-shot="refused" alt="The village: one shop verified and paid, a fake shop refused with 0 SOL" width="1280" height="720"></a>
   <div>
     <p class="mono of">3 of 6</p>
     <h2 id="h3">Spot checks</h2>
     <p class="say">Hidden probes ride inside normal paid calls: every call for a new shop's first 2, then 1 in 4.</p>
     <p class="num"><b>95.8%</b> of full swaps caught within 11 calls (modelled)</p>
+    <p class="tech">record 3: matched 24 of 24 fingerprint tokens, max logprob diff 0</p>
     <p class="hand">&rarr; still the same model on this call</p>
-    <p class="go"><a class="btn" href="arena.html">Watch a fake get caught</a> <a class="next" href="#s4">Next: Sealed signer &darr;</a></p>
+    <p class="go"><a class="btn" href="/arena">Watch a fake get caught</a> <a class="next" href="#step-4">Next: Sealed signer &darr;</a></p>
   </div>
 </section>
-<section class="step" id="s4" aria-labelledby="h4">
-  <img src="img/attest.png" alt="The attestation page: the signer account read from chain" width="1280" height="720" loading="lazy">
+<section class="step" id="step-4" aria-labelledby="h4">
+  <a class="shot" href="/attest.html" tabindex="-1" aria-hidden="true"><img data-shot="attest" alt="The attestation page: the AttestedSignerAccount, owner program, signer key and Intel TDX platform" width="1280" height="720"></a>
   <div>
     <p class="mono of">4 of 6</p>
     <h2 id="h4">Sealed signer</h2>
     <p class="say">The signing key was born inside an Intel TDX confidential VM; the agent holds no key.</p>
     <p class="num"><b>0</b> keys held by the agent</p>
-    <p class="hand">&rarr; a record signed by 4DoTEm… (account 9arXR…)</p>
-    <p class="go"><a class="btn" href="attest.html">Check the attestation</a> <a class="next" href="#s5">Next: One Solana tx &darr;</a></p>
+    <p class="tech">ed25519 signer 4DoTEm…; AttestedSignerAccount 9arXR… holds the TDX measurement on chain</p>
+    <p class="hand">&rarr; a record signed inside the sealed VM</p>
+    <p class="go"><a class="btn" href="/attest.html">Check the attestation</a> <a class="next" href="#step-5">Next: One Solana tx &darr;</a></p>
   </div>
 </section>
-<section class="step" id="s5" aria-labelledby="h5">
-  <img src="img/tx.png" alt="The transaction explorer: one paid call split three ways with its memo" width="1280" height="720" loading="lazy">
+<section class="step" id="step-5" aria-labelledby="h5">
+  <a class="shot" id="s-tx" href="/tx.html" tabindex="-1" aria-hidden="true"><img data-shot="tx" alt="The transactions page: 15 signed decisions, allowed and blocked, each with its transaction" width="1280" height="720"></a>
   <div>
     <p class="mono of">5 of 6</p>
     <h2 id="h5">One Solana transaction</h2>
     <p class="say">Each paid call is one transaction: shop, model owner, data owner and a memo of the signed record's sha256.</p>
-    <p class="num"><b>0.008 + 0.001 + 0.001</b> SOL to shop, model owner, data owner</p>
-    <p class="hand">&rarr; no record, no payment</p>
-    <p class="go"><a class="btn" href="tx.html?run=20261212T140608Z-paidmodel-704707">See every transaction</a> <a class="next" href="#s6">Next: Verify &darr;</a></p>
+    <p class="num"><b>0.008 + 0.001 + 0.001 SOL</b> to shop, model owner, data owner</p>
+    <p class="tech">3 System Program transfers + Memo intentlock:v1:&lt;sha256&gt;, atomic: no record, no payment</p>
+    <p class="hand">&rarr; paid, with the record pinned on chain</p>
+    <p class="go"><a class="btn" id="l-tx" href="/tx.html">See every transaction</a> <a class="next" href="#step-6">Next: Verify &darr;</a></p>
   </div>
 </section>
-<section class="step" id="s6" aria-labelledby="h6">
-  <img src="img/verify.png" alt="The verify page: all 15 records verified, 179 of 179 checks passed" width="1280" height="720" loading="lazy">
+<section class="step" id="step-6" aria-labelledby="h6">
+  <a class="shot" id="s-verify" href="/verify.html" tabindex="-1" aria-hidden="true"><img data-shot="verify" alt="The verify page: all 15 records verified, signed by the Intel TDX sealed key" width="1280" height="720"></a>
   <div>
     <p class="mono of">6 of 6</p>
     <h2 id="h6">Verify</h2>
     <p class="say">Anyone re-checks every hash, ed25519 signature, chain link and on-chain memo in their own browser.</p>
-    <p class="num"><b>179/179</b> checks pass across 15 records</p>
+    <p class="num"><b>179/179</b> checks pass across 15 records (run 704707)</p>
+    <p class="tech">sha256 and ed25519 run in your browser; each memo is read back over the read-only RPC</p>
     <p class="hand">&rarr; checked by you, not by us</p>
-    <div class="cmd"><code id="cmd">uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@main intentlock-chain verify http://136.71.64.250:8080/records/20261212T140608Z-paidmodel-704707.jsonl --rpc http://136.71.64.250:8080/rpc --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707</code><button id="copy" type="button">Copy the laptop command</button></div>
-    <p class="go"><a class="btn" href="verify.html?record=/records/20261212T140608Z-paidmodel-704707.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T140608Z-paidmodel-704707&amp;rpc=/rpc">Verify it in your browser</a> <a class="next" href="#more">More &darr;</a></p>
+    <div class="cmd"><code id="cmd">loading</code><button id="copy" type="button">Copy the laptop command</button></div>
+    <p class="go"><a class="btn" id="l-verify" href="/verify.html">Verify it in your browser</a> <a class="next" href="#arch">Next: how it fits together &darr;</a></p>
   </div>
+</section>
+<section id="arch" class="wrap" aria-labelledby="ha">
+  <h2 id="ha">How it fits together</h2>
+  <p>The agent asks, the gate decides, the sealed signer signs, Solana pays and pins, and anyone verifies.</p>
+  <a href="/architecture.html"><img src="/architecture.svg" alt="Architecture: Ada's agent calls the PaidModel gate (IntentLock, ModelProof, spot checks); the TDX-sealed signer signs the record; one Solana transaction pays shop, model owner and data owner with the record's sha256 in a Memo; the browser and the laptop command verify it. Opens the full diagram."></a>
 </section>
 <section id="more" class="wrap" aria-labelledby="hm">
   <h2 id="hm">More</h2>
@@ -145,7 +177,7 @@
     <div><dt class="mono">Why</dt><dd>Moonshot's <a href="https://github.com/MoonshotAI/K2-Vendor-Verifier">K2 Vendor Verifier</a> found resellers at 85.8–87.1% where the official API scored 100%.</dd></div>
     <div><dt class="mono">Who pays</dt><dd>1% of verified spend inside the same transaction, or $499 a month per verified endpoint.</dd></div>
     <div><dt class="mono">In production</dt><dd>Mainnet SOL or USDC, the signer attested on the official verifier once it has a TDX policy, and rotating private probe pools.</dd></div>
-    <div><dt class="mono">On devnet today</dt><dd>Our sealed key's <a href="https://explorer.solana.com/tx/51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr?cluster=devnet">issue_tdx_challenge</a> on the official verifier succeeded; the official consumer refuses it until the organisers add a TDX policy. The runs on this page are on our own validator.</dd></div>
+    <div><dt class="mono">On devnet today</dt><dd>Our sealed key's <a href="https://explorer.solana.com/tx/51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr?cluster=devnet">issue_tdx_challenge</a> on the official verifier succeeded; the official consumer <a href="https://explorer.solana.com/tx/DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe?cluster=devnet">refuses it</a> until the organisers add a TDX policy. The runs on this page are on our own validator.</dd></div>
   </dl>
 </section>
 </main>
@@ -153,12 +185,47 @@
   <a href="https://github.com/atiladeokegab/computeworks-dec12/blob/main/README.md">README</a>
   <a href="https://github.com/atiladeokegab/computeworks-dec12/blob/main/SECURITY.md">Security</a>
   <a href="https://atiladeokegab.github.io/computeworks-dec12/deck/index.html">Deck</a>
-  <a href="evidence/solana.html">Solana evidence</a>
-  <a href="https://atiladeokegab.github.io/computeworks-dec12/">GitHub Pages copy</a>
+  <a href="https://atiladeokegab.github.io/computeworks-dec12/film/">Film</a>
+  <a href="/evidence/solana.html">Solana evidence</a>
+  <a id="other" href="https://atiladeokegab.github.io/computeworks-dec12/">GitHub Pages copy</a>
   <a href="https://github.com/atiladeokegab/computeworks-dec12">Source</a>
 </footer>
+
+<script src="walk-shots.js"></script>
+<script src="walk-shots-chain.js"></script>
 <script>
 "use strict";
+const SIGNER = "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62";     // the sealed machine's key (the run's claim)
+const LIVE = "http://136.71.64.250:8080";                              // the demo box: records and the read-only RPC
+const PAGES = location.hostname.endsWith("github.io");
+const PAGES_RUN = "20261212T140608Z-paidmodel-704707";                // the sealed run committed on Pages (no /api/run there)
+const ROOT = PAGES ? "" : "/";                                         // Pages is a project site: its pages are relative
+const REF = "main";
+const $ = id => document.getElementById(id);
+for (const img of document.querySelectorAll("img[data-shot]")) if (window.WALK_SHOTS) img.src = WALK_SHOTS[img.dataset.shot];
+if (PAGES) { const o = $("other"); o.href = LIVE + "/"; o.textContent = "Live demo box"; }
+// The hero plays the story itself: the arena is same-origin, so press its Play button once it has loaded.
+$("live").addEventListener("load", () => { try { const d = $("live").contentDocument; setTimeout(() => { const b = d.getElementById("btn-play"); if (b) b.click(); }, 1200); } catch (e) { /* not same-origin: it shows the village still */ } });
+function show(run) {
+  const id = document.createElement("span"); id.className = "run"; id.textContent = run.split("-").pop(); id.title = run;
+  $("run-label").replaceChildren("run ", id);
+  const tx = ROOT + "tx.html?run=" + encodeURIComponent(run); $("l-tx").href = $("s-tx").href = tx;
+  if (!PAGES) { const v = "/verify.html?record=" + encodeURIComponent("/records/" + run + ".jsonl") + "&signer=" + encodeURIComponent(SIGNER) + "&run=" + encodeURIComponent(run) + "&rpc=/rpc"; $("l-verify").href = $("s-verify").href = v; }
+  $("cmd").textContent = "uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@" + REF + " intentlock-chain verify " + LIVE + "/records/" + run + ".jsonl --rpc " + LIVE + "/rpc --expect-signer " + SIGNER + " --expect-run " + run;
+}
+function noRun() { $("cmd").textContent = "uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@" + REF + " intentlock-chain verify " + LIVE + "/records/<run-id>.jsonl --rpc " + LIVE + "/rpc --expect-signer " + SIGNER + " --expect-run <run-id>"; }
+if (PAGES) show(PAGES_RUN);
+else fetch("/api/run").then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+  const r = (d.runs || []).find(x => x.defence && x.records && x.records.run_id);
+  if (!r) throw new Error("no run");
+  show(r.records.run_id);
+}).catch(noRun);   // no /api/run: name no run; "the latest run" stays, links open the run list
+$("copy").addEventListener("click", () => {
+  const t = $("cmd").textContent, b = $("copy"), done = () => { b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy the laptop command"; }, 1500); };
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(done);
+  const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.append(ta); ta.select();
+  try { document.execCommand("copy"); done(); } catch (e) { /* the command stays selectable */ } ta.remove();   // plain http: no clipboard API
+});
 // the rail: gold = the step on screen, green = steps already passed
 const links = [...document.querySelectorAll(".rail a")], secs = links.map(a => document.querySelector(a.getAttribute("href")));
 function mark() {
@@ -166,12 +233,6 @@ function mark() {
   links.forEach((a, i) => { a.classList.toggle("done", i < cur); if (i === cur) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current"); });
 }
 addEventListener("scroll", mark, { passive: true }); addEventListener("resize", mark); mark();
-const copy = document.getElementById("copy");
-copy.addEventListener("click", () => {
-  const t = document.getElementById("cmd").textContent, done = () => { copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy the laptop command"; }, 1600); };
-  // http on a bare IP is not a secure context, so navigator.clipboard is often missing: fall back to a selection copy
-  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(done);
-  const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
-  try { document.execCommand("copy"); done(); } catch (e) { /* the command stays visible to copy by hand */ } ta.remove();
-});
 </script>
+</body>
+</html>
