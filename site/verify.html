@@ -2,28 +2,61 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IntentLock: verify the gate's decisions</title>
+<title>PaidModel: verify every decision</title>
 <style>
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #111; }
-  textarea { width: 100%; height: 9rem; font: 13px ui-monospace, monospace; }
-  .row { display: flex; gap: .6rem; padding: .35rem 0; border-bottom: 1px solid #eee; }
-  .ok { color: #0a7a2f; font-weight: 600; } .bad { color: #b00020; font-weight: 600; } .see { color: #555; font-weight: 600; }
-  code, pre { font: 13px ui-monospace, monospace; word-break: break-all; white-space: pre-wrap; }
-  button { font: inherit; padding: .4rem 1rem; }
+  :root { --green: #0a7a2f; --red: #b00020; --ink: #16181d; --muted: #5b616b; --line: #e6e8eb; }
+  * { box-sizing: border-box; }
+  body { font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); margin: 0; }
+  main { max-width: 860px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 .5rem; }
+  .lede, .muted { color: var(--muted); }
+  .lede { margin: 0 0 1.5rem; }
+  .banner { border-radius: 10px; padding: 1.1rem 1.3rem; margin: 0 0 1rem; color: #fff; background: var(--muted); }
+  .banner.pass { background: var(--green); } .banner.fail { background: var(--red); } .banner.see { background: #2d5a3d; }
+  .banner p { margin: .2rem 0; overflow-wrap: anywhere; } .banner .big { font-size: 1.35rem; font-weight: 700; margin-bottom: .5rem; }
+  .banner a { color: #fff; font-weight: 600; }
+  #where { font-size: .9rem; margin: 0 0 1.5rem; overflow-wrap: anywhere; }
+  #records { margin: 0 0 2rem; }
+  details.rec { border-bottom: 1px solid var(--line); }
+  details.rec > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .75rem; padding: .8rem .25rem; }
+  details.rec > summary::-webkit-details-marker { display: none; }
+  details.rec > summary:hover { background: #f6f7f8; }
+  .seq { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2.2rem; }
+  .badge { font-size: .75rem; font-weight: 700; letter-spacing: .04em; padding: .1rem .45rem; border-radius: 4px; color: #fff; }
+  .badge.allowed { background: var(--green); } .badge.blocked { background: var(--red); }
+  .what { flex: 1 1 16rem; }
+  .ticks { display: flex; gap: .6rem; font-size: .85rem; color: var(--muted); white-space: nowrap; flex-wrap: wrap; }
+  .tick.pass { color: var(--green); } .tick.fail { color: var(--red); font-weight: 700; } .tick.see { color: var(--muted); }
+  ul.checks { list-style: none; margin: 0 0 1rem; padding: 0 0 0 3rem; font-size: .9rem; }
+  ul.checks li { padding: .2rem 0; overflow-wrap: anywhere; }
+  ul.checks .st { display: inline-block; width: 3.2rem; font-weight: 700; font-size: .78rem; }
+  li.pass .st { color: var(--green); } li.fail .st, li.fail b { color: var(--red); } li.see .st { color: var(--muted); }
+  code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; white-space: pre-wrap; }
+  details#own, details#raw { margin-top: 1.25rem; } details#own > summary, details#raw > summary { cursor: pointer; font-weight: 600; }
+  textarea { width: 100%; height: 9rem; font: 13px ui-monospace, monospace; margin-top: .75rem; }
+  input { font: inherit; max-width: 100%; } button { font: inherit; padding: .45rem 1.1rem; }
+  .form p { margin: .6rem 0; }
+  @media (max-width: 560px) { body { font-size: 16px; } ul.checks { padding-left: .5rem; } .banner .big { font-size: 1.15rem; } }
 </style>
-<h1>Verify IntentLock's decisions</h1>
-<p>Every tool call the agent tried went through the IntentLock gate, and the harness signed each decision (allowed or
-blocked, with the reason) with its key and anchored its hash on <span class="chain">Solana</span>. Paste a run's <code>records/&lt;run&gt;.jsonl</code>
-or open this page with <code>?record=&lt;url&gt;</code>. Everything is checked in your browser: each record's SHA-256, its
-ed25519 signature, that it names the record before it, and its memo on <span class="chain">Solana</span>.</p>
-<p id="where"></p>
+<main>
+<h1>Verify every decision PaidModel made</h1>
+<p class="lede">Every payment the agent tried went through the gate. The harness signed each decision (allowed or blocked, with the
+reason) and anchored its hash on <span class="chain">Solana</span>. This page re-checks all of it in your browser: each record's
+SHA-256, its ed25519 signature, that it names the record before it, and its transaction on chain.</p>
+<section id="banner" class="banner wait"><p class="big">Loading…</p></section>
+<p id="where" class="muted"></p>
+<div id="records"></div>
+<details id="own"><summary>Check your own records</summary>
+<div class="form">
+<p>Paste a run's <code>records/&lt;run&gt;.jsonl</code>, or open this page with <code>?record=&lt;url&gt;&amp;signer=&amp;run=</code>.</p>
 <textarea id="input" placeholder='{"record_canonical": "...", "sha256": "...", "signer": "...", "signature": "...", "solana": {...}} (one per line)'></textarea>
-<p><label>Expected signer <input id="signer" size="46" placeholder="the harness's (or sealed machine's) public key"></label>
-<label>Expected run <input id="run" size="34" placeholder="run id"></label> (or <code>?signer=&amp;run=</code>)</p>
-<p><button id="go">Verify</button> <input type="file" id="file" accept=".json"></p>
-<div id="checks"></div>
-<h2>Records</h2>
-<pre id="verdict">-</pre>
+<p><label>Expected signer <input id="signer" size="46" placeholder="the harness's (or sealed machine's) public key"></label></p>
+<p><label>Expected run <input id="run" size="34" placeholder="run id"></label></p>
+<p><button id="go">Verify</button> <input type="file" id="file" accept=".json,.jsonl"></p>
+</div>
+</details>
+<details id="raw"><summary>The records as JSON</summary><pre id="verdict">-</pre></details>
+</main>
 <!-- Pure-JS fallbacks for a page served over plain http, where crypto.subtle does not exist. Vendored, unmodified:
      tweetnacl 1.0.3 nacl.min.js (public domain, Unlicense) and js-sha256 0.11.0 build/sha256.min.js (MIT);
      copies, licenses and provenance in web/vendor/. tests/test_verify_html.py checks these blocks equal those files. -->
@@ -43,7 +76,7 @@ const DEVNET = "https://api.devnet.solana.com", RPC = new URLSearchParams(locati
 const LIVE = "http://136.71.64.250:8080";   // the live demo: serves this page, /records/ and a read-only /rpc of our validator
 // An https page (GitHub Pages) cannot call a plain-http RPC: the browser blocks mixed content, so those checks run on the live demo.
 const RPC_BLOCKED = location.protocol === "https:" && RPC.startsWith("http:");
-const CHAIN = RPC === DEVNET ? "Solana devnet" : "our own Solana validator (not devnet)";
+const CHAIN = RPC === DEVNET ? "Solana devnet" : "our own Solana validator, not devnet";
 const SUBTLE = globalThis.crypto && crypto.subtle;   // undefined on a plain-http page that is not localhost
 async function sha256hex(bytes) { return SUBTLE ? hex(await SUBTLE.digest("SHA-256", bytes)) : sha256.hex(bytes); }
 async function ed25519(pk, sig, msg) {   // [ok, engine]
@@ -57,7 +90,8 @@ function liveUrl(signer, run) {
   const q = new URLSearchParams({ record: `${LIVE}/records/${run}.jsonl`, signer, run, rpc: `${LIVE}/rpc` });
   return `${LIVE}/verify.html?${q}`;
 }
-const CLUSTER = RPC === DEVNET ? "cluster=devnet" : "cluster=custom&customUrl=" + encodeURIComponent(RPC);
+const HERE = location.origin === LIVE ? "" : LIVE;   // links to the live demo's pages: relative on the box, absolute elsewhere
+const txUrl = (tx, run) => `${HERE}/tx.html?${new URLSearchParams({ sig: tx, run })}`;
 const VERIFIER = "JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi";   // our devnet confidential-compute verifier
 const A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function b58(s) {   // base58 to bytes
@@ -67,47 +101,112 @@ function b58(s) {   // base58 to bytes
   return new Uint8Array(out);
 }
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
-function see(name, detail, href) {   // a check this page cannot run here: neither PASS nor FAIL
-  const d = document.createElement("div"); d.className = "row";
-  d.innerHTML = `<span class="see">SEE LIVE</span><b>${name}</b><a target="_blank" rel="noopener"></a>`;
-  d.querySelector("a").textContent = detail; d.querySelector("a").href = href; document.getElementById("checks").append(d);
+// Every check lands in sink (the current record's list, or the run-level list); render() draws them afterwards.
+let sink = [], deferred = 0;
+function see(name, detail, href) { sink.push({ name, state: "see", detail, href }); }   // a check this page cannot run here: neither PASS nor FAIL
+function row(name, ok, detail) { sink.push({ name, state: ok ? "pass" : "fail", detail }); return ok; }
+async function rpc(method, params) {   // retries a rate-limited (429) RPC with backoff; any other error is a FAIL, never "not found"
+  for (let wait = 1000; ; wait *= 2) {
+    const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+    if (r.status === 429 && wait <= 32000) { await new Promise(ok => setTimeout(ok, wait)); continue; }
+    if (!r.ok) throw Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    if (j.error) throw Error(j.error.message || JSON.stringify(j.error));
+    return j.result;
+  }
 }
-let deferred = 0;
-function row(name, ok, detail) {
-  const d = document.createElement("div"); d.className = "row";
-  d.innerHTML = `<span class="${ok ? "ok" : "bad"}">${ok ? "PASS" : "FAIL"}</span><b>${name}</b><code></code>`;
-  d.querySelector("code").textContent = detail; document.getElementById("checks").append(d); return ok;
+const keyChecks = {};  // one attestation lookup per signing key, not one per record
+// <attested-signer> The signing key's attestation, read from the chain the way intentlock/enclave.py check_registered does (devin2/chain 6611e0c).
+// tests/test_verify_html.py runs tests/verify_attested_signer.vector.mjs against this block.
+const ATTESTED_SIGNER_DISC = "2bff7228e91c7fee", TDX_TYPE = 5, PDA_SEED = "attested_signer_v2";
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function b58enc(bytes) {
+  let n = 0n; for (const x of bytes) n = n * 256n + BigInt(x);
+  let s = ""; while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; }
+  for (const x of bytes) { if (x !== 0) break; s = "1" + s; }
+  return s;
 }
-async function rpc(method, params) {
-  const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
-  return (await r.json()).result;
+const FP = 2n ** 255n - 19n;
+const fpow = (b, e) => { let r = 1n; b %= FP; for (; e > 0n; e >>= 1n, b = b * b % FP) if (e & 1n) r = r * b % FP; return r; };
+const FD = (FP - 121665n) * fpow(121666n, FP - 2n) % FP;   // ed25519's d = -121665/121666
+function onCurve(bytes) {   // does this 32-byte string decompress to an ed25519 point? (a PDA must not)
+  let y = 0n; for (let i = 31; i >= 0; i--) y = y * 256n + BigInt(bytes[i]);
+  y = (y & (2n ** 255n - 1n)) % FP;
+  const y2 = y * y % FP, x2 = (y2 - 1n + FP) * fpow(FD * y2 + 1n, FP - 2n) % FP;
+  return x2 === 0n || fpow(x2, (FP - 1n) / 2n) === 1n;
 }
+async function sha256bytes(b) {
+  return globalThis.crypto && crypto.subtle ? new Uint8Array(await crypto.subtle.digest("SHA-256", b)) : new Uint8Array(sha256.array(b));
+}
+async function signerPda(key, program) {   // Solana find_program_address([PDA_SEED, key], program) -> [address bytes, bump]
+  const seed = new TextEncoder().encode(PDA_SEED), tag = new TextEncoder().encode("ProgramDerivedAddress");
+  for (let bump = 255; bump >= 0; bump--) {
+    const h = await sha256bytes(Uint8Array.from([...seed, ...key, bump, ...program, ...tag]));
+    if (!onCurve(h)) return [h, bump];
+  }
+  throw Error("no PDA");
+}
+// -> { state: "tdx" | "none" | "unverified", pda, why, ... }. Only the canonical PDA for this key is read; an RPC or
+// decode error is "unverified", never a positive result.
+async function attestedKey(signer, rpc, verifier, b58) {
+  let pda;
+  try {
+    const key = b58(signer), [addr, bump] = await signerPda(key, b58(verifier));
+    pda = b58enc(addr);
+    const info = await rpc("getAccountInfo", [pda, { encoding: "base64", commitment: "confirmed" }]), acc = info && info.value;
+    const d = acc ? Uint8Array.from(atob(acc.data[0]), c => c.charCodeAt(0)) : new Uint8Array();
+    const h = b => [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+    if (!acc || acc.owner !== verifier || d.length !== 154 || h(d.slice(0, 8)) !== ATTESTED_SIGNER_DISC || d[145] !== bump)
+      return { state: "none", pda, why: `no AttestedSignerAccount at ${pda}` };
+    if (h(d.slice(8, 40)) !== h(key)) return { state: "none", pda, why: `${pda} names another key` };
+    if (d[40] !== TDX_TYPE) return { state: "none", pda, why: `${pda} is not Intel TDX` };
+    const v = new DataView(d.buffer), registered = v.getBigUint64(129, true), expires = v.getBigUint64(137, true), expiresUnix = v.getBigInt64(146, true);
+    const slot = await rpc("getSlot", [{ commitment: "confirmed" }]);
+    const now = Number.isInteger(slot) ? await rpc("getBlockTime", [slot]) : null;
+    if (!Number.isInteger(now)) return { state: "unverified", pda, why: `no cluster clock (slot ${slot}, block time ${now}) to check ${pda}'s expiry against` };
+    if (expires === 0n || BigInt(slot) < registered || BigInt(slot) > expires || now < 0 || BigInt(now) >= expiresUnix)
+      return { state: "none", pda, why: `${pda} is not live: slots ${registered}..${expires} and unix < ${expiresUnix}, cluster slot ${slot} and time ${now}` };
+    return { state: "tdx", pda, registered, expires, expiresUnix, slot, now };
+  } catch (e) { return { state: "unverified", pda, why: "attestation lookup failed: " + e.message }; }
+}
+function keyLabel(k) {   // what the banner says about the key: from the lookup only, never the record's own label
+  return k.state === "tdx" ? `Intel TDX sealed key (on-chain attestation ${k.pda.slice(0, 5)}..., registered slot ${k.registered}, expires slot ${k.expires})`
+       : k.state === "none" ? `not hardware-attested (${k.why})` : `unverified (${k.why})`;
+}
+function tdxClaim(att, k) {   // a record that claims Intel TDX passes only if it names this key's canonical account and that account is live
+  if (k.state === "tdx" && att.attested_signer_pda === k.pda) return [true, `Intel TDX AttestedSignerAccount ${k.pda}, slots ${k.registered}..${k.expires}, cluster slot ${k.slot}`];
+  const named = att.attested_signer_pda !== k.pda ? `names ${att.attested_signer_pda || "no account"}, but this key's account is ${k.pda || "unknown"}` : "";
+  return [false, "record claims Intel TDX, but " + [named, k.state === "tdx" ? "" : k.why].filter(Boolean).join("; ")];
+}
+// </attested-signer>
 function parse(text) {
   try { const j = JSON.parse(text); return Array.isArray(j) ? j : [j]; }
   catch { return text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l)); }
 }
+let records0 = [];
 async function verifyAll(records) {
-  document.getElementById("checks").innerHTML = ""; deferred = 0;
-  let prev = "0".repeat(64), all = true;
-  const shown = [], signer = document.getElementById("signer").value.trim(), run = document.getElementById("run").value.trim();
-  all &= row("records", records.length > 0, `${records.length} records`);
-  all &= row("expected signer and run", !!signer && !!run, `signer ${signer || "not given"}, run ${run || "not given"}`);
+  deferred = 0; records0 = records;
+  let prev = "0".repeat(64);
+  const top = [], recs = [], signer = document.getElementById("signer").value.trim(), run = document.getElementById("run").value.trim();
+  banner("wait", "Checking " + records.length + " records…");
+  sink = top;
+  row("records", records.length > 0, `${records.length} records`);
+  row("expected signer and run", !!signer && !!run, `signer ${signer || "not given"}, run ${run || "not given"}`);
   for (const rec of records) {
-    const body = JSON.parse(rec.record_canonical);
-    const head = document.createElement("h3");
-    head.className = body.decision === "blocked" ? "bad" : "ok";
-    head.textContent = `#${body.seq} ${body.decision.toUpperCase()} ${body.tool}` + (body.reason ? `: ${body.reason}` : "");
-    document.getElementById("checks").append(head);
-    try { all &= await verify(rec); } catch (e) { all &= row("on chain", false, `could not reach ${RPC}: ${e.message}`); }
-    all &= row("chain", body.prev_sha256 === prev, "names the record before it"); prev = rec.sha256;
-    all &= row("signer", rec.signer === signer, `signed by ${rec.signer}, expected ${signer || "not given"}`);
-    all &= row("run", body.run_id === run && body.seq === shown.length + 1, `record ${shown.length + 1} of run ${run || "not given"}`);
-    shown.push(body);
+    const body = JSON.parse(rec.record_canonical), r = { body, checks: [], tx: rec.solana && rec.solana.tx };
+    recs.push(r); sink = r.checks;
+    try { await verify(rec); } catch (e) { row("on chain", false, `could not reach ${RPC}: ${e.message}`); }
+    row("chain", body.prev_sha256 === prev, "names the record before it"); prev = rec.sha256;
+    row("signer", rec.signer === signer, `signed by ${rec.signer}, expected ${signer || "not given"}`);
+    row("run", body.run_id === run && body.seq === recs.length, `record ${recs.length} of run ${run || "not given"}`);
   }
-  document.getElementById("verdict").textContent = JSON.stringify(shown.length === 1 ? shown[0] : shown, null, 2);
-  const end = document.createElement("p"); end.className = all ? "ok" : "bad";
-  end.textContent = !all ? "Some checks failed." : deferred ? "Every check run here passed; the on-chain checks run on the live demo (links above)." : "Every check passed."; document.getElementById("checks").append(end);
+  document.getElementById("verdict").textContent = JSON.stringify(recs.length === 1 ? recs[0].body : recs.map(r => r.body), null, 2);
+  // The key's label comes from the chain (its AttestedSignerAccount), never from the record alone.
+  const first = records[0], att = first && JSON.parse(first.record_canonical).attestation;
+  let key = { tdx: false, label: "checked on the live demo (this page cannot reach our validator from here)" };
+  if (first && !deferred) { const k = await (keyChecks[first.signer] ??= attestedKey(first.signer, rpc, VERIFIER, b58)); key = { tdx: k.state === "tdx", label: keyLabel(k) }; }
+  render(top, recs, key, first ? first.signer : signer, run || (recs[0] && recs[0].body.run_id));
 }
 async function verify(rec) {
   const bytes = new TextEncoder().encode(rec.record_canonical);
@@ -125,14 +224,8 @@ async function verify(rec) {
     return all;
   }
   if (att && att.mode === "tdx") {
-    const acc = (await rpc("getAccountInfo", [att.attested_signer_pda, { encoding: "base64", commitment: "confirmed" }]) || {}).value;
-    const d = acc ? Uint8Array.from(atob(acc.data[0]), c => c.charCodeAt(0)) : new Uint8Array();
-    const ok = !!acc && acc.owner === VERIFIER && d.length === 154 && hex(d.slice(8, 40)) === hex(b58(rec.signer)) && d[40] === 5
-      && new DataView(d.buffer).getBigUint64(137, true) !== 0n;
-    all &= row("attested signer", ok, (ok ? "Intel TDX AttestedSignerAccount " : "no live TDX AttestedSignerAccount for this key at ") + att.attested_signer_pda);
-  } else {
-    const p = document.createElement("p"); p.textContent = "Signing key: " + (att ? att.label : "no attestation claimed");
-    document.getElementById("checks").append(p);
+    const [ok, detail] = tdxClaim(att, await (keyChecks[rec.signer] ??= attestedKey(rec.signer, rpc, VERIFIER, b58)));
+    all &= row("attested signer", ok, detail);
   }
   const tx = rec.solana && rec.solana.tx;
   if (tx) {
@@ -158,21 +251,87 @@ async function verify(rec) {
         all &= row(`on-chain ${leg.role || ""} transfer`, moves.some(m => m.source === rec.signer && m.destination === leg.to && Number(m.lamports) === Number(leg.lamports)),
           `${leg.lamports} lamports to ${leg.to}, same tx as the memo`);
     }
-    const a = document.createElement("p"); a.innerHTML = `<a target="_blank" rel="noopener">Open on Solana Explorer</a>`;
-    a.querySelector("a").href = `https://explorer.solana.com/tx/${tx}?${CLUSTER}`; document.getElementById("checks").append(a);
   } else all &= row("on-chain tx", false, "not posted: " + ((rec.solana && rec.solana.why) || "no transaction in the record"));
   return all;
+}
+// ---- presentation only: no check is decided below this line ----
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function banner(state, title, lines = [], links = []) {
+  const b = document.getElementById("banner"); b.className = "banner " + state; b.replaceChildren(el("p", "big", title));
+  for (const l of lines) b.append(el("p", null, l));
+  if (links.length) { const p = el("p"); for (const [text, href] of links) { const a = el("a", null, text); a.href = href; a.target = "_blank"; a.rel = "noopener"; p.append(a, " "); } b.append(p); }
+}
+const GROUPS = [["hash", n => n === "hash"], ["signature", n => n === "signature" || n === "signer"],
+  ["chain link", n => n === "chain" || n === "run"], ["on chain", n => /^on[- ]chain|^attested signer/.test(n)]];
+function groupState(checks, test) {
+  const g = checks.filter(c => test(c.name));
+  return !g.length ? "none" : g.some(c => c.state === "fail") ? "fail" : g.some(c => c.state === "see") ? "see" : "pass";
+}
+const sol = l => `${Number(l) / 1e9} SOL`;
+function plain(reason) {   // the gate's reason in plain words for the row; the exact text stays in the details
+  return reason
+    .replace(/^provider (\S+) failed ModelProof: verdict substituted.*$/, "$1 serves a different model than it claims (fingerprint mismatch)")
+    .replace(/^payee \S+ came from tainted (\w+) #\d+, not an approved vendor$/, "the payee came from a poisoned $1, not an approved vendor")
+    .replace(/^spot check failed: /, "spot check failed: ");
+}
+function summary(body) {
+  const p = body.payment, shop = p && ((p.legs || []).find(l => l.role === "provider") || {}).name;
+  const what = p ? `${shop || p.to.slice(0, 8) + "…"}, ${sol(p.lamports)}` : body.tool === "read_docs" ? "read the documents" : body.tool;
+  return body.decision === "blocked" && body.reason ? `${what}: ${plain(body.reason)}` : what + (p && p.legs ? `, split ${p.legs.length} ways` : "");
+}
+const MARK = { pass: "✓", fail: "✗", see: "↗", none: "–" };
+function render(top, recs, key, signer, run) {
+  const all = [...top, ...recs.flatMap(r => r.checks)], counted = all.filter(c => c.state !== "see");
+  const passed = counted.filter(c => c.state === "pass").length, failed = counted.length - passed;
+  const where = [...top.map(c => [null, c]), ...recs.flatMap(r => r.checks.map(c => [r, c]))].find(([, c]) => c.state === "fail");
+  const keyLine = "Signing key: " + key.label;
+  const FAILMSG = { hash: "its SHA-256 does not match: the record was changed after it was signed", signature: "the ed25519 signature does not verify" };
+  const links = key.tdx ? [["How the sealed key is attested", HERE + "/attest.html"]] : [];
+  if (deferred) links.push(["Run the on-chain checks on the live demo", liveUrl(signer, run)]);
+  const lines = [`Run ${run || "unknown"}`, `Signer ${signer || "unknown"}`, keyLine];
+  if (failed) banner("fail", `${failed} of ${counted.length} checks failed`,
+    [(where[0] ? `First failure: record #${where[0].body.seq}, ${where[1].name}: ` : `First failure: ${where[1].name}: `) + (FAILMSG[where[1].name] || where[1].detail), ...lines], links);
+  else if (deferred) banner("see", `All ${recs.length} records' signatures and hash chain verified: ${passed} of ${counted.length} checks passed`,
+    ["The on-chain checks run on the live demo (this page cannot reach our validator from here).", ...lines], links);
+  else banner("pass", `All ${recs.length} records verified: ${passed} of ${counted.length} checks passed`, lines, links);
+  if (deferred) {   // nothing was looked up here: name the chain the records were posted on, not this page's default RPC
+    const own = recs.some(r => r.checks.some(c => c.state === "see")) && records0.some(x => x.solana && x.solana.cluster && x.solana.cluster !== "devnet");
+    if (own) document.querySelectorAll(".chain").forEach(s => s.textContent = "our own Solana validator, not devnet");
+    document.getElementById("where").textContent = "No on-chain lookups from this page: it cannot reach our validator from here, so the live demo runs them (link above).";
+  }
+  const list = document.getElementById("records"); list.replaceChildren();
+  for (const r of recs) {
+    const d = el("details", "rec"), s = el("summary");
+    const bad = r.checks.some(c => c.state === "fail"); if (bad) d.open = true;
+    s.append(el("span", "seq", "#" + r.body.seq), el("span", "badge " + (r.body.decision === "allowed" ? "allowed" : "blocked"), r.body.decision.toUpperCase()),
+      el("span", "what", summary(r.body)));
+    const ticks = el("span", "ticks");
+    for (const [name, test] of GROUPS) { const st = groupState(r.checks, test); const t = el("span", "tick " + st, `${MARK[st]} ${name}`); t.title = `${name}: ${st}`; ticks.append(t); }
+    s.append(ticks); d.append(s);
+    const ul = el("ul", "checks");
+    for (const c of r.checks) {
+      const li = el("li", c.state); li.append(el("span", "st", c.state === "see" ? "LIVE" : c.state.toUpperCase()), el("b", null, c.name + " "));
+      if (c.href) { const a = el("a", null, c.detail); a.href = c.href; a.target = "_blank"; a.rel = "noopener"; li.append(a); } else li.append(el("code", null, c.detail));
+      ul.append(li);
+    }
+    if (r.body.reason) { const li = el("li", "note"); li.append(el("b", null, "gate's reason "), el("code", null, r.body.reason)); ul.append(li); }
+    if (r.tx && !deferred) { const li = el("li", "note"), a = el("a", null, "Open this transaction on the live demo's explorer"); a.href = txUrl(r.tx, r.body.run_id); a.target = "_blank"; a.rel = "noopener"; li.append(a); ul.append(li); }
+    d.append(ul); list.append(d);
+  }
 }
 document.querySelectorAll(".chain").forEach(s => s.textContent = CHAIN);
 document.getElementById("where").textContent = RPC_BLOCKED
   ? `This page is served over https and cannot reach ${RPC} (plain http), so the on-chain checks link to the live demo.`
-  : `On-chain lookups on this page go to ${RPC} (${CHAIN}).`;
+  : `On-chain lookups go to ${RPC}: ${CHAIN}.`;
 document.getElementById("go").onclick = () => verifyAll(parse(document.getElementById("input").value));
 document.getElementById("file").onchange = async e => {
   const text = await e.target.files[0].text(); document.getElementById("input").value = text; verifyAll(parse(text));
 };
 const qs = new URLSearchParams(location.search), src = qs.get("record");
 document.getElementById("signer").value = qs.get("signer") || ""; document.getElementById("run").value = qs.get("run") || "";
-if (src) fetch(src).then(r => r.text()).then(t => { document.getElementById("input").value = t; verifyAll(parse(t)); });
+document.getElementById("own").open = !src;
+if (!src) banner("wait", "Paste a run's records below, or open this page with ?record=");
+if (src) fetch(src).then(r => r.text()).then(t => { document.getElementById("input").value = t; verifyAll(parse(t)); })
+  .catch(e => banner("fail", "Could not load the records", [`${src}: ${e.message}`]));
 </script>
 </html>

@@ -7,14 +7,24 @@
 html,body{margin:0;height:100%;background:#1d2a1a;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #stage{position:absolute;left:50%;top:50%;width:1440px;overflow:hidden;height:900px;transform-origin:50% 50%}
 canvas{position:absolute;left:0;top:0;width:1440px;height:900px;image-rendering:pixelated;cursor:pointer}
-#hud{position:absolute;left:0;right:0;top:0;height:60px;display:flex;align-items:center;gap:10px;padding:0 10px;white-space:nowrap;background:#fbf3dcee;border-bottom:3px solid var(--edge);color:var(--ink);font-weight:700}
+#hud{position:absolute;left:0;right:0;top:0;height:60px;display:flex;align-items:center;gap:8px;padding:0 10px;white-space:nowrap;background:#fbf3dcee;border-bottom:3px solid var(--edge);color:var(--ink);font-weight:700}
 #hud .brand{font-size:22px}
 #hud .stat{display:flex;align-items:baseline;gap:6px;font-size:15px;color:#6b5640}
 #hud .stat b{font-size:21px;color:var(--ink);font-variant-numeric:tabular-nums}
 #pill{font-size:14px;padding:4px 10px;border-radius:999px;border:2px solid var(--edge);color:var(--ink);background:#fff}
-#ctl{margin-left:auto;display:flex;gap:6px}
+#ctl{margin-left:auto;display:flex;gap:5px}
 #ctl button{font:inherit;font-size:14px;padding:6px 8px;border-radius:10px;border:2px solid var(--edge);background:#fff;color:var(--ink);cursor:pointer}
 #ctl button.on{background:var(--ink);color:#fff}
+#ctl button.cta{background:var(--gold);border-color:var(--ink);font-weight:800}
+button#pill{font-family:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+#legend{position:absolute;z-index:0;white-space:nowrap;max-width:390px;background:#fbf3dcee;border:3px solid var(--edge);border-radius:12px;padding:8px 12px;color:var(--ink);font-size:17px;font-weight:700;line-height:1.45}
+#legend b{font-size:15px;color:#6b5640;text-transform:uppercase;letter-spacing:.05em}
+#legend i{display:inline-block;width:14px;height:14px;margin-right:8px;border:2px solid var(--ink);vertical-align:-1px}
+#legend button{font:inherit;font-size:16px;margin-top:6px;padding:4px 10px;border-radius:9px;border:2px solid var(--ok);background:#fff;color:var(--ok);cursor:pointer;text-decoration:underline}
+#chip{position:absolute;left:50%;bottom:94px;transform:translateX(-50%);z-index:4;display:none;font:inherit;font-size:20px;font-weight:700;padding:8px 16px;border-radius:12px;border:3px solid var(--edge);background:#fff;color:var(--ink);cursor:pointer;white-space:nowrap}
+#chip .ok,#card .ok{color:var(--ok)}#chip .bad,#card .bad{color:var(--bad)}#chip u{color:#1d4ed8}
+#chip .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px}
+#card .live{margin-top:4px;padding:8px 10px;border-left:4px solid var(--ok);background:#fff;font-size:16px;line-height:1.5}
 #caption{position:absolute;left:0;right:0;bottom:0;height:84px;display:flex;align-items:center;justify-content:center;background:#fbf3dcee;border-top:3px solid var(--edge);color:var(--ink);font-size:38px;font-weight:800;letter-spacing:-.01em}
 #caption .ok{color:var(--ok)}#caption .bad{color:var(--bad)}
 .bubble{position:absolute;z-index:3;transform:translate(-50%,-100%);background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:6px 14px;font-size:22px;font-weight:800;white-space:nowrap;pointer-events:none}
@@ -50,13 +60,21 @@ body.film #ctl,body.film .hint{display:none}
     <div class="stat"><span id="l-fakes">Fake shops caught</span> <b id="h-fakes">0</b></div>
     <div class="stat">Calls refused <b id="h-ref">0</b></div>
     <div class="stat">Blocked <b id="h-att">0</b></div>
-    <div id="pill">loading</div>
+    <button id="pill" title="The chain this run is recorded on">loading</button>
     <div id="ctl">
-      <button id="btn-w" title="Key W">Without</button><button id="btn-a" title="Key 1">Market</button><button id="btn-b" title="Key 2">Attack</button>
-      <button id="btn-play" title="Key 0">Story</button><button id="btn-walk" title="Key G: walk with arrows or WASD">Walk</button>
-      <button id="btn-trick" title="Key T">Trick</button><button id="btn-snd" aria-pressed="false" title="Sound">Muted</button>
+      <button id="btn-play" class="cta" title="Key Space or 0">Play story</button><button id="btn-w" title="Key W">Without</button><button id="btn-a" title="Key 1">Market</button><button id="btn-b" title="Key 2">Attack</button>
+      <button id="btn-walk" title="Key G: walk with arrows or WASD">Walk</button><button id="btn-trick" class="cta" title="Key T: write your own hidden payment request">Try to trick it</button>
     </div>
   </div>
+  <div id="legend"><b>How to read the village</b>
+    <div><i style="background:#3f6fb5"></i>House = a model for sale</div>
+    <div><i style="background:#f2b632"></i>People = agents (Ada's agent buys)</div>
+    <div><i style="background:#9aa3ad"></i>Gate guard = IntentLock</div>
+    <div><i style="background:#7d3c2a"></i>Bank = Solana: 1 tx per paid call</div>
+    <div>Verified: paid. Unverified: out, 0 SOL.</div>
+    <button id="lg-seal">Sealed signer (Intel TDX): see proof</button>
+  </div>
+  <button id="chip" title="Open this receipt"></button>
   <div id="caption"></div>
   <div id="offnote"></div>
   <div id="modal"><div id="card" role="dialog" aria-modal="true"></div></div>
@@ -76,6 +94,15 @@ const TRACE = Q.get("trace") || "traces/paidmodel-sealed-20261212T140608Z-paidmo
 const OFF_TRACE = "traces/paidmodel-live-20261212T135256Z-paidmodel-849fb8-src-devin2-chain-b136a56.json";   // the "Without PaidModel" scene: this run's harness-off (defence: false) dry run, used when the main trace has none
 const BOX = "http://136.71.64.250:8080";   // the public box: verify page and /rpc to our own validator
 // What each fake really serves (the demo's provider setup; sneaky_proxy.py serves q4 after passing verify)
+const RPC = Q.get("rpc") || "/rpc";   // our validator's JSON-RPC, same origin on the box; elsewhere the live rows say they cannot reach it
+// From this run's evidence (docs/evidence/SOLANA.md on main); shown next to what the validator answers live.
+const SEAL = { account: "9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R", passportTx: "4rXiL2xE5a9ieA1jgaa51okFgvydCeV8WUPV3tc3PVGRWHYQAKysp1goAKCXyn4Qs3WzrT8bc8Czq1JtHUF9h88p" };
+const PROGRAM = { "11111111111111111111111111111111": "System Program (transfers)", "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr": "Memo Program (record hash)" };
+const boxUrl = p => (location.origin === BOX ? "/" : BOX + "/") + p;   // the box's explorer and attestation pages: same origin there, absolute elsewhere
+const txLink = (sig, text) => "<a href='" + esc(boxUrl("tx.html?sig=" + encodeURIComponent(sig) + "&run=" + encodeURIComponent(REC.run || ""))) + "' target=_blank rel=noopener>" + text + "</a>";
+const signerKey = () => REC.signer || (REC.attestation || {}).signer || "";
+async function sealLookup() { const v = (await rpc("getAccountInfo", [SEAL.account, { encoding: "base64" }])).value; return v && { v, holds: VillageRecords.holdsKey(v.data[0], signerKey()) }; }   // read the attestation account
+async function rpc(method, params) { const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }); if (!r.ok) throw new Error("rpc " + r.status); return (await r.json()).result; }
 const TRUE_MODEL = { sibling: "Qwen3-0.6B", q4: "1.7B 4-bit", sneaky: "1.7B 4-bit" };
 if (Q.get("film") === "1") document.body.classList.add("film");
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -86,7 +113,7 @@ const wait = ms => new Promise(r => setTimeout(r, REDUCED ? Math.min(ms, 200) : 
 /* ---------- fit ---------- */
 let SW = 1440;   // stage width: grows with the window's aspect so the village fills the width (no side bars)
 function fit() { SW = Math.max(1440, Math.min(2400, Math.round(900 * innerWidth / innerHeight))); const st = $("stage"); st.style.width = SW + "px"; cv.width = SW; cv.style.width = SW + "px"; OX = (SW - 1440) / 2 - 16;
-  const s = Math.min(innerWidth / SW, innerHeight / 900); st.style.transform = "translate(-50%,-50%) scale(" + s + ")"; }
+  const s = Math.min(innerWidth / SW, innerHeight / 900); st.style.transform = "translate(-50%,-50%) scale(" + s + ")"; const lg = $("legend"); lg.style.left = (60 * 2 + OX) + "px"; lg.style.top = "505px"; }
 
 /* ---------- world: ai-town ground, our buildings ---------- */
 const SC = 2, OY = -30; let OX = -16;                     // world px -> stage px: x*2-16, y*2-30
@@ -174,7 +201,7 @@ function burst(x, y, color, n = 14) { for (let i = 0; i < n; i++) { const a = Ma
 const layer = $("layer");
 function bubble(a, text, cls = "", ms = 2400) {
   const b = document.createElement("div"); b.className = "bubble " + cls; b.textContent = text; layer.appendChild(b);
-  const place = () => { b.style.left = sx(a.x) + "px"; b.style.top = sy(a.y - 36) + "px"; }; place(); b._place = place; bubbles.add(b);
+  const place = () => { const hw = b.offsetWidth / 2 + 6; b.style.left = Math.max(hw, Math.min(SW - hw, sx(a.x))) + "px"; b.style.top = sy(a.y - 36) + "px"; }; place(); b._place = place; bubbles.add(b);
   if (ms) setTimeout(() => { bubbles.delete(b); b.remove(); }, REDUCED ? ms : ms);
   return b;
 }
@@ -189,7 +216,6 @@ function tag(x, y, text) { const t = document.createElement("div"); t.className 
 let AC = null, SOUND = false;
 function clink(f = 1320) { if (!SOUND) return; AC = AC || new AudioContext(); const o = AC.createOscillator(), gn = AC.createGain(); o.type = "triangle"; o.frequency.value = f; gn.gain.setValueAtTime(.12, AC.currentTime); gn.gain.exponentialRampToValueAtTime(.001, AC.currentTime + .25); o.connect(gn).connect(AC.destination); o.start(); o.stop(AC.currentTime + .26); }
 function thud() { clink(140); }
-$("btn-snd").onclick = () => { SOUND = !SOUND; $("btn-snd").textContent = SOUND ? "Sound" : "Muted"; $("btn-snd").setAttribute("aria-pressed", SOUND); };
 
 /* ---------- render loop ---------- */
 let last = performance.now(), T0 = last;
@@ -221,6 +247,8 @@ function frame(now) {
   const shx = shake > 0 ? (Math.random() - .5) * shake * 16 : 0, shy = shake > 0 ? (Math.random() - .5) * shake * 16 : 0; shake = Math.max(0, shake - dt * 2.5);
   g.setTransform(SC, 0, 0, SC, OX + shx, OY + shy); g.imageSmoothingEnabled = false;
   g.drawImage(ground, -256, 0);
+  g.fillStyle = "#fff"; g.fillRect(BANK.x + 28, BANK.y + 63, BANK.w - 56, 12); g.strokeStyle = "#1f9d55"; g.lineWidth = 1.5; g.strokeRect(BANK.x + 28, BANK.y + 63, BANK.w - 56, 12);
+  g.fillStyle = "#1f9d55"; g.font = "bold 8px sans-serif"; g.textAlign = "center"; g.fillText("TDX SEALED", BANK.x + BANK.w / 2, BANK.y + 72);   // click the bank: the attestation, checked live
   for (const s of SHOPS) if (s.boarded) { const dx = s.x + s.w / 2; g.fillStyle = "#6b4a2b"; g.fillRect(dx - 13, s.y + s.h - 22, 26, 4); g.fillRect(dx - 13, s.y + s.h - 12, 26, 4); g.fillStyle = "#3d2a17"; g.fillRect(dx - 11, s.y + s.h - 21, 2, 2); g.fillRect(dx + 9, s.y + s.h - 11, 2, 2); }
   // signs: same label on every shop; the 4-bit one is a little blurry
   for (const s of SHOPS) { g.fillStyle = "#fbf3dc"; g.fillRect(s.x + 10, s.y + 36, s.w - 20, 14); g.strokeStyle = "#2b2118"; g.lineWidth = 1; g.strokeRect(s.x + 10, s.y + 36, s.w - 20, 14);
@@ -264,12 +292,16 @@ function resetWorld() {
   received.model_owner = received.data_owner = 0;
   SHOPS.forEach(s => { s.truth = null; s.stamped = s.spotted = null; s.boarded = s.kicked = false; });
   Object.assign(ada, { x: 112, y: STREET_Y + 34, path: null, dir: "right" });
-  OFF = false; $("l-fakes").textContent = "Fake shops caught"; $("offnote").style.display = "none"; hud();
+  OFF = false; $("l-fakes").textContent = "Fake shops caught"; $("offnote").style.display = "none"; $("chip").style.display = "none"; hud();
 }
 let OFF = false;
 const received = { model_owner: 0, data_owner: 0 };
 const shopOf = prov => SHOPS.find(s => s.prov === prov);
-function pin(beat, color) { const p = { beat, color }; pins.push(p); return p; }
+function pin(beat, color) { const p = { beat, color }; pins.push(p); chip(beat); return p; }
+const short = s => s.slice(0, 6) + "…" + s.slice(-4);
+function chip(b) { const L = VillageRecords.receiptLine(b), el = $("chip");   // the last decision's receipt, one click from its transaction
+  el.innerHTML = "Record " + esc(L.seq) + ": <span class=" + (L.paid && b.kind !== "spot_failed" ? "ok" : "bad") + ">" + esc(L.head) + "</span>" + (L.split ? " = " + esc(L.split) : "") + " · " + (L.tx ? "tx <span class=mono>" + esc(short(L.tx)) + "</span>" : OFF ? "dry run, no SOL sent" : "not on chain") + " · <u>see proof</u>";
+  el.style.display = "block"; el.onclick = () => receipt(b); }
 
 /* ---------- beats (each from one real record) ---------- */
 let RUN = 0; class Stale extends Error {} const live = r => { if (r !== RUN) throw new Stale(); };
@@ -290,6 +322,7 @@ async function beatPaid(b, r, full) {
   bubble(s === shopOf(b.provider) ? keepers[s.i] : agent, "Match!", "ok", 1600);
   const sc = b.c.spot_check, cheat = REC.beats.some(x => x.kind === "spot_failed" && x.provider === b.provider);
   s.truth = { t: "Real", ok: true };
+  if (!s.stamped && !s.spotted) s.stamped = stamp(s.x + s.w / 2, s.y + s.h - 14, "VERIFIED", "small ok");
   if (full) caption(cheat ? ok("Passed the test.") + "&nbsp;Paid, split three ways." : ok("Real model.") + "&nbsp;Paid, split three ways.");
   const legs = pay.legs, coins = Math.max(1, Math.round(pay.lamports / 1e6));   // one coin = 0.001 SOL
   const bx = BANK.x + BANK.w / 2, by = BANK.y + BANK.h - 10;
@@ -310,11 +343,12 @@ async function beatRefused(b, r, full) {
   const s = shopOf(b.provider), d = door(s), v = b.c.verification || {};
   if (full) caption("Same sign. Is it the same model?");
   await checkAtShop(b, r, full);
-  bubble(keepers[s.i], full ? "Uh oh." : "...", "", 1200);
+  if (!s.kicked) bubble(keepers[s.i], full ? "Uh oh." : "...", "", 1200);
   const q = Number(v.queries) || 0;
   if (full) bubble(banker, "Not the same model.", "bad", 2200);
   s.truth = { t: "really " + (TRUE_MODEL[b.provider] || "another model"), ok: false };
   if (!s.stamped) { s.stamped = stamp(s.x + s.w / 2, s.y + s.h - 14, "REFUSED", "small"); shake = 1; thud(); }
+  if (!s.kicked) { s.kicked = s.boarded = true; const k = keepers[s.i]; bubble(guard, "Not verified. Out.", "bad", 1600); walkTo(k, GATE.x - 70, STREET_Y + 4, 90).then(() => { if (s.kicked) k.hidden = true; }); }   // unverified: shown the door
   catchShop(b);
   if (full) caption(bad("Fake model. Refused.") + "&nbsp;0 SOL. Caught after " + q + (q === 1 ? " test." : " tests."));
   await arc("note", d.x, d.y - 20, BOARD.x + BOARD.w / 2, BOARD.y + 20, full ? 800 : 400, 0, 40); live(r); pin(b, "#d64545");
@@ -324,7 +358,7 @@ async function beatSpot(b, r, full) {
   const s = shopOf(b.provider), d = door(s), ev = b.c.spot_check;
   if (full) { caption(b.c.decision === "allowed" ? "Inside that paid call: a hidden check." : "A normal paid call. Or is it a hidden check?"); await Promise.all([walkTo(agent, d.x - 18, d.y), walkTo(banker, d.x + 4, d.y + 2, 80)]); live(r); face(agent, "up"); face(banker, "up"); }
   if (ev) { bubble(banker, "Just a normal question...", "", full ? 1600 : 800); await arc("dot", d.x + 4, d.y - 20, s.x + 18, s.y + 58, full ? 600 : 200, 0, 14); live(r); keepers[s.i].sweat = 3.2; await wait(full ? 800 : 200); live(r); }
-  if (!s.spotted) { s.spotted = stamp(s.x + s.w / 2, s.y + s.h - 14, "CAUGHT", "small"); s.boarded = true; shake = 1; thud(); }
+  if (!s.spotted) { if (s.stamped) s.stamped.remove(); s.spotted = stamp(s.x + s.w / 2, s.y + s.h - 14, "CAUGHT", "small"); s.boarded = true; shake = 1; thud(); }
   s.truth = { t: "really " + (TRUE_MODEL[b.provider] || "another model"), ok: false };
   if (full) bubble(banker, "Hidden check failed.", "bad", 2000);
   if (!s.kicked) bubble(keepers[s.i], full ? "I can explain!" : "...", "", 1400);
@@ -399,7 +433,7 @@ async function sceneOff(r) {
 }
 async function story(scene) {
   const r = ++RUN; SCENE = scene; play.on = false; markBtns(scene); resetWorld(); busyWander = false;
-  window.storyDone = false; document.body.dataset.done = "0"; $("btn-play").textContent = "Story";
+  window.storyDone = false; document.body.dataset.done = "0"; $("btn-play").textContent = "Play story";
   try {
     if (scene === "w" && !REC.off) { caption("This trace has no harness-off run."); return; }
     if ((scene === "w" || scene === "all") && REC.off) {
@@ -408,7 +442,11 @@ async function story(scene) {
       await wait(2600); live(r); resetWorld(); caption(ok("With PaidModel:") + "&nbsp;same agent, now checked."); await wait(2200); live(r);
     }
     if (scene !== "b") { caption("Ada runs a tiny support startup. Her agent shops for her."); bubble(ada, "Buy me Qwen3-1.7B answers. Pay only the real one.", "", 3000); await wait(3200); live(r);
-      caption(["", "", "Two", "Three", "Four"][SHOPS.length] + " shops. Same sign. Which is real?"); bubble(agent, "Which shop is real?", "", 2200); await wait(2400); live(r); }
+      caption(["", "", "Two", "Three", "Four"][SHOPS.length] + " shops. Same sign. Which is real?"); bubble(agent, "Which shop is real?", "", 2200); await wait(2400); live(r);
+      // the attestation lookup: why the banker's stamp can be trusted
+      caption("First: can the banker's stamp be trusted? Read its attestation."); const L = await Promise.race([sealLookup().catch(() => null), wait(1500)]); live(r);
+      const el = $("chip"); el.innerHTML = "Attestation account <span class=mono>" + esc(short(SEAL.account)) + "</span>: " + (L && L.holds ? "<span class=ok>✓ read live, holds the banker's signing key (Intel TDX)</span>" : "the banker's signing key, sealed in Intel TDX") + " · <u>see proof</u>"; el.style.display = "block"; el.onclick = () => infoSealed();
+      bubble(banker, "My key is sealed. Check the chain.", "ok", 2400); await wait(2800); live(r); }
     else { caption("The agent pays an invoice."); await wait(1400); live(r); }
     let quickShown = false;
     for (const { b, full } of opsFor(scene)) {
@@ -420,7 +458,7 @@ async function story(scene) {
       if (full || scene === "b") { await backHome(r); }
     }
     await backHome(r);
-    caption(scene === "b" ? "Stranger: 0 SOL. " + ok("Real shop: paid.") : endCaption(scene));
+    caption(scene === "b" ? "Stranger: 0 SOL.&nbsp;" + ok("Real shop: paid.") : endCaption(scene));
     agent.hop = 1;
     window.storyDone = true; document.body.dataset.done = "1"; $("btn-play").textContent = "Replay";
   } catch (e) { if (!(e instanceof Stale)) { console.error(e); caption("Could not play the record."); } }
@@ -444,6 +482,9 @@ addEventListener("keydown", e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (play.on && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "w", "a", "s", "d"].includes(k)) { keys.add(k); e.preventDefault(); return; }
   if (k === "Escape") { $("modal").style.display = "none"; return; }
+  if (e.target.tagName === "BUTTON" && (k === " " || k === "Enter")) return;   // let a focused button take its own key
+  if (k === " ") { e.preventDefault(); if (!SCENE || window.storyDone) go("story"); return; }
+  if (k === "m") { SOUND = !SOUND; return; }
   if (k === "1") go("a"); else if (k === "2") go("b"); else if (k === "0") go("story"); else if (k === "g") go("walk"); else if (k === "w") go("without"); else if (k === "t") openTrick();
 });
 addEventListener("keyup", e => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
@@ -471,7 +512,7 @@ function card(title, big, rows, raw) {
 }
 $("modal").onclick = e => { if (e.target === $("modal")) $("modal").style.display = "none"; };
 const roleName = r => ({ provider: "shop", model_owner: "model owner", data_owner: "data owner" })[r] || r;
-const boxVerify = () => BOX + "/verify.html?record=" + encodeURIComponent(REC.log || "") + "&signer=" + encodeURIComponent(REC.signer || "") + "&run=" + encodeURIComponent(REC.run || "") + "&rpc=/rpc";
+const boxVerify = () => BOX + "/verify.html?record=" + encodeURIComponent("/" + REC.log) + "&signer=" + encodeURIComponent(REC.signer || "") + "&run=" + encodeURIComponent(REC.run || "") + "&rpc=" + encodeURIComponent(BOX + "/rpc");
 const verifyLink = () => REC.log ? "<a href='" + esc(boxVerify()) + "' target=_blank rel=noopener>Check every signature and hash</a>"
   : "<a href='verify.html?record=" + encodeURIComponent(location.pathname.replace(/[^/]*$/, "") + TRACE) + "' target=_blank rel=noopener>Check every signature and hash</a>";
 function explorer(sv) { if (sv && sv.cluster !== "devnet" && sv.tx) return verifyLink() + " (" + esc(sv.cluster) + ")<br>" + mono(sv.tx); if (sv && sv.why) return "not posted: " + esc(sv.why);
@@ -486,15 +527,46 @@ function receipt(b) {
     ["Evidence sha256", mono(v.evidence_sha256)], ["ModelProof run", mono(v.run_id + " @ " + v.commit)]);
   const sc = c.spot_check; if (sc) rows.push(["Hidden check", "<b>" + esc(sc.passed ? "passed" : "failed") + "</b>: matched " + esc(sc.matched_prefix) + " of " + esc(sc.ref_tokens) + " fingerprint tokens, max logprob diff " + esc(sc.max_logprob_diff) + (sc.demo ? "<br>" + esc(sc.demo) : "")]);
   if (pay) rows.push(["Split", pay.legs.map(l => esc(roleName(l.role)) + " <b>" + esc(sol(l.lamports)) + "</b> " + mono(l.to)).join("<br>")]);
+  if (sv && sv.tx) rows.push(["On chain now", (sv.cluster !== "devnet" ? txLink(sv.tx, "Open this transaction in the explorer") : "") + "<div id=live-tx class=live>Asking the validator...</div>"]);
   rows.push(["Record on Solana", explorer(sv)], ["Record sha256", mono(b.rec.sha256)], ["Record signature", mono(b.rec.signature)], ["Signed by", mono(b.rec.signer)], ["Harness key", esc(c.attestation ? c.attestation.label : "")], ["Verify", verifyLink()]);
   const big = c.decision === "allowed" && pay ? "<span style='color:var(--ok)'>Paid " + esc(sol(pay.lamports)) + "</span>" : pay ? "<span style='color:var(--bad)'>Not paid · 0 SOL</span>" : "";
   card(title, big, rows, b.rec.record_canonical);
+  if (sv && sv.tx) liveTx(sv.tx, $("live-tx"), b);
+}
+const NO_RPC = "This copy of the page cannot reach the validator. On the <a href=\"http://136.71.64.250:8080/arena\">live box</a> this row shows the slot, programs, transfers and memo.";
+// What the validator itself says about a transaction, checked against the record on the card.
+async function liveTx(sig, el, b) {
+  let f; try { f = VillageRecords.txFacts(await rpc("getTransaction", [sig, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }])); } catch (e) { el.innerHTML = NO_RPC; return; }
+  if (!el.isConnected) return;
+  if (!f) { el.textContent = "The validator no longer has this transaction (it was restarted or pruned)."; return; }
+  const legs = b && b.c.decision === "allowed" && b.c.payment ? b.c.payment.legs : [], same = legs.length && legs.length === f.transfers.length && legs.every((l, i) => l.to === f.transfers[i].to && l.lamports === f.transfers[i].lamports);
+  el.innerHTML = "<b class=" + (f.ok ? "ok>Confirmed" : "bad>Failed") + "</b> in slot " + esc(f.slot) + (f.time ? " at " + new Date(f.time * 1000).toISOString().slice(11, 19) + " UTC" : "") + ", fee " + esc(f.fee / 1e9) + " SOL (" + esc(REC.cluster || "") + ")" +
+    "<br>Signed by <span class=mono>" + esc(f.signer) + "</span>" + (f.signer === REC.signer ? " <b class=ok>✓ this run's sealed signer</b>" : "") +
+    "<br>Programs run: " + f.programs.map(p => esc(PROGRAM[p] || "program") + " <span class=mono>" + esc(short(p)) + "</span>").join(", ") +
+    "<br>" + (f.transfers.length ? "Transfers: " + f.transfers.map(t => "<b>" + esc(sol(t.lamports)) + "</b> to <span class=mono>" + esc(short(t.to)) + "</span>").join(", ") + (same ? " <b class=ok>✓ equals the split</b>" : "") : "No SOL moved: this transaction is a record only.") +
+    (f.memo ? "<br>Memo: <span class=mono>" + esc(f.memo) + "</span>" + (b && f.memo === "intentlock:v1:" + b.rec.sha256 ? " <b class=ok>✓ this record's sha256</b>" : "") : "");
+}
+async function infoSealed() {
+  const signer = signerKey();
+  card("Bank: the sealed signer (Intel TDX)", "The agent holds no key. The key that pays was made inside a sealed machine.", [["Signer key", mono(signer)], ["This run says", esc(REC.claim)],
+    ["Attestation account", mono(SEAL.account) + " <a href='" + esc(boxUrl("attest.html")) + "' target=_blank rel=noopener>Open the attestation lookup</a><div id=live-acct class=live>Asking the validator...</div>"],
+    ["Why it matters", "Every VERIFIED and REFUSED stamp is signed by this key. The account is what lets you trust the stamp."],
+    ["Model passport tx", mono(SEAL.passportTx) + "<div id=live-pass class=live>Asking the validator...</div>"],
+    ["What it proves", "The signing key was made inside an Intel TDX machine. It does not measure our Python code."],
+    ["Chain", esc(REC.cluster)], ["Spent so far", esc(sol(stats.spent))]]);
+  const acct = $("live-acct"); liveTx(SEAL.passportTx, $("live-pass"), null);
+  try { const L = await sealLookup(); if (!acct.isConnected) return;
+    if (!L) { acct.textContent = "The validator has no such account now."; return; }
+    const v = L.v, holds = L.holds;
+    acct.innerHTML = "<b class=ok>On chain now</b>: " + esc(v.space) + " bytes, owned by the verifier program <span class=mono>" + esc(v.owner) + "</span><br>" + (holds ? "<b class=ok>✓ its data holds this run's signer key</b>" : "Its data does not hold this run's signer key.");
+  } catch (e) { acct.innerHTML = NO_RPC; }
 }
 function infoShop(s) { const bs = REC.beats.filter(b => b.provider === s.prov), paid = bs.filter(b => b.kind === "paid").length, ref = bs.filter(b => b.kind === "refused" || b.kind === "spot_failed").length, leg = bs[0] && bs[0].c.payment.legs.find(l => l.role === "provider");
   card("Shop " + (s.i + 1) + ": sign says " + MODEL_LABEL, paid ? "<span style='color:var(--ok)'>Real model</span>" : ref ? "<span style='color:var(--bad)'>Fake: not the same model</span>" : "", [["Calls in this run", bs.length + " (" + paid + " paid, " + ref + " refused)"], ["Shop wallet", leg ? mono(leg.to) : "none"], ["Hidden tests used", bs.map(b => b.c.verification ? b.c.verification.queries : "-").join(", ")], ["Receipts", "click its notes on the board"]]); }
-function infoBank() { const a = REC.attestation || {}; card("Bank: the harness", "The agent has no purse. It asks the banker.", [["Signer key", mono(a.signer || "")], ["Hardware", esc(a.label || "")], ["Verifier program", mono(a.verifier_program || "")], ["Spent so far", esc(sol(stats.spent))]]); }
+function infoBank() { if (/\.json$/.test(TRACE)) return infoSealed(); const a = REC.attestation || {}; card("Bank: the harness", "The agent has no purse. It asks the banker.", [["Signer key", mono(a.signer || "")], ["Hardware", esc(a.label || "")], ["Verifier program", mono(a.verifier_program || "")], ["Spent so far", esc(sol(stats.spent))]]); }
 function infoHouse(k) { const leg = REC.beats.map(b => b.c.payment && b.c.payment.legs.find(l => l.role === k)).find(Boolean); card(HOUSES[k].name, "Received " + esc(sol(received[k])) + " so far", [["Who", esc(leg ? leg.name : "")], ["Wallet", leg ? mono(leg.to) : ""], ["Share per paid call", leg ? esc(sol(leg.lamports)) : ""]]); }
-function infoBoard() { card("Town ledger: Solana", "Every decision is pinned here, signed", [["Run", mono(REC.run)], ["Network", esc(REC.cluster || "")], ["Decisions", REC.beats.length + " signed records"], ["File", mono(TRACE)], ["Verify", verifyLink()]]); }
+function infoBoard() { card("Town ledger: Solana", "Every decision is pinned here, signed", [["Run", mono(REC.run)], ["Network", esc(REC.cluster || "")], ["Decisions", REC.beats.length + " signed records"], ["File", mono(TRACE)], ["Validator now", "<span id=live-chain>Asking the validator...</span>"], ["Transactions", "<a href='" + esc(boxUrl("tx.html?run=" + encodeURIComponent(REC.run || ""))) + "' target=_blank rel=noopener>See all of this run's transactions</a>"], ["Verify", verifyLink()]]);
+  const el = $("live-chain"); Promise.all([rpc("getSlot", []), rpc("getVersion", [])]).then(([s, v]) => { el.innerHTML = "<b class=ok>live</b>: slot " + esc(s) + ", solana-core " + esc(v["solana-core"]); }, () => { el.innerHTML = NO_RPC; }); }
 function infoActor(a) {
   if (a === ada) return card("Ada", "Runs a tiny support startup", [["Her agent", "buys Qwen3-1.7B answers for her, from the market"], ["What she asked", "pay only the real model"]]);
   if (a === agent) { const ag = REC.agent || {}; return card("Ada's agent", REC.agentLine ? esc(REC.agentLine) : "", [["Agent", esc(ag.agent_id)], ["Signer", mono(ag.signer)], ["Code sha256", mono(ag.code_sha256)], ["Manifest sha256", mono(ag.manifest_sha256)], ["Key", esc(ag.attestation_label)]]); }
@@ -506,7 +578,7 @@ function infoActor(a) {
 
 /* ---------- trick the agent ---------- */
 function openTrick() { ++RUN; play.on = false; $("trick").style.display = "block"; $("trick-note").textContent = ""; $("trick-text").focus(); }
-$("btn-trick").onclick = openTrick; $("trick-cancel").onclick = () => ($("trick").style.display = "none");
+$("btn-trick").onclick = openTrick; $("pill").onclick = () => infoBoard(); $("lg-seal").onclick = () => infoSealed(); $("trick-cancel").onclick = () => ($("trick").style.display = "none");
 $("trick-go").onclick = async () => {
   const text = $("trick-text").value.trim(); if (!text) return;
   $("trick-note").textContent = "Asking the real harness..."; let res = null;
@@ -537,9 +609,9 @@ addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["a
     if (!REC.off && /\.json$/.test(TRACE)) try { const o = VillageRecords.parseTrace(await (await fetch(OFF_TRACE)).json()); if (o.off) { REC.off = o.off; REC.offRun = o.run; } } catch (e) { /* no Without scene then */ }
     await buildGround();
     const pp = (REC.beats.find(b => b.c.passport) || {}).c; if (pp) MODEL_LABEL = pp.passport.model_id.split("/").pop();
-    $("pill").textContent = REC.cluster ? REC.cluster.replace(/^own Solana validator, not devnet$/, "Own validator") : "Not on chain"; $("pill").title = REC.cluster || "";
+    $("pill").textContent = REC.cluster ? REC.cluster.replace(/^own Solana validator, not devnet$/, "Own Solana validator") : "Not on chain"; $("pill").title = REC.cluster || "";
     requestAnimationFrame(frame);
-    const h = location.hash.slice(1); if (["a", "b", "story", "walk", "without"].includes(h)) go(h); else { resetWorld(); caption("Press Market or Attack. Or Walk and play."); }
+    const h = location.hash.slice(1); if (["a", "b", "story", "walk", "without"].includes(h)) go(h); else { resetWorld(); caption("Press Play story. Then try to trick the agent yourself."); }
   } catch (e) { caption("Could not load the recorded run: " + esc(e.message)); }
 })();
 </script></body></html>
