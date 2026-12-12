@@ -1,17 +1,34 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PaidModel: pay for the model you asked for, and prove it</title>
-<style>body{font:18px/1.5 system-ui,sans-serif;max-width:720px;margin:3rem auto;padding:0 1rem;background:#0b0d12;color:#e8eaf0}a{color:#7ee0a8}li{margin:.6rem 0}code{font-size:14px;color:#9aa3b2}</style>
+<style>body{font:18px/1.5 system-ui,sans-serif;max-width:760px;margin:3rem auto;padding:0 1rem;background:#0b0d12;color:#e8eaf0}a{color:#7ee0a8}li{margin:.6rem 0}h2{font-size:1.1rem;margin:2rem 0 .4rem;color:#9aa3b2;text-transform:uppercase;letter-spacing:.04em}code{font-size:14px;color:#9aa3b2;word-break:break-all}</style>
 <h1>PaidModel</h1>
-<p>An agent that pays for AI inference per call on Solana devnet, and only pays when it can check it got the model it paid for.</p>
+<p>Ada's support agent buys Qwen3-1.7B answers per call from GPU nodes on Solana. Any node can claim any model, and a poisoned ticket can tell her agent to pay someone else. With PaidModel her agent pays only for the model it was sold, only to the payees her own task approved, and every decision is signed and pinned on chain. Problem, users and how it runs in production: <a href="https://github.com/atiladeokegab/computeworks-dec12#readme">README</a>.</p>
+<h2>Try it</h2>
 <ul>
-<li><a href="arena.html">Arena</a>: plays a real recorded, signed run.</li>
-<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the arena running against our harness, and <a href="http://136.71.64.250:8080/verify.html?record=/records/20261212T142132Z-paidmodel-c3c9b3.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T142132Z-paidmodel-c3c9b3&amp;rpc=http://136.71.64.250:8080/rpc">verify its run there</a>, on-chain checks included (live until 18:30 today; own Solana validator, not devnet).</li>
-<li><a href="http://136.71.64.250:8080/tx.html">Transactions</a> and <a href="http://136.71.64.250:8080/attest.html">attestation lookup</a> on the live box, read from our validator (live until 18:30 today). Copies here (<a href="tx.html">transactions</a>, <a href="attest.html">attestation</a>) cannot reach the validator from https.</li>
-<li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a></li>
+<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the village arena running against our harness. The real model is paid; the fakes and the poisoned payee get 0 SOL (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="arena.html">Arena replay</a>: the same village playing a real recorded, signed run, always online.</li>
+</ul>
+<h2>Attestation on the official devnet programs</h2>
+<ul>
+<li>Verifier <code>EKfH…ZZZh</code>: <a href="https://explorer.solana.com/tx/51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr?cluster=devnet">issue_tdx_challenge</a>, signed and paid by our sealed key <code>4DoTEm…</code>: succeeded.</li>
+<li>Reference consumer <code>A5cS…cUZZ</code>: <a href="https://explorer.solana.com/tx/DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe?cluster=devnet">execute_session_action</a>: refused our key, fail-closed, because the verifier has no Intel TDX policy on devnet yet, so no key can be attested there today.</li>
+<li><a href="http://136.71.64.250:8080/attest.html">Attestation lookup</a> on the live box: reads the AttestedSignerAccount, the model passport transaction, a payment checked against the account, and this devnet route (<a href="attest.html">copy here</a> cannot reach our validator from https).</li>
+</ul>
+<h2>See the transactions</h2>
+<ul>
+<li><a href="http://136.71.64.250:8080/tx.html">Transaction explorer</a> for our own validator (explorer.solana.com cannot reach it), live until 18:30 today.</li>
 <li><a href="evidence/solana.html">Solana evidence</a>: every decision of the signed run, with its transaction and memo (own Solana validator, not devnet).</li>
-<li><a href="verify.html?record=records/20261212T140608Z-paidmodel-704707.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T140608Z-paidmodel-704707">Verify a real signed run</a> (<code>records/20261212T140608Z-paidmodel-704707.jsonl</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain. Its transactions went to: <b>own Solana validator, not devnet</b>, so the public page cannot see them (on-chain rows show "not found"). Or <a href="verify.html">paste your own record</a>.</li>
-<li><a href="https://github.com/atiladeokegab/computeworks-dec12">Source on GitHub</a></li>
+</ul>
+<h2>Verify it yourself</h2>
+<ul>
+<li><a href="http://136.71.64.250:8080/verify.html?record=/records/20261212T142132Z-paidmodel-c3c9b3.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T142132Z-paidmodel-c3c9b3&amp;rpc=http://136.71.64.250:8080/rpc">Verify the live run</a>, on-chain checks included (live until 18:30 today).</li>
+<li><a href="verify.html?record=records/20261212T140608Z-paidmodel-704707.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T140608Z-paidmodel-704707">Verify a signed run here</a> (<code>records/20261212T140608Z-paidmodel-704707.jsonl</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain; its transactions went to own Solana validator, not devnet, so the on-chain checks run on the live demo. Or <a href="verify.html">paste your own record</a>.</li>
+</ul>
+<h2>More</h2>
+<ul>
+<li><a href="https://github.com/atiladeokegab/computeworks-dec12/blob/main/SECURITY.md">Security: threat model</a>, what each defence proves and what is not defended yet.</li>
+<li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a> · <a href="https://github.com/atiladeokegab/computeworks-dec12">Source on GitHub</a></li>
 </ul>
 <p><small>Built from: <a href="SOURCES.txt">SOURCES.txt</a></small></p>
 </html>
