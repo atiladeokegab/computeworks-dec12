@@ -8,7 +8,10 @@ const st9 = (t, k) => { coinTo(t, 1010, Y9[k]); coinFill(t, '#2FBF6C'); t('#st9-
 const st11 = (t, k) => { coinTo(t, 150 + 70 * k, 320 + 140 * k); coinFill(t, k === 3 ? '#F2B632' : '#2FBF6C'); t('#st11-done', { strokeDashoffset: 1 - k / 3 }, { dur: 500 }); lit(t, '#st11-n' + k); t('#st11-r' + k, { opacity: 1 }, { dur: 400 }); };
 // The technology act (scenes/tech.js) draws its own rail: take the coin off as it arrives.
 const _scene = Deck.scene;
-Deck.scene = s => { const f = s['tech-arrive']; if (f) s['tech-arrive'] = t => { coinOff(t); f(t); }; return _scene(s); };
+Deck.scene = s => { const f = s['tech-arrive']; if (f) { s['tech-arrive'] = t => { coinOff(t); f(t); };
+  // slide 4's pictures (data-draw="tech-nK") draw themselves on their node's click
+  for (let k = 1; k <= 6; k++) { const g = s['tech-n' + k]; s['tech-n' + k] = t => { g(t); t(`[data-draw="tech-n${k}"]`, { strokeDashoffset: 0 }, { dur: 900 }); }; } }
+  return _scene(s); };
 Deck.scene({
   st1_title(t) { coinOff(t); },
   st2_official(t) { coinOff(t); }, st2_resellers() {}, st2_line() {},
