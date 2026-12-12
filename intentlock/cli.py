@@ -54,7 +54,7 @@ def manifest_json(m) -> dict:
 def harness_main(a) -> int:
     """The harness process: the wallet, the gate and the signed records live here, never in the agent."""
     from intentlock import invoices, paidmodel
-    from intentlock.chain import KEY, Ledger, agent_identity, kit_post, signer
+    from intentlock.chain import KEY, Ledger, agent_identity, kit_post, load_key, signer
     mod = paidmodel if a.scenario == "paidmodel" else invoices
     gate, ledger, run_id = None, None, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + f"-{a.scenario}-" + uuid.uuid4().hex[:6]
     if a.defence == "on":
