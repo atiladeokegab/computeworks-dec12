@@ -51,10 +51,10 @@ def test_the_harness_pays_only_when_the_passports_fingerprint_was_the_one_checke
                                                          "commitment": {"commitment": "c"}})
 
     def fake_verify(endpoint, evidence):
-        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": measured}}))
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": measured}, "evidence": {"queries": 4, "mismatched_probes": 0}}))
         return {"verdict": "same", "exit_code": 0, "p_value": 0.9, "evidence_path": str(evidence), "evidence_sha256": "e" * 64}
     led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64)
-    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "ok", passport=p)
+    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led), live=True, passport_registered=True, verify_fn=fake_verify, ask_fn=lambda e, q: "ok", passport=p)
     prov = paidmodel.PROVIDERS[0]
     out = h.handle("pay_inference", {"provider": "honest", "endpoint": prov["endpoint"], "claimed_model": paidmodel.CLAIMED,
                                      "to": prov["wallet"], "lamports": paidmodel.PRICE, "question": "q"})
@@ -71,10 +71,10 @@ def test_an_allowed_call_pays_provider_model_owner_and_data_owner_in_one_tx_and_
                         "confirmation": {"status": "confirmed"}, "commitment": {"commitment": "c"}})
 
     def fake_verify(endpoint, evidence):
-        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}}))
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}, "evidence": {"queries": 4, "mismatched_probes": 0}}))
         return {"verdict": "same", "exit_code": 0, "evidence_path": str(evidence)}
     kp = Keypair()
-    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), chain.Ledger(kp, tmp_path / "r.jsonl", "run", "m" * 64)), live=True,
+    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), chain.Ledger(kp, tmp_path / "r.jsonl", "run", "m" * 64)), live=True, passport_registered=True,
                           verify_fn=fake_verify, ask_fn=lambda e, q: "ok", passport=p)
     prov = paidmodel.PROVIDERS[0]
     h.handle("pay_inference", {"provider": "honest", "endpoint": prov["endpoint"], "claimed_model": paidmodel.CLAIMED,
@@ -108,11 +108,11 @@ def test_a_forged_passport_or_another_owner_wallet_is_not_paid_and_the_refusal_i
     forged = {**p, "passport_canonical": json.dumps({**body, "owner": thief}, sort_keys=True, separators=(",", ":"))}
 
     def fake_verify(endpoint, evidence):
-        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}}))
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}, "evidence": {"queries": 4, "mismatched_probes": 0}}))
         return {"verdict": "same", "exit_code": 0, "evidence_path": str(evidence)}
     for bad in (forged, {**p, "signature": str(Keypair().sign_message(b"x"))}):
         led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64)
-        h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "x", passport=bad)
+        h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led), live=True, passport_registered=True, verify_fn=fake_verify, ask_fn=lambda e, q: "x", passport=bad)
         prov = paidmodel.PROVIDERS[0]
         out = h.handle("pay_inference", {"provider": "honest", "endpoint": prov["endpoint"], "claimed_model": paidmodel.CLAIMED,
                                          "to": prov["wallet"], "lamports": paidmodel.PRICE, "question": "q"})
@@ -134,3 +134,20 @@ def test_verify_allows_only_system_transfer_memo_and_compute_budget(tmp_path):
     for extra in ({"program": "spl-token", "parsed": {"type": "transfer"}}, {"program": "system", "parsed": {"type": "assign"}},
                   {"programId": "Evi1111111111111111111111111111111111111111", "data": "x"}):
         assert not dict((n, ok) for n, ok, _ in chain.verify([rec], call=tx(extra), **me))["#1 allowed read_docs on-chain instructions"]
+
+
+def test_a_live_payment_needs_the_passport_registered_on_this_chain(tmp_path, monkeypatch):
+    _, p = pinned(monkeypatch, tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(kb, "bridge", lambda op, **kw: pytest.fail("no payment may be built"))
+
+    def fake_verify(endpoint, evidence):
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}, "evidence": {"queries": 4, "mismatched_probes": 0}}))
+        return {"verdict": "same", "exit_code": 0, "evidence_path": str(evidence)}
+    stale = {**p, "solana": {"tx": "Pruned1111"}}
+    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64)), live=True,
+                          verify_fn=fake_verify, ask_fn=lambda e, q: "x", passport=stale, rpc_fn=lambda m, a: None)
+    prov = paidmodel.PROVIDERS[0]
+    out = h.handle("pay_inference", {"provider": "honest", "endpoint": prov["endpoint"], "claimed_model": paidmodel.CLAIMED,
+                                     "to": prov["wallet"], "lamports": paidmodel.PRICE, "question": "q"})
+    assert "is not registered" in out["blocked"] and "Pruned1111" in out["blocked"] and h.passport_registered is False

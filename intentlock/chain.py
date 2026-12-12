@@ -73,11 +73,19 @@ def canonical(body: dict) -> str:
     return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def rpc(method: str, params: list, url: str = RPC) -> dict:
+def rpc(method: str, params: list, url: str = RPC, tries: int = 5) -> dict:
+    """One JSON-RPC call; a rate limit (429) or a transient network error is retried with backoff, then a clean error."""
     req = urllib.request.Request(url, data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
                                  headers={"content-type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        out = json.load(r)
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                out = json.load(r)
+            break
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as e:
+            if attempt == tries - 1 or (isinstance(e, urllib.error.HTTPError) and e.code not in (429, 502, 503, 504)):
+                raise RuntimeError(f"{method}: RPC {url} failed after {attempt + 1} tries: {e}") from None
+            time.sleep(min(2 ** attempt, 8))
     if "error" in out:
         raise RuntimeError(f"{method}: {out['error'].get('message', out['error'])}")
     return out["result"]
@@ -297,8 +305,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("address")
     sub.add_parser("keygen").add_argument("path", type=Path, nargs="?", default=KEY)
-    v = sub.add_parser("verify")
-    v.add_argument("log", type=Path)
+    v = sub.add_parser("verify", help="check a run's records: a file or an https URL")
+    v.add_argument("log", help="records/<run>.jsonl, or its public URL")
+    v.add_argument("--rpc", default=None, help="the RPC to check against (default INTENTLOCK_RPC_URL, else devnet)")
     v.add_argument("--expect-signer", default=os.environ.get("INTENTLOCK_SIGNER_PUBKEY"), help="the key the records must be signed by")
     v.add_argument("--expect-run", required=True, help="the run id the records must belong to")
     a = ap.parse_args(argv)
@@ -309,7 +318,15 @@ def main(argv: list[str] | None = None) -> int:
         kp = signer()
         print(f"{kp.pubkey()}  balance {rpc('getBalance', [str(kp.pubkey())])['value'] / 1e9} SOL ({CLUSTER})")
         return 0
-    checks = verify([json.loads(l) for l in a.log.read_text().splitlines() if l.strip()], signer=a.expect_signer, run_id=a.expect_run)
+    try:
+        text = (urllib.request.urlopen(a.log, timeout=30).read().decode() if a.log.startswith(("https://", "http://"))
+                else Path(a.log).read_text())
+        call = (lambda m, p: rpc(m, p, url=a.rpc)) if a.rpc else rpc
+        checks = verify([json.loads(l) for l in text.splitlines() if l.strip()], call=call, signer=a.expect_signer, run_id=a.expect_run)
+    except (RuntimeError, OSError, ValueError) as e:
+        print(f"ERROR  {e}", file=sys.stderr)
+        return 2
+    print(f"checked against {public_rpc(a.rpc)}")
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
     return 0 if checks and all(ok for _, ok, _ in checks) else 1

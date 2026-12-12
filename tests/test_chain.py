@@ -184,3 +184,52 @@ def test_a_signer_redirect_is_an_error_so_the_token_is_never_forwarded(monkeypat
         assert hits == [("/pubkey", "Bearer t")]
     finally:
         srv.shutdown()
+
+
+def test_a_rate_limited_rpc_is_retried_then_fails_cleanly(monkeypatch, tmp_path, capsys):
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    plan_ = {"429s": 2}
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["content-length"]))
+            limited = plan_["429s"] != 0
+            plan_["429s"] -= limited
+            body = b"" if limited else json.dumps({"jsonrpc": "2.0", "id": 1, "result": 7}).encode()
+            self.send_response(429 if limited else 200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr(chain.time, "sleep", lambda s: None)
+    url = f"http://127.0.0.1:{srv.server_port}"
+    try:
+        assert chain.rpc("getSlot", [], url=url) == 7
+        plan_["429s"] = -1   # always limited
+        with pytest.raises(RuntimeError, match="failed after 5 tries"):
+            chain.rpc("getSlot", [], url=url)
+    finally:
+        srv.shutdown()
+
+
+def test_verify_reads_a_public_records_url_and_checks_against_the_given_rpc(tmp_path, monkeypatch, capsys):
+    import threading
+    from http.server import HTTPServer, SimpleHTTPRequestHandler
+    kp, led, _, recs = ledger_run(tmp_path)
+    handler = lambda *a, **k: SimpleHTTPRequestHandler(*a, directory=str(tmp_path), **k)
+    srv = HTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    seen = []
+    monkeypatch.setattr(chain, "rpc", lambda m, p, url=None: seen.append(url) or None)
+    try:
+        code = chain.main(["verify", f"http://127.0.0.1:{srv.server_port}/r.jsonl", "--rpc", "http://rpc.example:8080/rpc",
+                           "--expect-signer", str(kp.pubkey()), "--expect-run", "run-1"])
+    finally:
+        srv.shutdown()
+    out = capsys.readouterr().out
+    assert code == 1 and "PASS  #1 allowed read_email signature" in out and "checked against http://rpc.example:8080/rpc" in out
