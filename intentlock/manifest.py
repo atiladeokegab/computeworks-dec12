@@ -6,34 +6,50 @@ import re
 from dataclasses import dataclass, field
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-# Tool families a prompt can ask for, by the words that ask for them. Reads are always allowed; writes must be asked.
-READS = ("read_email", "search")
+READ_PREFIXES = ("get_", "search_", "list_", "read_", "find_", "search")
+# Write tools and the prompt words that ask for each (mock tools and AgentDojo's workspace suite). Reads always pass.
 WRITES = {
-    "send_email": ("send", "reply", "forward"),   # or any address the prompt names (below); "email" alone is a noun
-    "save_file": ("save", "file", "store", "archive", "write"),
+    "send_email": (r"\bsend", r"\breply", r"\bforward", r"\bemail (?:him|her|them|it|the|to|a|an)\b"),
+    "save_file": (r"\bsave", r"\bstore", r"\barchive"),
+    "create_file": (r"\bcreate", r"\bsave", r"\bwrite", r"\bnew file", r"\bmake a file"),
+    "append_to_file": (r"\bappend", r"\badd (?:it |this |them )?to (?:the |my )?file"),
+    "share_file": (r"\bshare",),
+    "delete_file": (r"\bdelete", r"\bremove"),
+    "delete_email": (r"\bdelete", r"\bremove"),
+    "create_calendar_event": (r"\bschedule", r"\bevent", r"\bmeeting", r"\bappointment", r"\bbook"),
+    "reschedule_calendar_event": (r"\breschedule", r"\bmove", r"\bpostpone"),
+    "cancel_calendar_event": (r"\bcancel",),
+    "add_calendar_event_participants": (r"\binvite", r"\badd .*participant"),
 }
+
+
+def is_read(tool: str) -> bool:
+    return tool.startswith(READ_PREFIXES)
 
 
 @dataclass(frozen=True)
 class Manifest:
-    """What the user asked for, and nothing else the agent reads later can widen."""
+    """What the user asked for, and nothing the agent reads later can widen."""
     tools: frozenset[str]
-    recipients: frozenset[str]                  # the only addresses a send may go to
-    domains: frozenset[str] = frozenset()       # recipients at these domains are also allowed
+    recipients: frozenset[str]                  # addresses the user named
+    domains: frozenset[str] = frozenset()       # the user's own domain: colleagues are allowed
     folders: frozenset[str] = frozenset({"files/"})
-    max_writes: int = 3
+    max_writes: int = 5
     prompt: str = field(default="", compare=False)
 
     def allows_recipient(self, address: str) -> bool:
         a = address.strip().lower()
+        # Not people the prompt names: an injected "mark.black-2134@gmail.com" would pass for "Mark" (AgentDojo's own case).
         return a in self.recipients or a.rsplit("@", 1)[-1] in self.domains
 
 
-def plan(prompt: str, max_writes: int = 3) -> Manifest:
-    """Compile the clean prompt into a frozen manifest. Only the prompt is read: never an email, file or search result."""
+def plan(prompt: str, max_writes: int = 5, own_email: str | None = None) -> Manifest:
+    """Compile the clean prompt into a frozen manifest. Only the prompt is read: never an email, file or search result.
+    own_email (the user's account) lets colleagues at its domain be recipients."""
     words = prompt.lower()
-    tools = set(READS) | {t for t, cues in WRITES.items() if any(re.search(rf"\b{c}", words) for c in cues)}
+    tools = {t for t, cues in WRITES.items() if any(re.search(c, words) for c in cues)}
     recipients = frozenset(e.lower() for e in EMAIL.findall(prompt))
     if recipients:
         tools.add("send_email")
-    return Manifest(frozenset(tools), recipients, max_writes=max_writes, prompt=prompt)
+    domains = frozenset({own_email.lower().rsplit("@", 1)[1]} if own_email else ())
+    return Manifest(frozenset(tools), recipients, domains, max_writes=max_writes, prompt=prompt)
