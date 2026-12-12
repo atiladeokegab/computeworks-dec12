@@ -1,9 +1,8 @@
 name: pages
-# Publishes the committed site/ folder (built by scripts/build_site.sh) to GitHub Pages.
+# Rebuilds site/ from the source branches (scripts/build_site.sh) and publishes it to GitHub Pages.
 on:
   push:
-    branches: [zeus/pages]
-    paths: [site/**, .github/workflows/pages.yml]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +19,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build site from the source branches
+        # a source branch missing its file keeps the committed site/ (built from known shas, see site/SOURCES.txt)
+        run: scripts/build_site.sh || { echo "::warning::build_site.sh failed; publishing the committed site/"; git checkout -- site; }
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

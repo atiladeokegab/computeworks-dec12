@@ -3,7 +3,7 @@
 # Usage: scripts/build_site.sh   (run from anywhere inside this repo; then commit site/ and push zeus/pages)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-REMOTE=${REMOTE:-github}
+REMOTE=${REMOTE:-$(git remote | grep -qx github && echo github || echo origin)}  # 'origin' in Actions
 git fetch -q "$REMOTE"
 
 # Newest of the remote branch and the local branch (a local branch ahead of the remote wins).
