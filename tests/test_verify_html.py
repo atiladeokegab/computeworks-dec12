@@ -22,6 +22,9 @@ def test_inlined_libs_are_the_vendored_files():
 def test_page_names_the_chain_it_checks():
     assert "anchored its hash on Solana devnet" not in HTML and "its memo on devnet" not in HTML
     assert '"our own Solana validator, not devnet"' in HTML
+    # a bare page (no ?rpc=) names our own validator; only an explicit devnet RPC, the official route, says devnet
+    assert 'const CHAIN = new URLSearchParams(location.search).get("rpc") === DEVNET ? "Solana devnet"' in HTML
+    assert HTML.count('"Solana devnet"') == 1 and "our devnet" not in HTML
 
 
 NODE = r"""
