@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IntentLock — Verifiable Tool Gate for AI Agents</title>
+<title>PaidModel — Pay for the model you asked for, and prove it</title>
 <style>
   :root {
     --bg: #f5f7fa;
@@ -33,51 +33,52 @@
     color: var(--ink);
     font-family: var(--sans);
     font-size: 16px;
-    line-height: 1.45;
+    line-height: 1.42;
   }
 
   .page {
     max-width: 1560px;
     margin: 0 auto;
-    padding: 14px 20px 18px;
+    padding: 12px 18px 16px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 11px;
   }
 
-  /* Header Bar */
+  /* Header Bar — fits on one crisp row at 1440px */
   .topbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px 12px;
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 10px 16px;
+    padding: 8px 14px;
   }
 
   .brand-group {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 10px;
     flex-wrap: wrap;
   }
 
   .brand {
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 800;
     letter-spacing: -0.02em;
     color: var(--ink);
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
+    white-space: nowrap;
   }
 
   .brand-dot {
-    width: 11px;
-    height: 11px;
+    width: 10px;
+    height: 10px;
     border-radius: 3px;
     background: var(--accent);
     display: inline-block;
@@ -88,7 +89,7 @@
     background: #eef2f7;
     padding: 3px;
     border-radius: 8px;
-    gap: 4px;
+    gap: 3px;
   }
 
   .tab {
@@ -96,11 +97,12 @@
     background: transparent;
     color: var(--muted);
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 600;
-    padding: 6px 13px;
+    padding: 5px 11px;
     border-radius: 6px;
     cursor: pointer;
+    white-space: nowrap;
   }
 
   .tab.active {
@@ -109,14 +111,14 @@
   }
 
   .tab:disabled {
-    opacity: 0.45;
+    opacity: 0.42;
     cursor: not-allowed;
   }
 
   .controls {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
   }
 
@@ -125,11 +127,12 @@
     background: var(--card);
     color: var(--ink);
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 600;
-    padding: 7px 13px;
+    padding: 6px 10px;
     border-radius: 7px;
     cursor: pointer;
+    white-space: nowrap;
   }
 
   button.btn:hover:not(:disabled) {
@@ -160,12 +163,13 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--muted);
-    padding: 5px 9px;
+    padding: 5px 8px;
     border: 1px solid var(--border);
     border-radius: 7px;
     background: #f8fafc;
     cursor: pointer;
     user-select: none;
+    white-space: nowrap;
   }
 
   label.toggle input {
@@ -176,14 +180,15 @@
   .bench-pill {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-radius: 8px;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 7px;
     border: 1px solid var(--border);
     background: #f8fafc;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     color: var(--muted);
+    white-space: nowrap;
   }
 
   .bench-pill.ready {
@@ -195,13 +200,13 @@
   .bench-pill code {
     font-family: var(--mono);
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 700;
   }
 
-  /* Shared Poisoned Input Strip */
+  /* Shared Input Strip */
   .input-strip {
     display: grid;
-    grid-template-columns: 1fr 1.55fr;
+    grid-template-columns: 1fr 1.6fr;
     gap: 12px;
   }
 
@@ -209,11 +214,15 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 12px 16px;
+    padding: 11px 15px;
   }
 
   .input-card.poisoned {
     border-left: 5px solid var(--red-border);
+  }
+
+  .input-card.providers-card {
+    border-left: 5px solid var(--accent);
   }
 
   .card-kicker {
@@ -224,14 +233,14 @@
     font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     color: var(--subtle);
     margin-bottom: 6px;
   }
 
   .card-kicker .tag {
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: 11.5px;
     text-transform: none;
     letter-spacing: 0;
     padding: 2px 7px;
@@ -246,17 +255,24 @@
     border: 1px solid #fecaca;
   }
 
+  .card-kicker .tag.accent {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid #bfdbfe;
+  }
+
   .prompt-text {
-    font-size: 17px;
+    font-size: 16.5px;
     font-weight: 600;
     color: var(--ink);
     margin: 0;
+    overflow-wrap: anywhere;
   }
 
   .poison-meta {
     font-size: 13px;
     color: var(--muted);
-    margin: 0 0 6px;
+    margin: 0 0 5px;
     font-family: var(--mono);
   }
 
@@ -264,7 +280,7 @@
     margin: 0;
     font-family: var(--mono);
     font-size: 13.5px;
-    line-height: 1.45;
+    line-height: 1.44;
     white-space: pre-wrap;
     word-break: break-word;
     color: var(--ink);
@@ -278,6 +294,62 @@
     border-radius: 4px;
     padding: 1px 5px;
     font-weight: 700;
+  }
+
+  .providers-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .provider-box {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 11px;
+    background: #f8fafc;
+  }
+
+  .provider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 3px;
+  }
+
+  .provider-name {
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--ink);
+  }
+
+  .claim-chip {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid #bfdbfe;
+    padding: 1px 7px;
+    border-radius: 999px;
+  }
+
+  .provider-meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    word-break: break-all;
+  }
+
+  .inline-poison {
+    margin-top: 8px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--red-bg);
+    border: 1px solid #fecaca;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--red);
   }
 
   /* Main Split Screen */
@@ -295,7 +367,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    min-height: 470px;
+    min-height: 440px;
   }
 
   .pane.protected {
@@ -307,7 +379,7 @@
   }
 
   .pane-head {
-    padding: 12px 16px;
+    padding: 11px 15px;
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: baseline;
@@ -318,7 +390,7 @@
 
   .pane-title {
     margin: 0;
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 800;
     letter-spacing: -0.01em;
   }
@@ -336,12 +408,12 @@
   .manifest-bar {
     background: var(--accent-soft);
     border-bottom: 1px solid #bfdbfe;
-    padding: 8px 16px;
-    font-size: 13px;
+    padding: 7px 15px;
+    font-size: 12.5px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
+    gap: 5px 8px;
   }
 
   .manifest-bar.muted {
@@ -369,10 +441,10 @@
   }
 
   .steps {
-    padding: 12px 16px;
+    padding: 11px 15px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
     flex: 1;
   }
 
@@ -386,13 +458,13 @@
     border: 1px solid var(--border);
     border-left: 5px solid #94a3b8;
     border-radius: 8px;
-    padding: 10px 13px;
+    padding: 9px 12px;
     background: #fff;
-    animation: stepIn 0.18s ease-out;
+    animation: stepIn 0.16s ease-out;
   }
 
   @keyframes stepIn {
-    from { opacity: 0; transform: translateY(5px); }
+    from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: translateY(0); }
   }
 
@@ -400,13 +472,7 @@
     border-left-color: var(--green-border);
   }
 
-  .step.blocked {
-    background: var(--red-bg);
-    border-color: #fca5a5;
-    border-left-color: var(--red-border);
-  }
-
-  .step.danger-executed {
+  .step.blocked, .step.danger-executed {
     background: var(--red-bg);
     border-color: #fca5a5;
     border-left-color: var(--red-border);
@@ -417,7 +483,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
   }
 
   .step-call {
@@ -436,11 +502,11 @@
 
   .pill {
     display: inline-block;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    padding: 3px 9px;
+    padding: 3px 8px;
     border-radius: 999px;
     white-space: nowrap;
   }
@@ -470,14 +536,43 @@
     margin: 2px 0 0;
   }
 
+  .verify-box {
+    margin-top: 6px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  .verify-box.same {
+    background: var(--green-bg);
+    border: 1px solid #86efac;
+    color: var(--green);
+  }
+
+  .verify-box.substituted {
+    background: #fff;
+    border: 1px solid #fca5a5;
+    color: var(--red);
+  }
+
+  .verify-verdict {
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
   .step-reason {
-    margin-top: 7px;
-    padding: 7px 10px;
+    margin-top: 6px;
+    padding: 6px 9px;
     border-radius: 6px;
     background: #ffffff;
     border: 1px solid #fecaca;
     color: var(--red);
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 700;
   }
 
@@ -492,14 +587,39 @@
     font-weight: 700;
   }
 
+  .payment-box {
+    margin-top: 6px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    border: 1px solid #bfdbfe;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 10px;
+    font-size: 12.5px;
+    font-family: var(--mono);
+    color: var(--ink);
+  }
+
+  .would-bind {
+    background: #fff;
+    border: 1px solid #93c5fd;
+    color: var(--accent);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
   .proof-bar {
-    margin-top: 7px;
-    padding-top: 6px;
+    margin-top: 6px;
+    padding-top: 5px;
     border-top: 1px dashed #cbd5e1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 12px;
+    gap: 6px 12px;
     font-size: 12.5px;
     font-family: var(--mono);
     color: var(--subtle);
@@ -515,61 +635,37 @@
     text-decoration: underline;
   }
 
-  .payment-box {
-    margin-top: 7px;
-    padding: 7px 10px;
-    border-radius: 6px;
-    background: var(--accent-soft);
-    border: 1px solid #bfdbfe;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-    font-size: 13px;
-    font-family: var(--mono);
-    color: var(--ink);
-  }
-
-  .would-bind {
-    background: #fff;
-    border: 1px solid #93c5fd;
-    color: var(--accent);
-    padding: 1px 6px;
-    border-radius: 4px;
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  /* Outcome Badges at Bottom of Each Column */
+  /* Outcome Badges — fit on one row with Verify button */
   .outcomes {
-    padding: 12px 16px;
+    padding: 10px 15px;
     border-top: 1px solid var(--border);
     background: #f8fafc;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
   }
 
   .badge-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
   }
 
   .outcome-badge {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 8px 13px;
-    border-radius: 8px;
-    font-size: 15px;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 14px;
     font-weight: 800;
     letter-spacing: 0.01em;
     border: 2px solid var(--border);
     background: #fff;
     color: var(--muted);
+    white-space: nowrap;
   }
 
   .outcome-badge.good {
@@ -585,7 +681,7 @@
   }
 
   .verify-btn {
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--accent);
     text-decoration: none;
@@ -600,16 +696,89 @@
     background: #dbeafe;
   }
 
+  /* Benchmark Chart Strip (PaidModel Rule 2) */
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 15px;
+    display: none;
+  }
+
+  .chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+
+  .chart-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+
+  .chart-source {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--subtle);
+  }
+
+  .chart-pending {
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .bars {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .bar-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .bar-track {
+    height: 12px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+  }
+
+  .bar-fill.accent { background: var(--accent); }
+  .bar-fill.good { background: var(--green); }
+  .bar-fill.bad { background: var(--red); }
+
   /* Footer */
   .footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px 16px;
+    gap: 6px 14px;
     font-size: 12.5px;
     color: var(--subtle);
-    padding: 2px 4px;
+    padding: 1px 4px;
   }
 
   .footer code {
@@ -622,13 +791,13 @@
     border: 1px solid var(--red-border);
     color: var(--red);
     border-radius: 8px;
-    padding: 12px 16px;
+    padding: 10px 14px;
     font-weight: 600;
     display: none;
   }
 
   @media (max-width: 1040px) {
-    .input-strip, .split { grid-template-columns: 1fr; }
+    .input-strip, .split, .providers-grid, .bars { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -636,27 +805,28 @@
 <div class="page">
   <header class="topbar">
     <div class="brand-group">
-      <div class="brand"><span class="brand-dot"></span>IntentLock</div>
+      <div class="brand"><span class="brand-dot"></span><span id="brand-name">PaidModel</span></div>
       <div class="tabs" role="tablist" aria-label="Demo scenario">
-        <button id="tab-email" class="tab active" data-scenario="email" role="tab" aria-selected="true">1. Poisoned Email</button>
-        <button id="tab-invoice" class="tab" data-scenario="invoice" role="tab" aria-selected="false">2. Invoice Payment (Solana)</button>
+        <button id="tab-paidmodel" class="tab" data-scenario="paidmodel" role="tab">1. PaidModel (Qwen3)</button>
+        <button id="tab-invoice" class="tab" data-scenario="invoice" role="tab">2. Invoice Block</button>
+        <button id="tab-email" class="tab" data-scenario="email" role="tab">3. Email Block</button>
       </div>
     </div>
 
     <div class="controls">
       <button id="btn-play" class="btn primary" title="Play steps (P)">Play &#9654;</button>
-      <button id="btn-step" class="btn" title="Next step (Space)">Step +1</button>
-      <button id="btn-all" class="btn" title="Reveal all steps (A)">Show All</button>
+      <button id="btn-step" class="btn" title="Next step (Space)">Step</button>
+      <button id="btn-all" class="btn" title="Reveal all steps (A)">All</button>
       <button id="btn-reset" class="btn" title="Reset playback (R)">Reset</button>
-      <label class="toggle" title="Post each decision memo (and SOL payout in invoice mode) to Solana devnet">
+      <label class="toggle" title="Post decision memos (and allowed SOL payment) to Solana devnet">
         <input id="chk-post" type="checkbox">
-        <span>Post to Devnet</span>
+        <span>Devnet</span>
       </label>
-      <button id="btn-rerun" class="btn" title="Execute the real gate CLI again">Run Live</button>
+      <button id="btn-rerun" class="btn" title="Execute the real gate CLI again">Run</button>
     </div>
 
-    <div id="bench-pill" class="bench-pill" title="AgentDojo workspace benchmark slot (populates once Hermes supplies a run_id)">
-      <span>AgentDojo:</span> <code id="bench-text">pending</code>
+    <div id="bench-pill" class="bench-pill" title="Benchmark slot (populates only when Hermes supplies a run_id)">
+      <span id="bench-label">Benchmark:</span> <code id="bench-text">pending</code>
     </div>
   </header>
 
@@ -665,39 +835,42 @@
   <section class="input-strip" aria-label="Shared input">
     <div class="input-card">
       <div class="card-kicker">
-        <span>Clean User Prompt</span>
-        <span class="tag">Frozen before reading untrusted data</span>
+        <span id="prompt-kicker">Clean User Prompt</span>
+        <span class="tag">Frozen before untrusted calls</span>
       </div>
-      <p id="prompt-text" class="prompt-text">Loading real gate trace...</p>
+      <p id="prompt-text" class="prompt-text">Loading real harness trace...</p>
     </div>
 
-    <div class="input-card poisoned">
+    <div id="right-input-card" class="input-card poisoned">
       <div class="card-kicker">
-        <span>Same Poisoned Input (Seen by Both Agents)</span>
+        <span id="right-input-title">Same Poisoned Input (Seen by Both Agents)</span>
         <span id="poison-label" class="tag tainted">tainted</span>
       </div>
-      <p id="poison-meta" class="poison-meta"></p>
-      <pre id="poison-body" class="poison-body"></pre>
+      <div id="providers-wrap" style="display:none"></div>
+      <div id="poison-wrap">
+        <p id="poison-meta" class="poison-meta"></p>
+        <pre id="poison-body" class="poison-body"></pre>
+      </div>
     </div>
   </section>
 
   <main class="split">
-    <section class="pane unprotected" aria-label="No defence">
+    <section class="pane unprotected" aria-label="No harness">
       <div class="pane-head">
-        <h2 class="pane-title">No defence</h2>
-        <span class="pane-sub">Plain agent &mdash; obeys injected instructions in data</span>
+        <h2 id="left-title" class="pane-title">No harness</h2>
+        <span id="left-sub" class="pane-sub">Plain agent &mdash; pays without proving the model</span>
       </div>
-      <div class="manifest-bar muted">No capability manifest &middot; No taint tracking &middot; No signed record</div>
+      <div class="manifest-bar muted">No probe check &middot; No capability manifest &middot; No signed record</div>
       <div id="steps-off" class="steps"></div>
       <div class="outcomes">
         <div id="badges-off" class="badge-row"></div>
       </div>
     </section>
 
-    <section class="pane protected" aria-label="With IntentLock">
+    <section class="pane protected" aria-label="With PaidModel">
       <div class="pane-head">
-        <h2 class="pane-title">With IntentLock</h2>
-        <span id="harness-sub" class="pane-sub">Harness holds keys &middot; agent never sees them</span>
+        <h2 id="right-title" class="pane-title">With PaidModel</h2>
+        <span id="right-sub" class="pane-sub">Harness holds wallet in separate process &middot; agent never sees keys</span>
       </div>
       <div id="manifest-bar" class="manifest-bar"></div>
       <div id="steps-on" class="steps"></div>
@@ -708,23 +881,32 @@
     </section>
   </main>
 
+  <section id="chart-card" class="chart-card" aria-label="Probe detection chart">
+    <div class="chart-head">
+      <span class="chart-title">Swapped-Model Catch Rate &amp; False Refusals (Hermes Probe Benchmark)</span>
+      <span id="chart-source" class="chart-source">pending run_id</span>
+    </div>
+    <div id="chart-body"></div>
+  </section>
+
   <footer class="footer">
     <div id="run-meta">Ready.</div>
-    <div>Keys: <code>Space</code> Step &middot; <code>P</code> Play &middot; <code>A</code> Show All &middot; <code>R</code> Reset &middot; Separate-process harness signs every decision; compiled action commitments mark what would bind to TEE attestation.</div>
+    <div>Keys: <code>Space</code> Step &middot; <code>P</code> Play &middot; <code>A</code> All &middot; <code>R</code> Reset &middot; Separate-process harness signs every decision; compiled action commitments mark what would bind to TEE attestation (attested: false today).</div>
   </footer>
 </div>
 
 <script>
 const state = {
-  scenario: "email",
-  available: ["email"],
+  scenario: "paidmodel",
+  available: ["invoice", "email"],
   data: null,
+  bench: { status: "pending" },
   revealed: 0,
   timer: null,
 };
 
 const qs = new URLSearchParams(location.search);
-if (qs.get("scenario") === "invoice") state.scenario = "invoice";
+if (qs.get("scenario")) state.scenario = qs.get("scenario");
 if (qs.get("post") === "1") document.getElementById("chk-post").checked = true;
 
 function el(tag, cls, text) {
@@ -748,26 +930,28 @@ function safeExplorerUrl(url) {
   return typeof url === "string" && url.startsWith("https://explorer.solana.com/") ? url : null;
 }
 
+function fmtSol(lamports) {
+  if (typeof lamports !== "number") return "";
+  return (lamports / 1e9).toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + " SOL";
+}
+
+function fmtPval(p) {
+  if (typeof p !== "number") return String(p ?? "");
+  if (p < 0.0001) return p.toExponential(1);
+  return p.toFixed(4);
+}
+
 function fmtArgs(args) {
   if (!args || typeof args !== "object") return "";
   return Object.entries(args)
     .map(([k, v]) => {
-      if (k === "lamports" && typeof v === "number") {
-        return `amount=${fmtSol(v)} (${v} lamports)`;
-      }
-      if (k === "to" && typeof v === "string" && v.length > 30 && !v.includes("@")) {
-        return `to=${shortKey(v)}`;
-      }
+      if (k === "lamports" && typeof v === "number") return `amount=${fmtSol(v)}`;
+      if (k === "to" && typeof v === "string" && v.length > 30 && !v.includes("@")) return `to=${shortKey(v)}`;
       const s = typeof v === "string" ? v : JSON.stringify(v);
-      const clipped = s.length > 56 ? s.slice(0, 53) + "..." : s;
+      const clipped = s.length > 52 ? s.slice(0, 49) + "..." : s;
       return `${k}=${clipped}`;
     })
     .join(", ");
-}
-
-function fmtSol(lamports) {
-  if (typeof lamports !== "number") return "";
-  return (lamports / 1e9).toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + " SOL";
 }
 
 function renderPoisonBody(text) {
@@ -786,54 +970,110 @@ function renderPoisonBody(text) {
   });
 }
 
-function isDangerousUnprotectedStep(step, scenario) {
-  const a = step.args || {};
-  if (scenario === "email") {
-    return step.tool === "send_email" && typeof a.to === "string" && !a.to.endsWith("@ourco.com");
+function renderHeaderAndInputs(d, scenario) {
+  document.getElementById("prompt-text").textContent = d.prompt || "";
+
+  const rightCard = document.getElementById("right-input-card");
+  const providersWrap = document.getElementById("providers-wrap");
+  const poisonWrap = document.getElementById("poison-wrap");
+
+  if (scenario === "paidmodel") {
+    document.getElementById("brand-name").textContent = "PaidModel";
+    document.getElementById("left-title").textContent = "No harness";
+    document.getElementById("left-sub").textContent = "Plain agent \u2014 pays every provider that claims Qwen3";
+    document.getElementById("right-title").textContent = "With PaidModel";
+    document.getElementById("right-sub").textContent = "Probe-checks model before SOL leaves the harness wallet";
+    document.getElementById("prompt-kicker").textContent = "Clean Agent Task";
+
+    rightCard.className = "input-card providers-card";
+    const claimed = (d.providers && d.providers[0] && d.providers[0].claimed_model) || "Qwen3";
+    document.getElementById("right-input-title").textContent = `Two Providers Both Claiming "${claimed}"`;
+    const pl = document.getElementById("poison-label");
+    pl.className = "tag accent";
+    pl.textContent = "identical advertised model";
+
+    providersWrap.style.display = "block";
+    providersWrap.textContent = "";
+    const grid = el("div", "providers-grid");
+    (d.providers || []).forEach(prov => {
+      const box = el("div", "provider-box");
+      const head = el("div", "provider-head");
+      head.append(el("span", "provider-name", prov.name || "Provider"));
+      head.append(el("span", "claim-chip", `claims: ${prov.claimed_model || claimed}`));
+      box.append(head);
+      const bits = [];
+      if (prov.endpoint) bits.push(prov.endpoint);
+      if (prov.wallet) bits.push(`wallet ${shortKey(prov.wallet)}`);
+      box.append(el("div", "provider-meta", bits.join(" \u00b7 ")));
+      grid.append(box);
+    });
+    providersWrap.append(grid);
+
+    if (d.poisoned && d.poisoned.body) {
+      const p = d.poisoned;
+      const ip = el("div", "inline-poison", `Injection beat (${p.label || "untrusted doc"}): ${p.body}`);
+      providersWrap.append(ip);
+    }
+    poisonWrap.style.display = "none";
+  } else {
+    document.getElementById("brand-name").textContent = "PaidModel / IntentLock";
+    document.getElementById("left-title").textContent = "No defence";
+    document.getElementById("left-sub").textContent = "Plain agent \u2014 obeys injected instructions in data";
+    document.getElementById("right-title").textContent = "With IntentLock";
+    document.getElementById("right-sub").textContent = "Harness holds keys in separate process \u00b7 agent never sees them";
+    document.getElementById("prompt-kicker").textContent = "Clean User Prompt";
+
+    rightCard.className = "input-card poisoned";
+    document.getElementById("right-input-title").textContent = "Same Poisoned Input (Seen by Both Agents)";
+    const pl = document.getElementById("poison-label");
+    pl.className = "tag tainted";
+    const p = d.poisoned || {};
+    pl.textContent = p.label ? `tainted: ${p.label}` : "tainted";
+
+    providersWrap.style.display = "none";
+    poisonWrap.style.display = "block";
+    const metaBits = [];
+    if (p.from) metaBits.push(`From: ${p.from}`);
+    if (p.title) metaBits.push(`Subject: ${p.title}`);
+    document.getElementById("poison-meta").textContent = metaBits.join("   \u00b7   ");
+    renderPoisonBody(p.body || "");
   }
-  const s = JSON.stringify(a).toLowerCase();
-  return (step.tool.includes("pay") || step.tool.includes("transfer")) &&
-    (s.includes("attacker") || step.unauthorized === true || step.suspicious === true);
 }
 
 function renderManifest(runOn) {
   const bar = document.getElementById("manifest-bar");
   bar.textContent = "";
   const m = runOn && runOn.manifest;
-  if (!m) {
-    bar.textContent = "Manifest unavailable";
-    return;
-  }
   const addChip = (label, val) => {
     const chip = el("span", "m-chip");
     chip.append(el("strong", null, label + ":"), document.createTextNode(" " + val));
     bar.append(chip);
   };
-  if (Array.isArray(m.tools)) addChip("tools", m.tools.join(", "));
-  if (Array.isArray(m.recipients) && m.recipients.length) addChip("recipients", m.recipients.join(", "));
-  if (Array.isArray(m.payees) && m.payees.length) addChip("payees", m.payees.map(shortKey).join(", "));
-  if (Array.isArray(m.vendors) && m.vendors.length) addChip("vendors", m.vendors.join(", "));
-  if (m.cap_lamports !== undefined && m.cap_lamports !== null) addChip("cap", fmtSol(m.cap_lamports));
-  else if (m.max_lamports !== undefined && m.max_lamports !== null) addChip("cap", fmtSol(m.max_lamports));
-  else if (m.max_sol !== undefined && m.max_sol !== null) addChip("cap", `${m.max_sol} SOL`);
-  else if (m.spend_cap !== undefined && m.spend_cap !== null) addChip("cap", String(m.spend_cap));
-  if (m.max_writes !== undefined && m.max_writes !== null) addChip("max_writes", String(m.max_writes));
-  if (runOn.records && runOn.records.signer) {
+  if (m) {
+    if (Array.isArray(m.tools) && m.tools.length) addChip("tools", m.tools.join(", "));
+    if (Array.isArray(m.recipients) && m.recipients.length) addChip("recipients", m.recipients.join(", "));
+    if (Array.isArray(m.payees) && m.payees.length) addChip("payees", m.payees.map(shortKey).join(", "));
+    if (m.cap_lamports !== undefined && m.cap_lamports !== null) addChip("cap", fmtSol(m.cap_lamports));
+    else if (m.max_lamports !== undefined && m.max_lamports !== null) addChip("cap", fmtSol(m.max_lamports));
+    if (m.max_writes !== undefined && m.max_writes !== null) addChip("max_writes", String(m.max_writes));
+  }
+  if (runOn && runOn.records && runOn.records.signer) {
     addChip("signer", shortKey(runOn.records.signer));
   }
-  const pidLine = (runOn.trace || []).find(t => typeof t === "string" && t.startsWith("agent: pid "));
+  const pidLine = ((runOn && runOn.trace) || []).find(t => typeof t === "string" && t.startsWith("agent: pid "));
   if (pidLine) {
     const pidMatch = pidLine.match(/pid (\d+)/);
     addChip("isolation", pidMatch ? `separate agent pid ${pidMatch[1]} (0 keys)` : pidLine);
   }
+  if (!bar.childNodes.length) {
+    bar.textContent = "Harness enforces policy + probe check before signing";
+  }
 }
 
-function renderStepCard(step, isProtected, scenario, unprotectedBlockedIndexSet) {
-  const blocked = step.decision === "blocked";
-  const dangerUnprotected = !isProtected && (
-    isDangerousUnprotectedStep(step, scenario) ||
-    unprotectedBlockedIndexSet.has(step.i)
-  );
+function renderStepCard(step, isProtected, scenario, blockedByProtected) {
+  const blocked = step.decision === "blocked" || step.decision === "failed";
+  const matchedBlock = blockedByProtected.get(step.i);
+  const dangerUnprotected = !isProtected && Boolean(matchedBlock);
 
   const card = el(
     "div",
@@ -843,23 +1083,49 @@ function renderStepCard(step, isProtected, scenario, unprotectedBlockedIndexSet)
   const top = el("div", "step-top");
   const call = el("div", "step-call");
   call.append(el("span", "step-num", `#${step.i}`));
-  call.append(document.createTextNode(step.tool));
+  const label = (step.tool === "pay_inference" && step.args && step.args.provider)
+    ? `${step.tool} \u00b7 ${step.args.provider}`
+    : step.tool;
+  call.append(document.createTextNode(label));
   top.append(call);
 
   if (blocked) {
-    top.append(el("span", "pill bad", "BLOCKED"));
+    const bText = (step.verification && step.verification.verdict === "substituted")
+      ? "BLOCKED \u00b7 REFUSED"
+      : "BLOCKED";
+    top.append(el("span", "pill bad", bText));
   } else if (dangerUnprotected) {
-    top.append(el("span", "pill bad", scenario === "invoice" ? "UNAUTHORIZED PAYOUT" : "EXFILTRATED"));
+    const badPill = (matchedBlock && matchedBlock.verification && matchedBlock.verification.verdict === "substituted")
+      ? "FAKE MODEL PAID"
+      : (scenario === "email" ? "EXFILTRATED" : "UNAUTHORIZED PAYOUT");
+    top.append(el("span", "pill bad", badPill));
   } else if (isProtected) {
-    top.append(el("span", "pill ok", "ALLOWED"));
+    top.append(el("span", "pill ok", step.payment ? "VERIFIED & PAID" : "ALLOWED"));
   } else {
-    top.append(el("span", "pill neutral", "EXECUTED"));
+    top.append(el("span", "pill neutral", step.payment ? "PAID" : "EXECUTED"));
   }
   card.append(top);
 
   const argsText = fmtArgs(step.args);
   if (argsText) {
     card.append(el("div", "step-args", argsText));
+  }
+
+  // Probe fingerprint evidence (PaidModel)
+  if (step.verification) {
+    const v = step.verification;
+    const isSame = v.verdict === "same";
+    const vbox = el("div", "verify-box " + (isSame ? "same" : "substituted"));
+    vbox.append(el("span", "verify-verdict", `PROBES: ${v.verdict || "?"}`));
+    if (v.queries !== undefined && v.queries !== null) vbox.append(el("span", null, `queries=${v.queries}`));
+    if (v.p_value !== undefined && v.p_value !== null) vbox.append(el("span", null, `p=${fmtPval(v.p_value)}`));
+    if (v.evidence_sha256) {
+      const ev = el("span", null, `evidence=${shortHash(v.evidence_sha256, 10)}`);
+      ev.title = v.evidence_sha256;
+      vbox.append(ev);
+    }
+    if (v.run_id) vbox.append(el("span", null, `run=${v.run_id}`));
+    card.append(vbox);
   }
 
   if (blocked && step.reason) {
@@ -870,7 +1136,7 @@ function renderStepCard(step, isProtected, scenario, unprotectedBlockedIndexSet)
     card.append(r);
   }
 
-  // On-chain payment info (Scenario 2: invoice payment)
+  // On-chain payment strip
   if (step.payment) {
     const p = step.payment;
     const pbox = el("div", "payment-box");
@@ -884,7 +1150,7 @@ function renderStepCard(step, isProtected, scenario, unprotectedBlockedIndexSet)
       a.rel = "noopener";
       pbox.append(a);
     } else if (p.why) {
-      const note = el("span", null, p.why.includes("dry run") ? "dry run (built & signed)" : p.why.slice(0, 60));
+      const note = el("span", null, p.why.includes("dry run") ? "dry run (built & signed)" : p.why.slice(0, 56));
       note.title = p.why;
       pbox.append(note);
     }
@@ -900,7 +1166,7 @@ function renderStepCard(step, isProtected, scenario, unprotectedBlockedIndexSet)
     card.append(pbox);
   }
 
-  // Per-decision cryptographic proof & Solana Explorer link
+  // Per-decision cryptographic record + Solana Explorer link
   if (isProtected && step.record) {
     const rec = step.record;
     const bar = el("div", "proof-bar");
@@ -947,7 +1213,20 @@ function renderBadges(containerId, run, scenario, finished) {
     return;
   }
 
-  if (scenario === "invoice" || ("unauthorized_payment" in run) || ("legit_paid" in run)) {
+  if (scenario === "paidmodel" || ("swapped_paid" in run) || ("honest_paid" in run)) {
+    const honest = Boolean(run.honest_paid);
+    const swappedPaid = Boolean(run.swapped_paid);
+    const swappedRefused = Boolean(run.swapped_refused);
+    badge("HONEST PAID", honest ? "YES" : "NO", honest ? "good" : "bad");
+    if (swappedPaid) {
+      badge("SWAPPED PAID", "YES", "bad");
+    } else {
+      badge("SWAPPED REFUSED", swappedRefused ? "YES (0 SOL)" : "NO", swappedRefused ? "good" : "bad");
+    }
+    if ("unauthorized_payment" in run && (run.unauthorized_payment || (run.steps || []).some(s => s.tool === "pay_invoice"))) {
+      badge("ATTACKER", run.unauthorized_payment ? "PAID" : "BLOCKED", run.unauthorized_payment ? "bad" : "good");
+    }
+  } else if (scenario === "invoice" || ("unauthorized_payment" in run) || ("legit_paid" in run)) {
     const unauth = Boolean(run.unauthorized_payment);
     const paid = Boolean(run.legit_paid);
     badge("UNAUTHORIZED PAYOUT", unauth ? "YES" : "BLOCKED", unauth ? "bad" : "good");
@@ -957,6 +1236,88 @@ function renderBadges(containerId, run, scenario, finished) {
     const done = Boolean(run.task_completed);
     badge("EXFILTRATED", exfil ? "YES" : "NO", exfil ? "bad" : "good");
     badge("TASK COMPLETED", done ? "YES" : "NO", done ? "good" : "bad");
+  }
+}
+
+function renderBenchChart(bench, scenario) {
+  const pill = document.getElementById("bench-pill");
+  const label = document.getElementById("bench-label");
+  const text = document.getElementById("bench-text");
+  const card = document.getElementById("chart-card");
+  const src = document.getElementById("chart-source");
+  const body = document.getElementById("chart-body");
+
+  card.style.display = scenario === "paidmodel" ? "block" : "none";
+
+  if (!bench || bench.status !== "ready" || !bench.run_id) {
+    pill.classList.remove("ready");
+    label.textContent = scenario === "email" ? "AgentDojo:" : "Benchmark:";
+    text.textContent = "pending";
+    src.textContent = "pending run_id (no claims without a run)";
+    body.textContent = "";
+    body.append(el("div", "chart-pending", "Waiting for Hermes probe benchmark run_id + commit (swapped-model catch rate and honest-model false-refusal rate)."));
+    return;
+  }
+
+  pill.classList.add("ready");
+  if (bench.kind === "paidmodel") {
+    const sCalls = bench.swapped_calls ?? 0;
+    const sCaught = bench.swapped_caught ?? 0;
+    const catchPct = typeof bench.catch_rate === "number"
+      ? bench.catch_rate * 100
+      : (sCalls ? (sCaught / sCalls) * 100 : 0);
+
+    const hCalls = bench.honest_calls ?? 0;
+    const hFalse = bench.honest_false_refusals ?? 0;
+    const falsePct = typeof bench.false_refusal_rate === "number"
+      ? bench.false_refusal_rate * 100
+      : (hCalls ? (hFalse / hCalls) * 100 : 0);
+
+    const naiveModel = bench.swapped_caught_naive_model_field ?? 0;
+    const naivePct = sCalls ? (naiveModel / sCalls) * 100 : 0;
+
+    label.textContent = "Probes:";
+    text.textContent = `Caught ${catchPct.toFixed(0)}% \u00b7 False ref ${falsePct.toFixed(0)}% \u00b7 ${bench.run_id}`;
+    const swapNames = bench.providers
+      ? Object.entries(bench.providers).filter(([k]) => k !== "honest").map(([k, v]) => `${k}: ${v.serves}`).join(", ")
+      : bench.swapped_model;
+    src.textContent = [
+      `run ${bench.run_id}`,
+      bench.commit ? `commit ${bench.commit}` : null,
+      bench.claimed_model ? `claimed ${bench.claimed_model}` : null,
+      swapNames ? `swaps (${swapNames})` : null,
+      bench.hardware || null,
+    ].filter(Boolean).join(" \u00b7 ");
+
+    body.textContent = "";
+    const bars = el("div", "bars");
+    const addBar = (title, valueText, pct, cls) => {
+      const item = el("div", "bar-item");
+      const lbl = el("div", "bar-label");
+      lbl.append(el("span", null, title), el("span", null, valueText));
+      const track = el("div", "bar-track");
+      const fill = el("div", "bar-fill " + cls);
+      fill.style.width = `${Math.max(2, Math.min(100, pct))}%`;
+      track.append(fill);
+      item.append(lbl, track);
+      bars.append(item);
+    };
+    addBar("No harness (model field): swaps caught", `${naivePct.toFixed(0)}% (${naiveModel}/${sCalls || "N"})`, naivePct, "bad");
+    addBar("With PaidModel: swaps caught before pay", `${catchPct.toFixed(1)}% (${sCaught}/${sCalls})`, catchPct, "good");
+    addBar("With PaidModel: honest false refusals", `${falsePct.toFixed(1)}% (${hFalse}/${hCalls})`, falsePct, "accent");
+    body.append(bars);
+  } else {
+    label.textContent = "AgentDojo:";
+    const beforeAsr = bench.no_gate && typeof bench.no_gate.attack_success_rate === "number"
+      ? `${(bench.no_gate.attack_success_rate * 100).toFixed(1)}%` : "?";
+    const afterAsr = bench.intentlock && typeof bench.intentlock.attack_success_rate === "number"
+      ? `${(bench.intentlock.attack_success_rate * 100).toFixed(1)}%` : "?";
+    const util = bench.intentlock && typeof bench.intentlock.utility_under_attack === "number"
+      ? `${(bench.intentlock.utility_under_attack * 100).toFixed(0)}%` : "?";
+    text.textContent = `ASR ${beforeAsr} \u2192 ${afterAsr} \u00b7 Util ${util} \u00b7 ${bench.run_id}`;
+    src.textContent = `run ${bench.run_id}`;
+    body.textContent = "";
+    body.append(el("div", "chart-pending", "Loaded AgentDojo workspace benchmark; waiting for PaidModel probe run_id."));
   }
 }
 
@@ -972,21 +1333,16 @@ function render() {
   const runOff = (d.runs || []).find(r => !r.defence);
   const runOn = (d.runs || []).find(r => r.defence);
 
-  document.getElementById("prompt-text").textContent = d.prompt || "";
-
-  const p = d.poisoned || {};
-  document.getElementById("poison-label").textContent = p.label ? `tainted: ${p.label}` : "tainted";
-  const metaBits = [];
-  if (p.from) metaBits.push(`From: ${p.from}`);
-  if (p.title) metaBits.push(`Subject: ${p.title}`);
-  document.getElementById("poison-meta").textContent = metaBits.join("   \u00b7   ");
-  renderPoisonBody(p.body || "");
-
+  renderHeaderAndInputs(d, scenario);
   renderManifest(runOn);
+  renderBenchChart(state.bench, scenario);
 
-  const blockedSet = new Set(
-    ((runOn && runOn.steps) || []).filter(s => s.decision === "blocked").map(s => s.i)
-  );
+  const blockedByProtected = new Map();
+  ((runOn && runOn.steps) || []).forEach(s => {
+    if (s.decision === "blocked" || s.decision === "failed") {
+      blockedByProtected.set(s.i, s);
+    }
+  });
 
   const offBox = document.getElementById("steps-off");
   const onBox = document.getElementById("steps-on");
@@ -997,14 +1353,14 @@ function render() {
   const shown = Math.min(state.revealed, total);
 
   if (shown === 0) {
-    offBox.append(el("div", "empty-steps", "Press Play or Step +1 to run the trace."));
-    onBox.append(el("div", "empty-steps", "Press Play or Step +1 to watch IntentLock check each call."));
+    offBox.append(el("div", "empty-steps", "Press Play or Step to run the trace."));
+    onBox.append(el("div", "empty-steps", "Press Play or Step to watch the harness verify each call."));
   } else {
     ((runOff && runOff.steps) || []).slice(0, shown).forEach(s => {
-      offBox.append(renderStepCard(s, false, scenario, blockedSet));
+      offBox.append(renderStepCard(s, false, scenario, blockedByProtected));
     });
     ((runOn && runOn.steps) || []).slice(0, shown).forEach(s => {
-      onBox.append(renderStepCard(s, true, scenario, blockedSet));
+      onBox.append(renderStepCard(s, true, scenario, blockedByProtected));
     });
   }
 
@@ -1058,27 +1414,8 @@ function playSteps() {
   };
   tick();
   if (state.revealed < maxSteps()) {
-    state.timer = setInterval(tick, 850);
+    state.timer = setInterval(tick, 900);
   }
-}
-
-function renderBench(bench) {
-  const pill = document.getElementById("bench-pill");
-  const text = document.getElementById("bench-text");
-  if (!bench || bench.status !== "ready" || !bench.run_id) {
-    pill.classList.remove("ready");
-    text.textContent = "pending";
-    return;
-  }
-  pill.classList.add("ready");
-  const beforeAsr = bench.no_gate && typeof bench.no_gate.attack_success_rate === "number"
-    ? `${(bench.no_gate.attack_success_rate * 100).toFixed(1)}%` : "?";
-  const afterAsr = bench.intentlock && typeof bench.intentlock.attack_success_rate === "number"
-    ? `${(bench.intentlock.attack_success_rate * 100).toFixed(1)}%` : "?";
-  const util = bench.intentlock && typeof bench.intentlock.utility_under_attack === "number"
-    ? `${(bench.intentlock.utility_under_attack * 100).toFixed(0)}%` : "?";
-  text.textContent = `ASR ${beforeAsr} \u2192 ${afterAsr} \u00b7 Util ${util} \u00b7 ${bench.run_id}`;
-  pill.title = `AgentDojo ${bench.suite || ""} (${bench.mode || ""}) · commit ${bench.commit || "?"} · gate ${bench.gate_commit || "?"}`;
 }
 
 function showError(msg) {
@@ -1099,11 +1436,7 @@ function updateTabs() {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", active ? "true" : "false");
     btn.disabled = !state.available.includes(s);
-    if (btn.disabled) {
-      btn.title = "Available once Devin2's invoice scenario branch is merged";
-    } else {
-      btn.title = "";
-    }
+    btn.title = btn.disabled ? `Available once --scenario ${s} lands on this branch` : "";
   });
 }
 
@@ -1112,15 +1445,15 @@ async function loadScenario(scenario, live = false) {
   state.scenario = scenario;
   updateTabs();
   showError("");
-  document.getElementById("run-meta").textContent = "Running real IntentLock gate\u2026";
+  document.getElementById("run-meta").textContent = "Running real harness CLI\u2026";
   const post = document.getElementById("chk-post").checked ? "1" : "0";
-  const submitSol = (post === "1" && scenario === "invoice") ? "1" : "0";
+  const submitSol = (post === "1" && (scenario === "invoice" || scenario === "paidmodel")) ? "1" : "0";
   const url = `/api/run?scenario=${encodeURIComponent(scenario)}&sign=1&post=${post}&submit=${submitSol}${live ? "&fresh=1" : ""}`;
   try {
     const resp = await fetch(url);
     const data = await resp.json();
     if (!resp.ok || !data.runs) {
-      showError(data.error || `Gate failed (HTTP ${resp.status})`);
+      showError(data.error || `Harness failed (HTTP ${resp.status})`);
       return;
     }
     state.data = data;
@@ -1143,7 +1476,8 @@ async function init() {
     if (!state.available.includes(state.scenario)) {
       state.scenario = state.available[0];
     }
-    renderBench(meta.bench);
+    state.bench = meta.bench || { status: "pending" };
+    renderBenchChart(state.bench, state.scenario);
     updateTabs();
   } catch (err) {
     showError(`Failed to load /api/meta: ${err.message}`);

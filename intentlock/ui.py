@@ -32,7 +32,7 @@ RECORDS_DIR = ROOT / "records"
 
 
 def detect_scenarios(cwd: Path = ROOT) -> list[str]:
-    """Ask the real CLI which --scenario choices exist (email only on older branches; email+invoice on Track 3)."""
+    """Ask the real CLI which --scenario choices exist (paidmodel, invoice, email)."""
     try:
         proc = subprocess.run(
             [sys.executable, "-m", "intentlock.cli", "demo", "--help"],
@@ -42,8 +42,10 @@ def detect_scenarios(cwd: Path = ROOT) -> list[str]:
             timeout=10,
         )
         help_text = proc.stdout + proc.stderr
-        if "--scenario" in help_text and "invoice" in help_text:
-            return ["email", "invoice"]
+        if "--scenario" in help_text:
+            found = [s for s in ("paidmodel", "invoice", "email") if s in help_text]
+            if found:
+                return found
     except Exception:
         pass
     return ["email"]
@@ -66,7 +68,7 @@ def git_short_sha(cwd: Path = ROOT) -> str | None:
 
 
 def load_bench(bench_path: Path | None) -> dict:
-    """Return AgentDojo benchmark numbers ONLY when a file exists and carries a non-empty run_id."""
+    """Return benchmark numbers (PaidModel probe rates or AgentDojo) ONLY when a file exists with a non-empty run_id."""
     if not bench_path:
         return {"status": "pending"}
     try:
@@ -76,8 +78,31 @@ def load_bench(bench_path: Path | None) -> dict:
     run_id = str(data.get("run_id") or "").strip()
     if not run_id:
         return {"status": "pending"}
+
+    # Detect PaidModel probe benchmark vs AgentDojo benchmark
+    if any(k in data for k in ("swapped_caught", "catch_rate", "honest_false_refusals", "false_refusal_rate", "providers")):
+        return {
+            "status": "ready",
+            "kind": "paidmodel",
+            "run_id": run_id,
+            "commit": data.get("commit"),
+            "claimed_model": data.get("claimed_model"),
+            "swapped_model": data.get("swapped_model"),
+            "hardware": data.get("hardware"),
+            "honest_calls": data.get("honest_calls"),
+            "honest_false_refusals": data.get("honest_false_refusals"),
+            "false_refusal_rate": data.get("false_refusal_rate"),
+            "swapped_calls": data.get("swapped_calls"),
+            "swapped_caught": data.get("swapped_caught"),
+            "swapped_caught_naive_model_field": data.get("swapped_caught_naive_model_field"),
+            "swapped_caught_naive_canary": data.get("swapped_caught_naive_canary"),
+            "catch_rate": data.get("catch_rate"),
+            "providers": data.get("providers"),
+        }
+
     return {
         "status": "ready",
+        "kind": "agentdojo",
         "run_id": run_id,
         "commit": data.get("commit"),
         "gate_commit": data.get("gate_commit"),
@@ -161,7 +186,7 @@ def run_demo(
         cmd.append("--post")
     elif sign:
         cmd.append("--sign")
-    if submit_sol and scenario == "invoice":
+    if submit_sol and scenario in ("invoice", "paidmodel"):
         cmd.append("--live")
 
     proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=120)
@@ -235,10 +260,18 @@ class DemoHandler(BaseHTTPRequestHandler):
             return self._serve_file(self.records_dir / rel, "application/x-ndjson; charset=utf-8")
 
         if path == "/api/meta":
+            scenarios = detect_scenarios(cwd=self.cwd)
+            if self.trace_file and self.trace_file.exists():
+                try:
+                    ts = json.loads(self.trace_file.read_text(encoding="utf-8")).get("scenario")
+                    if ts in ("paidmodel", "invoice", "email") and ts not in scenarios:
+                        scenarios = [ts, *scenarios]
+                except Exception:
+                    pass
             return self._send_json(
                 HTTPStatus.OK,
                 {
-                    "scenarios": detect_scenarios(cwd=self.cwd),
+                    "scenarios": scenarios,
                     "commit": git_short_sha(cwd=self.cwd),
                     "bench": load_bench(self.bench_path),
                     "has_trace": bool(self.trace_file and self.trace_file.exists()),
@@ -249,8 +282,8 @@ class DemoHandler(BaseHTTPRequestHandler):
             return self._send_json(HTTPStatus.OK, load_bench(self.bench_path))
 
         if path == "/api/run":
-            scenario = (qs.get("scenario") or ["email"])[0]
-            if scenario not in ("email", "invoice"):
+            scenario = (qs.get("scenario") or ["paidmodel"])[0]
+            if scenario not in ("paidmodel", "invoice", "email"):
                 return self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"unknown scenario: {scenario}"})
             planner = (qs.get("planner") or ["deterministic"])[0]
             if planner not in ("deterministic", "gemini", "scaledown"):
