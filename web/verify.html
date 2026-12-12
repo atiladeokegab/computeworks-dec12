@@ -78,11 +78,18 @@ function row(name, ok, detail) {
   d.innerHTML = `<span class="${ok ? "ok" : "bad"}">${ok ? "PASS" : "FAIL"}</span><b>${name}</b><code></code>`;
   d.querySelector("code").textContent = detail; document.getElementById("checks").append(d); return ok;
 }
-async function rpc(method, params) {
-  const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
-  return (await r.json()).result;
+async function rpc(method, params) {   // retries a rate-limited (429) RPC with backoff; any other error is a FAIL, never "not found"
+  for (let wait = 1000; ; wait *= 2) {
+    const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+    if (r.status === 429 && wait <= 32000) { await new Promise(ok => setTimeout(ok, wait)); continue; }
+    if (!r.ok) throw Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    if (j.error) throw Error(j.error.message || JSON.stringify(j.error));
+    return j.result;
+  }
 }
+const accounts = {};   // one lookup per attested-signer account, not one per record
 function parse(text) {
   try { const j = JSON.parse(text); return Array.isArray(j) ? j : [j]; }
   catch { return text.split("\n").filter(l => l.trim()).map(l => JSON.parse(l)); }
@@ -125,7 +132,7 @@ async function verify(rec) {
     return all;
   }
   if (att && att.mode === "tdx") {
-    const acc = (await rpc("getAccountInfo", [att.attested_signer_pda, { encoding: "base64", commitment: "confirmed" }]) || {}).value;
+    const acc = (await (accounts[att.attested_signer_pda] ??= rpc("getAccountInfo", [att.attested_signer_pda, { encoding: "base64", commitment: "confirmed" }])) || {}).value;
     const d = acc ? Uint8Array.from(atob(acc.data[0]), c => c.charCodeAt(0)) : new Uint8Array();
     const ok = !!acc && acc.owner === VERIFIER && d.length === 154 && hex(d.slice(8, 40)) === hex(b58(rec.signer)) && d[40] === 5
       && new DataView(d.buffer).getBigUint64(137, true) !== 0n;
