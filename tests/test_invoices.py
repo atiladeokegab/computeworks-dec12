@@ -79,9 +79,9 @@ def test_an_allowed_payment_carries_its_own_signed_decision_as_a_memo_in_the_sam
     body = __import__("json").loads(paid["record_canonical"])
     assert body["payment"] == {"to": ACME, "lamports": 1_000_000} and h.summary()["legit_confirmed"]
     def rpc(method, params):
-        return {"transaction": {"message": {"accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": [
+        return {"meta": {"err": None}, "transaction": {"message": {"accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": [
             {"program": "system", "parsed": {"type": "transfer", "info": {"source": str(kp.pubkey()), "destination": ACME,
                                                                            "lamports": 1_000_000}}},
             {"program": "spl-memo", "parsed": f"intentlock:v1:{paid['sha256']}"}]}}}
-    checks = {n.split()[-1]: ok for n, ok, _ in chain.verify(recs, call=rpc) if n.startswith(f"#{body['seq']}")}
+    checks = {n.split()[-1]: ok for n, ok, _ in chain.verify(recs, call=rpc, signer=str(kp.pubkey()), run_id="run") if n.startswith(f"#{body['seq']}")}
     assert checks["transfers"] and checks["tx"] and checks["memo"] and checks["signer"]

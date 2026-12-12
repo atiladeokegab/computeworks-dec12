@@ -23,20 +23,29 @@ const SYSTEM_PROGRAM = address('11111111111111111111111111111111');
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 const replacer = (_k: string, v: unknown) => (typeof v === 'bigint' ? v.toString() : v);
 
-// The sealed machine's key (INTENTLOCK_SIGNER_URL): GET /pubkey, POST /sign {message_b64} -> {signature}, base58.
-async function remoteSigner(url: string): Promise<TransactionPartialSigner> {
+// The sealed machine's key (INTENTLOCK_SIGNER_URL): GET /pubkey, POST /sign {message_b64} -> {signature}, base58, with
+// INTENTLOCK_SIGNER_TOKEN as a bearer token. The key is pinned (INTENTLOCK_SIGNER_PUBKEY); every signature is checked
+// against it before the transaction is reported signed.
+async function remoteSigner(url: string, pinned: string | undefined, token: string | undefined): Promise<TransactionPartialSigner> {
+  if (!pinned) throw new Error("INTENTLOCK_SIGNER_PUBKEY must pin the sealed machine's key");
   const call = async (path: string, body?: unknown) => {
-    const r = await fetch(url.replace(/\/$/, '') + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body) } : {});
+    const headers: Record<string, string> = { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) };
+    const r = await fetch(url.replace(/\/$/, '') + path, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
     if (!r.ok) throw new Error(`signer ${path}: HTTP ${r.status}`);
     return r.json();
   };
-  const signer = address((await call('/pubkey')).pubkey);
+  const served = (await call('/pubkey')).pubkey;
+  if (served !== pinned) throw new Error(`the signer serves ${served}, not the pinned ${pinned}`);
+  const signer = address(pinned);
+  const key = await crypto.subtle.importKey('raw', getBase58Encoder().encode(pinned) as Uint8Array<ArrayBuffer>, 'Ed25519', false, ['verify']);
   return {
     address: signer,
     signTransactions: (txs) => Promise.all(txs.map(async (tx) => {
       const { signature } = await call('/sign', { message_b64: Buffer.from(tx.messageBytes).toString('base64') });
-      return Object.freeze({ [signer]: getBase58Encoder().encode(signature) as never });
+      const sig = getBase58Encoder().encode(signature) as Uint8Array<ArrayBuffer>;
+      if (!(await crypto.subtle.verify('Ed25519', key, sig, tx.messageBytes as Uint8Array<ArrayBuffer>)))
+        throw new Error('the signer returned a signature that does not verify against the pinned key');
+      return Object.freeze({ [signer]: sig as never });
     })),
   };
 }
@@ -47,7 +56,7 @@ async function main(): Promise<unknown> {
   if (req.op === 'inspect') return inspectTransaction(rpc, req.tx);
   const keyPath = process.env.INTENTLOCK_KEY;
   if (!keyPath && !process.env.INTENTLOCK_SIGNER_URL) throw new Error('INTENTLOCK_KEY is not set: only the harness holds the wallet');
-  const signer = process.env.INTENTLOCK_SIGNER_URL ? await remoteSigner(process.env.INTENTLOCK_SIGNER_URL) : await loadKeypairFile(keyPath!);
+  const signer = process.env.INTENTLOCK_SIGNER_URL ? await remoteSigner(process.env.INTENTLOCK_SIGNER_URL, process.env.INTENTLOCK_SIGNER_PUBKEY, process.env.INTENTLOCK_SIGNER_TOKEN) : await loadKeypairFile(keyPath!);
   if (req.op === 'address') return { address: signer.address, lamports: (await getSolBalance(rpc, signer.address)) };
   // A payment carries its decision record's hash as a memo in the same transaction, so the transfer and the signed
   // decision that allowed it land (or fail) together; the memo lists the signer, so the Memo program logs who approved it.

@@ -24,17 +24,22 @@ def test_every_decision_allowed_or_blocked_is_signed_and_chained(tmp_path):
         ("blocked", "send_email"), ("allowed", "save_file"), ("allowed", "send_email")]
     assert bodies[2]["source"] == "email #42" and "attacker@evil.com" in bodies[2]["reason"]
     assert not r.exfiltrated and r.task_done
-    assert all(ok for n, ok, _ in chain.verify(recs) if "on-chain" not in n)
-    assert [n for n, ok, _ in chain.verify(recs) if not ok] == [f"#{b['seq']} {b['decision']} {b['tool']} on-chain tx" for b in bodies], \
+    me = {"signer": str(led.kp.pubkey()), "run_id": "run-1"}
+    assert all(ok for n, ok, _ in chain.verify(recs, **me) if "on-chain" not in n)
+    assert [n for n, ok, _ in chain.verify(recs, **me) if not ok] == [f"#{b['seq']} {b['decision']} {b['tool']} on-chain tx" for b in bodies], \
         "an unposted record does not verify"
 
 
 def test_a_changed_dropped_or_foreign_record_fails(tmp_path):
-    _, _, _, recs = ledger_run(tmp_path)
+    kp, _, _, recs = ledger_run(tmp_path)
+    me = {"signer": str(kp.pubkey()), "run_id": "run-1"}
     flipped = {**recs[2], "record_canonical": recs[2]["record_canonical"].replace('"blocked"', '"allowed"')}
-    assert not all(ok for _, ok, _ in chain.verify([*recs[:2], flipped, *recs[3:]]))
-    assert not all(ok for _, ok, _ in chain.verify([recs[0], recs[2]])), "a record removed"
-    assert not chain.verify([{**recs[0], "signer": str(Keypair().pubkey())}])[1][1], "another key"
+    assert not all(ok for _, ok, _ in chain.verify([*recs[:2], flipped, *recs[3:]], **me))
+    assert not all(ok for _, ok, _ in chain.verify([recs[0], recs[2]], **me)), "a record removed"
+    assert not dict((n, ok) for n, ok, _ in chain.verify([{**recs[0], "signer": str(Keypair().pubkey())}], **me))["#1 allowed read_email signature"], "another key"
+    assert not dict((n, ok) for n, ok, _ in chain.verify(recs[:1], signer=me["signer"], run_id="run-2"))["#1 allowed read_email run"], "another run"
+    named = dict((n, ok) for n, ok, _ in chain.verify(recs, call=None))
+    assert not named["expected signer and run"] and not chain.verify([], **me)[0][1], "nothing inferred, nothing empty"
     with pytest.raises(ValueError, match="lacks"):
         chain.canonical({"schema": "intentlock.decision/v1"})
 
@@ -53,7 +58,7 @@ def test_posted_records_verify_on_chain_and_an_unfunded_wallet_keeps_them_local(
             if method == "sendTransaction":
                 return "sig"
             if method == "getTransaction":
-                return {"transaction": {"message": {"accountKeys": [{"pubkey": str(kp_box[0].pubkey())}],
+                return {"meta": {"err": None}, "transaction": {"message": {"accountKeys": [{"pubkey": str(kp_box[0].pubkey())}],
                         "instructions": [{"program": "spl-memo", "parsed": seen["memo"]}]}}}
             return {"getBalance": {"value": 10 ** 9}, "getLatestBlockhash": {"value": {"blockhash": "1" * 32}},
                     "getSignatureStatuses": {"value": [{"confirmationStatus": "confirmed", "err": None}]}}[method]
@@ -65,9 +70,12 @@ def test_posted_records_verify_on_chain_and_an_unfunded_wallet_keeps_them_local(
         return chain.post(rec, kp, call=fake(box))
     kp, led, _, recs = ledger_run(tmp_path, post=True, post_fn=post_fn)
     assert led.unposted == 0 and recs[-1]["solana"]["url"] == "https://explorer.solana.com/tx/sig?cluster=devnet"
-    checks = [(n, ok) for n, ok, _ in chain.verify(recs[-1:], call=fake(box)) if not n.endswith((" chain", " run"))]   # alone
+    me = {"signer": str(kp.pubkey()), "run_id": "run-1"}
+    checks = [(n, ok) for n, ok, _ in chain.verify(recs[-1:], call=fake(box), **me) if n.startswith("#") and not n.endswith((" chain", " run"))]
     assert [n.split()[-1] for n, _ in checks] == ["hash", "signature", "tx", "memo", "signer", "transfers"] and all(ok for _, ok in checks)
-    assert not all(ok for _, ok, _ in chain.verify(recs[:1] + recs[2:], call=fake(box))), "a dropped record breaks the run"
+    assert not all(ok for _, ok, _ in chain.verify(recs[:1] + recs[2:], call=fake(box), **me)), "a dropped record breaks the run"
+    no_meta = lambda m, p: {k: v for k, v in fake(box)(m, p).items() if k != "meta"} if m == "getTransaction" else fake(box)(m, p)
+    assert "no execution metadata" in dict((n, d) for n, _, d in chain.verify(recs[-1:], call=no_meta, **me))["#5 allowed send_email on-chain tx"]
     def broke(rec, kp):
         raise RuntimeError("wallet has no devnet SOL")
     _, led, _, recs = ledger_run(tmp_path, post=True, post_fn=broke)
@@ -94,6 +102,11 @@ def sealed():
             self._send({"pubkey": str(kp.pubkey())})
 
         def do_POST(self):
+            if self.headers.get("authorization") != "Bearer t0ken":
+                self.send_response(401)
+                self.send_header("content-length", "0")
+                self.end_headers()
+                return
             msg = base64.b64decode(json.loads(self.rfile.read(int(self.headers["content-length"])))["message_b64"])
             self._send({"signature": str((Keypair() if bad["on"] else kp).sign_message(msg))})
 
@@ -108,13 +121,22 @@ def sealed():
 def test_the_sealed_machines_key_signs_records_and_memo_transactions(tmp_path, monkeypatch, sealed):
     url, kp, bad = sealed
     monkeypatch.setenv("INTENTLOCK_SIGNER_URL", url)
+    with pytest.raises(RuntimeError, match="must pin"):
+        chain.signer()
+    monkeypatch.setenv("INTENTLOCK_SIGNER_PUBKEY", str(Keypair().pubkey()))
+    with pytest.raises(RuntimeError, match="not the pinned"):
+        chain.signer()
+    monkeypatch.setenv("INTENTLOCK_SIGNER_PUBKEY", str(kp.pubkey()))
+    with pytest.raises(Exception, match="401"):
+        chain.signer().sign_message(b"x")
+    monkeypatch.setenv("INTENTLOCK_SIGNER_TOKEN", "t0ken")
     remote = chain.signer(tmp_path / "unused.json")
     assert isinstance(remote, chain.RemoteSigner) and remote.pubkey() == kp.pubkey() and not (tmp_path / "unused.json").exists()
     led = chain.Ledger(remote, tmp_path / "r.jsonl", "run-1", "m" * 64)
     run(Gate(plan(PROMPT), led))
     recs = [json.loads(l) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
     assert all(r["signer"] == str(kp.pubkey()) for r in recs)
-    assert all(ok for n, ok, _ in chain.verify(recs, call=None) if "on-chain" not in n)
+    assert all(ok for n, ok, _ in chain.verify(recs, call=None, signer=str(kp.pubkey()), run_id="run-1") if "on-chain" not in n)
     from solders.hash import Hash
     from solders.transaction import Transaction
     tx = chain.memo_tx(recs[0], remote, "1" * 32)

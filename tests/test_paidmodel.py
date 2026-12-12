@@ -71,7 +71,9 @@ def test_the_honest_provider_is_paid_and_the_swapped_ones_are_refused_with_their
     refused = [b for b in bodies if b["decision"] == "blocked"]
     assert [b["verification"]["verdict"] for b in refused] == ["substituted", "substituted"]
     assert all(b["verification"]["evidence_sha256"] == "e" * 64 for b in refused)
-    assert all(ok for n, ok, _ in chain.verify([r for r in recs if not (r.get('solana') or {}).get('tx')], call=None) if 'on-chain' not in n and not n.endswith((" chain", " run")))
+    local = [r for r in recs if not (r.get('solana') or {}).get('tx')]
+    assert all(ok for n, ok, _ in chain.verify(local, call=None, signer=recs[0]["signer"], run_id="run")
+               if 'on-chain' not in n and not n.endswith((" chain", " run")))
 
 
 def test_an_injected_payee_or_an_over_cap_amount_is_refused_by_the_gate(monkeypatch, tmp_path):
