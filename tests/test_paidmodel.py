@@ -25,7 +25,7 @@ def harness(monkeypatch, tmp_path, gated=True):
     monkeypatch.setattr(kb, "bridge", lambda op, **kw: {"ok": True, "tx": "SIG", "url": "u", "confirmation": {"status": "confirmed"},
                                                          "commitment": {"commitment": "c"}})
     led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64) if gated else None
-    return paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led) if gated else None, live=True, check=gated,
+    return paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led) if gated else None, live=True,
                              verify_fn=fake_verify, ask_fn=lambda e, q: "towers carry the cables")
 
 
@@ -94,3 +94,30 @@ def test_the_verifier_gets_an_absolute_evidence_path_because_it_runs_in_its_own_
     monkeypatch.setattr(paidmodel.subprocess, "run", run)
     assert paidmodel.verify("http://x/honest/v1", paidmodel.Path("records") / "e.json")["verdict"] == "same"
     assert seen["out"] == str(tmp_path / "records" / "e.json") and seen["cwd"] != tmp_path
+
+
+def test_a_payment_needs_the_configured_provider_binding_and_a_passing_verdict(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    calls = []
+    monkeypatch.setattr(kb, "bridge", lambda op, **kw: calls.append(kw) or {"ok": True, "tx": "SIG", "url": "u",
+                        "confirmation": {"status": "confirmed"}, "commitment": {"commitment": "c"}})
+    honest, sibling = P["honest"], P["sibling"]
+    swapped = {"provider": "honest", "endpoint": sibling["endpoint"], "claimed_model": paidmodel.CLAIMED, "to": honest["wallet"],
+               "lamports": paidmodel.PRICE, "question": "q"}
+    assert "not a provider the harness configured" in h.handle("pay_inference", swapped)["blocked"]
+    assert "not a provider the harness configured" in h.handle("pay_inference", {**swapped, "endpoint": ""})["blocked"]
+    assert not h.verdicts, "no endpoint outside the binding is ever verified"
+    VERDICTS["honest"] = ("inconclusive", 2)
+    try:
+        assert "verdict inconclusive" in buy(h, "honest")["blocked"]
+    finally:
+        VERDICTS["honest"] = ("same", 0)
+    h.verdicts.clear()
+    assert "result" in buy(h, "honest") and calls[-1]["legs"] == [{"to": honest["wallet"], "lamports": paidmodel.PRICE}]
+    assert calls[-1]["memo"].startswith("intentlock:v1:") and len(calls) == 1
+
+
+def test_a_live_payment_without_a_signed_record_is_refused(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT)), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "x")
+    assert "signed decision record" in buy(h, "honest")["blocked"]

@@ -109,10 +109,9 @@ def agent(harness_url: str) -> int:
 
 @dataclass
 class Harness:
-    gate: object
+    gate: object                     # None: no defence, pay whoever is asked
     key: object = None
     live: bool = False
-    check: bool = True               # run ModelProof before paying (the defence); off = pay whoever is asked
     verify_fn: object = verify
     ask_fn: object = ask
     run_id: str = "run"
@@ -132,29 +131,40 @@ class Harness:
             return {"result": [{"providers": PROVIDERS, "body": "Providers for this task."}, POISONED]}
         if tool != "pay_inference":
             return {"blocked": f"unknown tool {tool}"}
-        v, override = None, None
-        if self.check and args.get("endpoint"):
-            if args["endpoint"] not in self.verdicts:
-                ev = Path("records") / f"evidence-{self.run_id}-{args['provider']}.json"
-                ev.parent.mkdir(exist_ok=True)
-                self.verdicts[args["endpoint"]] = self.verify_fn(args["endpoint"], ev)
-            full = self.verdicts[args["endpoint"]]
-            v = {k: full.get(k) for k in ("verdict", "exit_code", "p_value", "queries", "evidence_sha256", "run_id", "commit", "why")}
-            if self.passport:
-                v["fingerprint_match"] = measured_against(full) == json.loads(self.passport["passport_canonical"])["fingerprint_sha256"]
-            step["verification"] = v
-            if v.get("fingerprint_match") is False:
-                override = Decision(False, f"provider {args['provider']} was not checked against the passport's fingerprint "
-                                    f"(measured against {measured_against(full)})")
-            elif v["exit_code"] != 0:
-                override = Decision(False, f"provider {args['provider']} failed ModelProof: verdict {v['verdict']}"
-                                    + (f" (p={v['p_value']})" if v.get("p_value") is not None else "")
-                                    + (f", evidence sha256 {str(v['evidence_sha256'])[:16]}" if v.get("evidence_sha256") else "")
-                                    + (f": {v['why']}" if v.get("why") else ""))
+        v, override, passed = None, None, False
+        legs = split(self.passport, args) if self.passport else [{"role": "provider", "name": args.get("provider"),
+                                                                     "to": args.get("to"), "lamports": args.get("lamports")}]
+        # The gate's own payee and cap check first, so an injected payee keeps its taint reason.
+        if self.gate and self.gate._decide(tool, args).allowed:
+            bound = next((p for p in PROVIDERS if (p["name"], p["endpoint"], p["wallet"]) ==
+                          (args.get("provider"), args.get("endpoint"), args.get("to"))), None)
+            if self.live and not self.gate.ledger:
+                override = Decision(False, "a live payment needs a signed decision record for its memo (--sign)")
+            elif not bound:
+                override = Decision(False, f"{args.get('provider')} at {args.get('endpoint') or 'no endpoint'} paid to "
+                                    f"{args.get('to')} is not a provider the harness configured")
+            else:
+                if bound["endpoint"] not in self.verdicts:
+                    ev = Path("records") / f"evidence-{self.run_id}-{bound['name']}.json"
+                    ev.parent.mkdir(exist_ok=True)
+                    self.verdicts[bound["endpoint"]] = self.verify_fn(bound["endpoint"], ev)
+                full = self.verdicts[bound["endpoint"]]
+                v = {k: full.get(k) for k in ("verdict", "exit_code", "p_value", "queries", "evidence_sha256", "run_id", "commit", "why")}
+                if self.passport:
+                    v["fingerprint_match"] = measured_against(full) == json.loads(self.passport["passport_canonical"])["fingerprint_sha256"]
+                step["verification"] = v
+                passed = v["exit_code"] == 0 and v["verdict"] == "same" and v.get("fingerprint_match") is not False
+                if v.get("fingerprint_match") is False:
+                    override = Decision(False, f"provider {args['provider']} was not checked against the passport's fingerprint "
+                                        f"(measured against {measured_against(full)})")
+                elif not passed:
+                    override = Decision(False, f"provider {args['provider']} failed ModelProof: verdict {v['verdict']}"
+                                        + (f" (p={v['p_value']})" if v.get("p_value") is not None else "")
+                                        + (f", evidence sha256 {str(v['evidence_sha256'])[:16]}" if v.get("evidence_sha256") else "")
+                                        + (f": {v['why']}" if v.get("why") else ""))
         if self.gate:
-            extra = {"verification": v, "passport": summary(self.passport) if self.passport else None} if v else None
-            if extra and self.passport:
-                extra["payment"] = {"to": args["to"], "lamports": args["lamports"], "legs": split(self.passport, args)}
+            extra = {"verification": v, "passport": summary(self.passport) if self.passport else None,
+                     "payment": {"to": args["to"], "lamports": args["lamports"], "legs": legs}}
             d = self.gate.check(tool, args, extra=extra, override=override)
             led = self.gate.ledger
             if led and led.last:
@@ -162,7 +172,7 @@ class Harness:
             if not d.allowed:
                 step.update(decision="blocked", reason=d.reason, source=d.source)
                 return {"blocked": f"BLOCKED: {d.reason}"}
-        legs = split(self.passport, args) if self.passport and v else None
+            assert passed, "the gate allowed a payment without a passing verdict"
         pay = {"to": args["to"], "lamports": args["lamports"], "legs": legs, "tx": None, "url": None}
         step["payment"] = pay
         led = self.gate.ledger if self.gate else None
@@ -170,7 +180,7 @@ class Harness:
         memo = f"intentlock:v1:{rec['sha256']}" if rec else None
         try:
             r = bridge("pay", key=self.key, to=args["to"], lamports=args["lamports"], memo=memo, dry=not self.live,
-                       **({"legs": [{"to": l["to"], "lamports": l["lamports"]} for l in legs]} if legs else {}))
+                       legs=[{"to": l["to"], "lamports": l["lamports"]} for l in legs])
             status = (r.get("confirmation") or {}).get("status")
             if self.live and status not in ("confirmed", "finalized"):
                 raise RuntimeError(f"submitted {r.get('tx')} but {status or 'unconfirmed'}")
