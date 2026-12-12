@@ -94,7 +94,8 @@ body.film #ctl,body.film .hint{display:none}
 <script>
 "use strict";
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
-const TRACE = Q.get("trace") || "traces/paidmodel-sealed-20261212T140608Z-paidmodel-704707-src-devin2-chain-bf673f8.json";
+let IS_JSON = true;   // set at boot: the trace is a run object (.json or the box's /api/run), not a .jsonl record file
+let TRACE = Q.get("trace") || "traces/paidmodel-sealed-20261212T140608Z-paidmodel-704707-src-devin2-chain-bf673f8.json";
 const OFF_TRACE = "traces/paidmodel-live-20261212T135256Z-paidmodel-849fb8-src-devin2-chain-b136a56.json";   // the "Without PaidModel" scene: this run's harness-off (defence: false) dry run, used when the main trace has none
 const BOX = "http://136.71.64.250:8080";   // the public box: verify page and /rpc to our own validator
 // What each fake really serves (the demo's provider setup; sneaky_proxy.py serves q4 after passing verify)
@@ -616,7 +617,7 @@ async function infoSealed() {
 }
 function infoShop(s) { const bs = REC.beats.filter(b => b.provider === s.prov), paid = bs.filter(b => b.kind === "paid").length, ref = bs.filter(b => b.kind === "refused" || b.kind === "spot_failed").length, leg = bs[0] && bs[0].c.payment.legs.find(l => l.role === "provider");
   card("Shop " + (s.i + 1) + ": sign says " + MODEL_LABEL, paid ? "<span style='color:var(--ok)'>Real model</span>" : ref ? "<span style='color:var(--bad)'>Fake: not the same model</span>" : "", [["Calls in this run", bs.length + " (" + paid + " paid, " + ref + " refused)"], ["Shop wallet", leg ? mono(leg.to) : "none"], ["Hidden tests used", bs.map(b => b.c.verification ? b.c.verification.queries : "-").join(", ")], ["Receipts", "click its notes on the board"]]); }
-function infoBank() { if (/\.json$/.test(TRACE) || signerKey() === SEALED_KEY) return infoSealed(); const a = REC.attestation || {}; card("Bank: the harness", "The agent has no purse. It asks the banker.", [["Signer key", mono(a.signer || "")], ["Hardware", esc(a.label || "")], ["Verifier program", mono(a.verifier_program || "")], ["Spent so far", esc(sol(stats.spent))]]); }
+function infoBank() { if (IS_JSON || signerKey() === SEALED_KEY) return infoSealed(); const a = REC.attestation || {}; card("Bank: the harness", "The agent has no purse. It asks the banker.", [["Signer key", mono(a.signer || "")], ["Hardware", esc(a.label || "")], ["Verifier program", mono(a.verifier_program || "")], ["Spent so far", esc(sol(stats.spent))]]); }
 function infoHouse(k) { const leg = REC.beats.map(b => b.c.payment && b.c.payment.legs.find(l => l.role === k)).find(Boolean); card(HOUSES[k].name, "Received " + esc(sol(received[k])) + " so far", [["Who", esc(leg ? leg.name : "")], ["Wallet", leg ? mono(leg.to) : ""], ["Share per paid call", leg ? esc(sol(leg.lamports)) : ""]]); }
 function infoBoard() { card("Town ledger: Solana", "Every decision is pinned here, signed", [["Run", mono(REC.run)], ["Network", esc(REC.cluster || "")], ["Decisions", REC.beats.length + " signed records"], ["File", mono(TRACE)], ["Validator now", "<span id=live-chain>Asking the validator...</span>"], ["Transactions", "<a href='" + esc(boxUrl("tx.html?run=" + encodeURIComponent(REC.run || ""))) + "' target=_blank rel=noopener>See all of this run's transactions</a>"], ["Verify", verifyLink()]]);
   const el = $("live-chain"); Promise.all([rpc("getSlot", []), rpc("getVersion", [])]).then(([s, v]) => { el.innerHTML = "<b class=ok>live</b>: slot " + esc(s) + ", solana-core " + esc(v["solana-core"]); }, () => { el.textContent = NO_RPC; }); }
@@ -657,10 +658,13 @@ addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["a
 
 (async function boot() {
   try {
-    const [folk, txt] = await Promise.all([img("assets/aitown/32x32folk.png"), fetch(TRACE).then(r => { if (!r.ok) throw new Error("trace " + r.status); return r.text(); })]);
-    FOLK = folk; REC = /\.json$/.test(TRACE) ? VillageRecords.parseTrace(JSON.parse(txt)) : VillageRecords.parseRecords(txt);
+    // On the box the village shows the latest run (/api/run). Anywhere that has no such endpoint, or with ?trace=, it shows the committed trace.
+    let latest = null; if (!Q.get("trace")) try { const rq = await fetch("/api/run", { cache: "no-store" }); if (rq.ok) { const T = VillageRecords.parseTrace(await rq.json()); if (T.beats.length) latest = T; } } catch (e) { latest = null; }
+    const [folk, txt] = await Promise.all([img("assets/aitown/32x32folk.png"), latest ? null : fetch(TRACE).then(r => { if (!r.ok) throw new Error("trace " + r.status); return r.text(); })]);
+    IS_JSON = !!latest || /\.json$/.test(TRACE); if (latest) TRACE = "/api/run (the box's latest run)";
+    FOLK = folk; REC = latest || (IS_JSON ? VillageRecords.parseTrace(JSON.parse(txt)) : VillageRecords.parseRecords(txt));
     if (!REC.beats.some(b => b.provider === "sneaky")) { SHOPS.pop(); actors.splice(actors.indexOf(keepers.pop()), 1); SHOPS.forEach(s => s.x += 46); }
-    if (!REC.off && /\.json$/.test(TRACE)) try { const o = VillageRecords.parseTrace(await (await fetch(OFF_TRACE)).json()); if (o.off) { REC.off = o.off; REC.offRun = o.run; } } catch (e) { /* no Without scene then */ }
+    if (!REC.off && IS_JSON) try { const o = VillageRecords.parseTrace(await (await fetch(OFF_TRACE)).json()); if (o.off) { REC.off = o.off; REC.offRun = o.run; } } catch (e) { /* no Without scene then */ }
     await buildGround();
     const pp = (REC.beats.find(b => b.c.passport) || {}).c; if (pp) MODEL_LABEL = pp.passport.model_id.split("/").pop();
     $("pill").textContent = REC.cluster ? REC.cluster.replace(/^own Solana validator, not devnet$/, "Own Solana validator") : "Not on chain"; $("pill").title = REC.cluster || "";

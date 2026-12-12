@@ -31,6 +31,7 @@ LIVE_KEYS = ("fresh", "live", "submit", "post")
 RATE = 600   # requests per IP per minute: one verify page makes ~50 /rpc reads, and a venue shares one IP; shortcut: in-memory, per process, fine for one demo box
 LIVE_TIMEOUT = 420
 LIVE_LOCK = threading.Lock()
+PINNED = False   # set by --trace in main()
 LIVE_STARTED: list[float] = []   # monotonic start of the live run in progress, if any
 def progress(records_dir: Path) -> dict:
     """Which beat a live run is on: the without-harness pass leaves no records; the gated pass writes one per decision."""
@@ -216,7 +217,8 @@ class PublicHandler(ui.DemoHandler):
             if "runs" in payload and submitted and code in (0, 4):   # only on-chain runs replace the replay: 0 confirmed, 4 caught after one payment (sneaky)
                 out = self.cwd / "web" / "traces" / f"live-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.json"
                 out.write_text(json.dumps(payload))
-                self.server.RequestHandlerClass.keywords["trace_file"] = out   # later visitors replay this run
+                if not PINNED:   # --trace pins the replay: a live run is shown by its own verify link, never by swapping /api/run
+                    self.server.RequestHandlerClass.keywords["trace_file"] = out   # later visitors replay this run
             return self._send_json(HTTPStatus.OK if "runs" in payload else HTTPStatus.INTERNAL_SERVER_ERROR, payload)
         finally:
             LIVE_LOCK.release()
@@ -228,6 +230,8 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--trace", type=Path, help="recorded run to replay (default: newest web/traces/*.json)")
     args = ap.parse_args()
+    global PINNED
+    PINNED = args.trace is not None
     traces = ui.ROOT / "web" / "traces"   # prefer this box's own live runs: git pull also brings newer-mtime traces from other hosts
     trace = args.trace or max(list(traces.glob("live-*.json")) or list(traces.glob("*.json")), key=lambda p: p.stat().st_mtime, default=None)
     srv = ui.make_server(args.host, args.port, bench_path=Path(os.environ["INTENTLOCK_BENCH"]) if os.environ.get("INTENTLOCK_BENCH") else None,
