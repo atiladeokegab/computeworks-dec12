@@ -1,12 +1,12 @@
-"""Two OpenAI-style endpoints in one process, both claiming to be Qwen3.5-0.8B.
+"""OpenAI-style endpoints in one process, all claiming to be the same model.
 
-/honest/v1/chat/completions serves the real weights.
-/cheat/v1/chat/completions secretly serves a substitute (--swap):
-  base     the Base model (a different, cheaper-to-train checkpoint)
-  int8     the real weights, dynamically quantised to int8 (cheaper to serve)
-  perturb  the real weights plus small Gaussian noise (tampered weights)
+Every endpoint answers as the claimed model (Qwen3-1.7B):
+  /honest/v1     the real weights
+  /sibling/v1    secretly Qwen3-0.6B, the cheaper sibling
+  /q4/v1         secretly the claimed weights quantised to 4 bits (round-to-nearest, groups of 128, as cheap hosts do)
+  /perturb/v1    secretly the claimed weights plus small noise (tampered), only with --perturb
 
-uv run python -m modelproof.serve --swap int8 --port 8090
+uv run python -m modelproof.serve --port 8090
 """
 
 import argparse
@@ -21,12 +21,21 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from modelproof.core import MAX_NEW_TOKENS, MODEL_ID, generate
 
 
-def load_cheat(kind: str, honest):
-    if kind == "base":
-        return AutoModelForCausalLM.from_pretrained(MODEL_ID + "-Base", dtype=torch.float32).eval()
+SIBLING = "Qwen/Qwen3-0.6B"
+
+
+def load_cheat(kind: str):
+    if kind == "sibling":
+        return AutoModelForCausalLM.from_pretrained(SIBLING, dtype=torch.float32).eval()
     m = AutoModelForCausalLM.from_pretrained(MODEL_ID, dtype=torch.float32).eval()
-    if kind == "int8":
-        return torch.ao.quantization.quantize_dynamic(m, {torch.nn.Linear}, dtype=torch.qint8)
+    if kind == "q4":  # 4-bit symmetric RTN per group of 128, dequantised back to fp32 so it runs on CPU
+        with torch.no_grad():
+            for mod in m.modules():
+                if isinstance(mod, torch.nn.Linear) and mod.weight.shape[1] % 128 == 0:
+                    w = mod.weight.view(-1, 128)
+                    scale = w.abs().amax(dim=1, keepdim=True).clamp(min=1e-8) / 7
+                    w.copy_((w / scale).round().clamp(-8, 7) * scale)
+        return m
     if kind == "perturb":
         g = torch.Generator().manual_seed(0)
         with torch.no_grad():
@@ -47,13 +56,15 @@ class ChatReq(BaseModel):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--swap", default="int8", choices=["base", "int8", "perturb"])
+    ap.add_argument("--perturb", action="store_true", help="also serve /perturb (one more copy in memory)")
     ap.add_argument("--port", type=int, default=8090)
     args = ap.parse_args()
     torch.set_num_threads(2)  # shared VM
     tok = AutoTokenizer.from_pretrained(MODEL_ID)
     honest = AutoModelForCausalLM.from_pretrained(MODEL_ID, dtype=torch.float32).eval()
-    models = {"honest": honest, "cheat": load_cheat(args.swap, honest)}
+    models = {"honest": honest, "sibling": load_cheat("sibling"), "q4": load_cheat("q4")}
+    if args.perturb:
+        models["perturb"] = load_cheat("perturb")
     app = FastAPI()
 
     def make(name):
