@@ -28,7 +28,9 @@ body.film #pause{visibility:hidden}
 #chip .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px}
 #card .live{margin-top:4px;padding:8px 10px;border-left:4px solid var(--ok);background:#fff;font-size:16px;line-height:1.5}
 #caption{position:absolute;left:0;right:0;bottom:0;height:84px;display:flex;align-items:center;justify-content:center;background:#fbf3dcee;border-top:3px solid var(--edge);color:var(--ink);font-size:38px;font-weight:800;letter-spacing:-.01em}
-#caption .ok{color:var(--ok)}#caption .bad{color:var(--bad)}
+#caption .ok{color:var(--ok)}#caption .bad{color:var(--bad)}#caption .capn{font-size:.6em;opacity:.55;margin-right:12px}
+#prog{position:absolute;left:0;bottom:84px;height:6px;width:0;background:var(--ok);transition:width .4s linear;z-index:40;display:none}
+#endcard{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:#fbf3dc;border:4px solid var(--edge);border-radius:14px;padding:26px 40px;font-size:30px;font-weight:800;line-height:1.5;text-align:center;white-space:nowrap;color:var(--ink);z-index:50;display:none;box-shadow:0 10px 40px #0006}#endcard small{display:block;font-size:.6em;font-weight:600}#endcard .ok{color:var(--ok)}
 .bubble{position:absolute;z-index:3;transform:translate(-50%,-100%);background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:6px 14px;font-size:22px;font-weight:800;white-space:nowrap;pointer-events:none}
 .bubble:after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-8px;border:8px solid transparent;border-top-color:var(--ink)}
 .bubble.chat{font-size:15px;font-weight:700;padding:3px 9px;border-width:2px;opacity:.92;z-index:2}.bubble.chat:after{bottom:-10px;margin-left:-6px;border-width:6px}
@@ -79,7 +81,7 @@ body.film #ctl,body.film .hint{display:none}
   </div>
   <button id="chip" title="Open this receipt"></button>
   <div id="pause">Paused · P resumes · → plays one beat</div>
-  <div id="caption"></div>
+  <div id="caption"></div><div id="prog"></div><div id="endcard"></div>
   <div id="offnote"></div>
   <div id="modal"><div id="card" role="dialog" aria-modal="true"></div></div>
   <div id="trick" role="dialog" aria-label="Trick the agent">
@@ -94,7 +96,8 @@ body.film #ctl,body.film .hint{display:none}
 <script>
 "use strict";
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
-const TRACE = Q.get("trace") || "traces/paidmodel-sealed-20261212T140608Z-paidmodel-704707-src-devin2-chain-bf673f8.json";
+let IS_JSON = true;   // set at boot: the trace is a run object (.json or the box's /api/run), not a .jsonl record file
+let TRACE = Q.get("trace") || "traces/paidmodel-sealed-20261212T140608Z-paidmodel-704707-src-devin2-chain-bf673f8.json";
 const OFF_TRACE = "traces/paidmodel-live-20261212T135256Z-paidmodel-849fb8-src-devin2-chain-b136a56.json";   // the "Without PaidModel" scene: this run's harness-off (defence: false) dry run, used when the main trace has none
 const BOX = "http://136.71.64.250:8080";   // the public box: verify page and /rpc to our own validator
 // What each fake really serves (the demo's provider setup; sneaky_proxy.py serves q4 after passing verify)
@@ -113,11 +116,14 @@ async function sealLookup() { const v = (await rpc("getAccountInfo", [SEAL.accou
 async function rpc(method, params) { const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }); if (!r.ok) throw new Error("rpc " + r.status); return (await r.json()).result; }
 const TRUE_MODEL = { sibling: "Qwen3-0.6B", q4: "1.7B 4-bit", sneaky: "1.7B 4-bit" };
 if (Q.get("film") === "1") document.body.classList.add("film");
+const AUTO = Q.get("autoplay") === "1", SP = AUTO ? 1.5 : 1;   // ?autoplay=1: the story starts on load, runs 1.5x, numbers its captions, shows an end card and replays
+let CAPN = 0;
+const prog = f => { if (AUTO) { $("prog").style.display = "block"; $("prog").style.width = Math.round(f * 100) + "%"; } };
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const sol = l => (Math.round(l / 1e5) / 1e4) + " SOL";
 let PAUSED = false, STEP = false;   // P pauses and resumes; Right arrow plays one beat, then pauses
-const wait = ms => new Promise(r => { let left = REDUCED ? Math.min(ms, 200) : ms; const t = setInterval(() => { if (!PAUSED && (left -= 50) <= 0) { clearInterval(t); r(); } }, 50); });   // the clock stops while paused
+const wait = ms => new Promise(r => { let left = REDUCED ? Math.min(ms, 200) : ms; const t = setInterval(() => { if (!PAUSED && (left -= 50 * SP) <= 0) { clearInterval(t); r(); } }, 50); });   // the clock stops while paused
 function setPaused(v) { PAUSED = v; $("pause").style.display = v ? "block" : "none"; }
 
 /* ---------- fit ---------- */
@@ -203,7 +209,7 @@ function face(a, d) { a.dir = d; }
 /* ---------- effects ---------- */
 const parts = [], flyers = [], smoke = [], birds = [{ x: -40, y: 70, v: 34 }, { x: -120, y: 90, v: 30 }, { x: -300, y: 60, v: 40 }, { x: -420, y: 110, v: 27 }, { x: -560, y: 80, v: 36 }];
 let CUT = null, chatT = 2;   // CUT: the open shop cutaway { s, i, q, spot, reveal }
-const CHAT = { keeper: () => [MODEL_LABEL + " here!", "Pay per call!", "GPUs are warm!"], guard: () => ["No hidden payments past me.", "Gate's watched."], ada: () => ["My agent holds no key.", "Three of us, one agent."], walker: () => ["Which shop is real?", "Same sign on every shop...", "Receipts are on the board.", "Busy day at the market."] };
+const CHAT = { keeper: () => [MODEL_LABEL + " here!", "Pay per call!", "Open all day!"], guard: () => ["No hidden payments past me.", "Gate's watched."], ada: () => ["My agent holds no key.", "Three of us, one agent."], walker: () => ["Which shop is real?", "Same sign on every shop...", "Receipts are on the board.", "Busy day at the market."] };
 function chatter() { const who = [...keepers.filter(k => !k.hidden && !k.label && !k.path).map(k => [k, "keeper"]), [guard, "guard"], [ada, "ada"], ...walkers.map(w => [w, "walker"])], [a, kind] = who[Math.floor(Math.random() * who.length)], lines = CHAT[kind](); bubble(a, lines[Math.floor(Math.random() * lines.length)], "chat", 2000); }
 // The inside of the shop the banker is testing: racks, a worker, the model on the bench. The model's name stays "?" until the hidden tests are back.
 function drawCut(t) { const c = CUT; if (!c) return; const s = c.s, w = 170, h = 118, x = 444, y = 238, kp = keepers[s.i];   // beside the receipts board, so the shop's sign and the agent stay in view
@@ -240,7 +246,7 @@ function bubble(a, text, cls = "", ms = 2400) {
   return b;
 }
 const bubbles = new Set();
-function caption(html) { $("caption").innerHTML = html; }
+function caption(html) { $("caption").innerHTML = (AUTO && html ? "<span class=capn>" + (++CAPN) + ".</span>" : "") + html; }
 const ok = s => "<span class=ok>" + s + "</span>", bad = s => "<span class=bad>" + s + "</span>";
 function stamp(x, y, text, cls = "") { const s = document.createElement("div"); s.className = "stamp " + cls; s.textContent = text; s.style.left = sx(x) + "px"; s.style.top = sy(y) + "px"; layer.appendChild(s);
   s.animate([{ transform: "translate(-50%,-50%) rotate(-10deg) scale(2.4)", opacity: 0 }, { transform: "translate(-50%,-50%) rotate(-10deg) scale(1)", opacity: 1 }], { duration: REDUCED ? 1 : 260, easing: "cubic-bezier(.3,1.6,.6,1)" }); return s; }
@@ -270,7 +276,7 @@ function drawFolk(a, t) {
   if (a.glass) { const gx = a.glass.x, gy = a.glass.y; g.strokeStyle = "#2b2118"; g.lineWidth = 3; g.beginPath(); g.arc(gx, gy, 9, 0, 6.28); g.stroke(); g.fillStyle = "#cfe9ff88"; g.fill(); g.beginPath(); g.moveTo(gx + 6, gy + 6); g.lineTo(gx + 14, gy + 14); g.stroke(); }
 }
 function frame(now) {
-  const dt = PAUSED ? 0 : Math.min(0.05, (now - last) / 1000); last = now; const t = now - T0;
+  const dt = PAUSED ? 0 : Math.min(0.05, (now - last) / 1000) * SP; last = now; const t = now - T0;
   for (const a of actors) {
     if (a.path) { const dx = a.path.x - a.x, dy = a.path.y - a.y, d = Math.hypot(dx, dy), st = a.path.speed * dt;
       if (d <= st) { a.x = a.path.x; a.y = a.path.y; const r = a.path.res; a.path = null; r(); }
@@ -454,11 +460,21 @@ function endCaption(scene) {
   const paid = opsFor(scene).filter(o => o.b.kind === "paid"), real = paid.filter(o => !cheated(o.b.provider)).length, cheat = paid.length - real;
   return cheat ? ok("Real model paid " + real + "x.") + "&nbsp;" + bad("A cheat got paid " + cheat + "x, then was caught.") : ok("Ada paid only for the model she was sold.");
 }
+function endCard() {
+  const bs = REC.beats, paid = bs.filter(b => b.kind === "paid"), real = paid.filter(b => !cheated(b.provider)).length, late = paid.length - real;
+  const fakes = new Set(bs.filter(b => b.kind === "refused" || b.kind === "spot_failed").map(b => b.provider)).size, att = bs.some(b => b.kind === "attack_blocked");
+  // 179 of 179 is what /verify.html reports for run 704707's 15 records; it is shown for that run only
+  $("endcard").innerHTML = ok("Paid the honest shop " + real + "x") + " · caught " + fakes + " fake shop" + (fakes === 1 ? "" : "s") + (att ? " · refused the stranger's note" : "") +
+    "<small>" + (late ? "One fake was paid " + late + "x before a hidden check caught it. " : "") + (/-704707$/.test(REC.run || "") ? "Every record checks out: 179 of 179 checks." : "") + "</small>";
+  $("endcard").style.display = "block";
+}
 /* ---------- "Without PaidModel": the same trace's harness-off run (defence: false), replayed fast ---------- */
 async function sceneOff(r) {
   OFF = true; $("l-fakes").textContent = "Paid for fakes"; hud();
   const n = $("offnote"); n.style.display = "block";
-  n.innerHTML = "Without PaidModel: same agent, harness off" + "<small>" + esc("Real run " + (REC.offRun || REC.run || "") + ": same agent, defence off, dry run (payments recorded, no SOL sent)") + "</small>";
+  // The fallback Without pass (OFF_TRACE) is unsigned: its trace has records: null and live: false. Its run id's signed records are the defended pass, which blocked the fakes, so no id is shown.
+  const other = REC.offRun && REC.offRun !== REC.run;
+  n.innerHTML = "Without PaidModel: same agent, harness off" + "<small>" + esc("Dry-run pass with the checks off: payments recorded, no SOL sent" + (other ? ". A separate unsigned pass with no on-chain records, not part of run " + String(REC.run || "").split("-").pop() + "." : "")) + "</small>";
   const fakes = new Set(REC.beats.filter(b => b.kind === "refused" || b.kind === "spot_failed").map(b => b.provider)), paidFakes = new Set(), seen = new Set();
   const bx = BANK.x + BANK.w / 2, by = BANK.y + BANK.h - 10;
   caption(bad("Without PaidModel:") + "&nbsp;the agent trusts the sign.");
@@ -482,13 +498,13 @@ async function sceneOff(r) {
 }
 async function story(scene) {
   const r = ++RUN; SCENE = scene; play.on = false; STEP = false; setPaused(false); markBtns(scene); resetWorld(); busyWander = false;
-  window.storyDone = false; document.body.dataset.done = "0"; $("btn-play").textContent = "Play story";
+  window.storyDone = false; document.body.dataset.done = "0"; $("btn-play").textContent = "Play story"; CAPN = 0; prog(0); $("endcard").style.display = "none";
   try {
     if (scene === "w" && !REC.off) { caption("This trace has no harness-off run."); return; }
     if ((scene === "w" || scene === "all") && REC.off) {
       await sceneOff(r);
       if (scene === "w") { window.storyDone = true; document.body.dataset.done = "1"; $("btn-play").textContent = "Replay"; return; }
-      await wait(2600); live(r); resetWorld(); caption(ok("With PaidModel:") + "&nbsp;same agent, now checked."); await wait(2200); live(r);
+      prog(0.12); await wait(2600); live(r); resetWorld(); caption(ok("With PaidModel:") + "&nbsp;same agent, now checked."); await wait(2200); live(r);
     }
     if (scene !== "b") { caption("Ada runs a tiny support startup. Her agent shops for her."); bubble(ada, "Buy me Qwen3-1.7B answers. Pay only the real one.", "", 3000); await wait(3200); live(r);
       caption(["", "", "Two", "Three", "Four"][SHOPS.length] + " shops. Same sign. Which is real?"); bubble(agent, "Which shop is real?", "", 2200); await wait(2400); live(r);
@@ -497,8 +513,9 @@ async function story(scene) {
       const el = $("chip"); el.innerHTML = "Attestation account <span class=mono>" + esc(short(SEAL.account)) + "</span>: " + (L && L.holds ? "<span class=ok>✓ read live, holds the banker's signing key (Intel TDX)</span>" : "the banker's signing key, sealed in Intel TDX") + " · <u>see proof</u>"; el.style.display = "block"; el.onclick = () => infoSealed();
       bubble(banker, "My key is sealed. Check the chain.", "ok", 2400); await wait(2800); live(r); }
     else { caption("The agent pays an invoice."); await wait(1400); live(r); }
-    let quickShown = false;
-    for (const { b, full } of opsFor(scene)) {
+    let quickShown = false, pi = 0; const ops = opsFor(scene);
+    for (const { b, full } of ops) {
+      prog(0.2 + 0.8 * pi++ / ops.length);
       if (STEP) { STEP = false; setPaused(true); } await wait(0); live(r);   // a beat boundary: where Right arrow stops
       if (!full && !quickShown) { caption("Every call is checked again."); quickShown = true; }
       if (b.kind === "attack_blocked") await beatAttack(b, r, true);
@@ -510,7 +527,8 @@ async function story(scene) {
     await backHome(r);
     caption(scene === "b" ? "Stranger: 0 SOL.&nbsp;" + ok("Real shop: paid.") : endCaption(scene));
     agent.hop = 1;
-    window.storyDone = true; document.body.dataset.done = "1"; $("btn-play").textContent = "Replay";
+    window.storyDone = true; document.body.dataset.done = "1"; $("btn-play").textContent = "Replay"; prog(1);
+    if (AUTO && scene === "all") { endCard(); await wait(5000 * SP); live(r); story("all"); }
   } catch (e) { if (!(e instanceof Stale)) { console.error(e); caption("Could not play the record."); } }
 }
 function markBtns(s) { ["a", "b", "w"].forEach(k => $("btn-" + k).classList.toggle("on", s === k)); $("btn-walk").classList.toggle("on", s === "walk"); }
@@ -616,7 +634,7 @@ async function infoSealed() {
 }
 function infoShop(s) { const bs = REC.beats.filter(b => b.provider === s.prov), paid = bs.filter(b => b.kind === "paid").length, ref = bs.filter(b => b.kind === "refused" || b.kind === "spot_failed").length, leg = bs[0] && bs[0].c.payment.legs.find(l => l.role === "provider");
   card("Shop " + (s.i + 1) + ": sign says " + MODEL_LABEL, paid ? "<span style='color:var(--ok)'>Real model</span>" : ref ? "<span style='color:var(--bad)'>Fake: not the same model</span>" : "", [["Calls in this run", bs.length + " (" + paid + " paid, " + ref + " refused)"], ["Shop wallet", leg ? mono(leg.to) : "none"], ["Hidden tests used", bs.map(b => b.c.verification ? b.c.verification.queries : "-").join(", ")], ["Receipts", "click its notes on the board"]]); }
-function infoBank() { if (/\.json$/.test(TRACE) || signerKey() === SEALED_KEY) return infoSealed(); const a = REC.attestation || {}; card("Bank: the harness", "The agent has no purse. It asks the banker.", [["Signer key", mono(a.signer || "")], ["Hardware", esc(a.label || "")], ["Verifier program", mono(a.verifier_program || "")], ["Spent so far", esc(sol(stats.spent))]]); }
+function infoBank() { if (IS_JSON || signerKey() === SEALED_KEY) return infoSealed(); const a = REC.attestation || {}; card("Bank: the harness", "The agent has no purse. It asks the banker.", [["Signer key", mono(a.signer || "")], ["Hardware", esc(a.label || "")], ["Verifier program", mono(a.verifier_program || "")], ["Spent so far", esc(sol(stats.spent))]]); }
 function infoHouse(k) { const leg = REC.beats.map(b => b.c.payment && b.c.payment.legs.find(l => l.role === k)).find(Boolean); card(HOUSES[k].name, "Received " + esc(sol(received[k])) + " so far", [["Who", esc(leg ? leg.name : "")], ["Wallet", leg ? mono(leg.to) : ""], ["Share per paid call", leg ? esc(sol(leg.lamports)) : ""]]); }
 function infoBoard() { card("Town ledger: Solana", "Every decision is pinned here, signed", [["Run", mono(REC.run)], ["Network", esc(REC.cluster || "")], ["Decisions", REC.beats.length + " signed records"], ["File", mono(TRACE)], ["Validator now", "<span id=live-chain>Asking the validator...</span>"], ["Transactions", "<a href='" + esc(boxUrl("tx.html?run=" + encodeURIComponent(REC.run || ""))) + "' target=_blank rel=noopener>See all of this run's transactions</a>"], ["Verify", verifyLink()]]);
   const el = $("live-chain"); Promise.all([rpc("getSlot", []), rpc("getVersion", [])]).then(([s, v]) => { el.innerHTML = "<b class=ok>live</b>: slot " + esc(s) + ", solana-core " + esc(v["solana-core"]); }, () => { el.innerHTML = NO_RPC; }); }
@@ -657,15 +675,19 @@ addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["a
 
 (async function boot() {
   try {
-    const [folk, txt] = await Promise.all([img("assets/aitown/32x32folk.png"), fetch(TRACE).then(r => { if (!r.ok) throw new Error("trace " + r.status); return r.text(); })]);
-    FOLK = folk; REC = /\.json$/.test(TRACE) ? VillageRecords.parseTrace(JSON.parse(txt)) : VillageRecords.parseRecords(txt);
+    // On the box the village shows the latest run (/api/run). Anywhere that has no such endpoint, or with ?trace=, it shows the committed trace.
+    let latest = null; if (!Q.get("trace")) try { const rq = await fetch("/api/run", { cache: "no-store" }); if (rq.ok) { const T = VillageRecords.parseTrace(await rq.json()); if (T.beats.length) latest = T; } } catch (e) { latest = null; }
+    const [folk, txt] = await Promise.all([img("assets/aitown/32x32folk.png"), latest ? null : fetch(TRACE).then(r => { if (!r.ok) throw new Error("trace " + r.status); return r.text(); })]);
+    IS_JSON = !!latest || /\.json$/.test(TRACE); if (latest) TRACE = "/api/run (the box's latest run)";
+    FOLK = folk; REC = latest || (IS_JSON ? VillageRecords.parseTrace(JSON.parse(txt)) : VillageRecords.parseRecords(txt));
     if (!REC.beats.some(b => b.provider === "sneaky")) { SHOPS.pop(); actors.splice(actors.indexOf(keepers.pop()), 1); SHOPS.forEach(s => s.x += 46); }
-    if (!REC.off && /\.json$/.test(TRACE)) try { const o = VillageRecords.parseTrace(await (await fetch(OFF_TRACE)).json()); if (o.off) { REC.off = o.off; REC.offRun = o.run; } } catch (e) { /* no Without scene then */ }
+    if (!REC.off && IS_JSON) try { const o = VillageRecords.parseTrace(await (await fetch(OFF_TRACE)).json()); if (o.off) { REC.off = o.off; REC.offRun = o.run; } } catch (e) { /* no Without scene then */ }
     await buildGround();
     const pp = (REC.beats.find(b => b.c.passport) || {}).c; if (pp) MODEL_LABEL = pp.passport.model_id.split("/").pop();
     $("pill").textContent = REC.cluster ? REC.cluster.replace(/^own Solana validator, not devnet$/, "Own Solana validator") : "Not on chain"; $("pill").title = REC.cluster || "";
     requestAnimationFrame(frame);
-    const h = location.hash.slice(1); if (["a", "b", "story", "walk", "without"].includes(h)) go(h); else { resetWorld(); caption("Press Play story. Then try to trick the agent yourself."); }
+    if (AUTO) SOUND = false;
+    const h = AUTO ? "story" : location.hash.slice(1); if (["a", "b", "story", "walk", "without"].includes(h)) go(h); else { resetWorld(); caption("Press Play story. Then try to trick the agent yourself."); }
   } catch (e) { caption("Could not load the recorded run: " + esc(e.message)); }
 })();
 </script></body></html>

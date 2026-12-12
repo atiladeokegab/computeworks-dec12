@@ -28,7 +28,7 @@ CONTENT = {k: re.compile(v) for k, v in CONTENT.items()}
 # The one exclusion: SHA-512's public IV (FIPS 180-4) as tweetnacl's 64-byte table, whole and only in the files that embed tweetnacl.
 SHA512_IV = list(bytes.fromhex("6a09e667f3bcc908bb67ae8584caa73b3c6ef372fe94f82ba54ff53a5f1d36f1"
                                "510e527fade682d19b05688c2b3e6c1f1f83d9abfb41bd6b5be0cd19137e2179"))
-IV_PATHS = {"web/vendor/nacl.min.js", "web/verify.html", "site/verify.html"}
+IV_PATHS = {"web/vendor/nacl.min.js", "site/vendor/nacl.min.js", "web/verify.html", "site/verify.html"}
 
 
 def hit(rule: str, rx: re.Pattern, data: bytes, path: str) -> bool:

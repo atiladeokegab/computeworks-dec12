@@ -9,16 +9,16 @@ git fetch -q "$REMOTE"
 # Every source is pinned to a reviewed commit that is on main (lead's rule, 12 Dec 15:01Z): never a branch tip.
 # Change a pin only when the lead names the new reviewed commit.
 declare -A PIN=(
-  [zeus/arena]=e4e40511fa0554a8cac22341c8f81b5c31951b46
+  [zeus/arena]=171040f0e4e42bf51fa2b1739f50ef14e1d16625   # main (round 24): ?autoplay=1
   [zeus/town3d]=4d59f3b11fbbb36f6646860779a8eaec573548d5
   [zeus/deck]=73f642214a7dfba748e991e978d87b80a098262b   # main, with deck v12 7aab42f
   [zeus/verifyjs]=99ce5d37ac80aef492aa66994dfe34d4f6aade15
   [zeus/explorer]=67caece2cfa12599707b9d5e1bfae2fafbeb7423
   [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
-  [zeus/evidence]=946c5c4c7d55c6004e5ac1e5df566570749690b6   # main, with the 'On public devnet' section (fd94fda)
+  [zeus/evidence]=171040f0e4e42bf51fa2b1739f50ef14e1d16625   # main (round 24): paygate.html, devnet section
   [main]=73f642214a7dfba748e991e978d87b80a098262b   # web/architecture.html + .svg (the landing links them)
-  [zeus/landing]=74a0b97f317e4d59b0c676f0ff3f8b83f5e40ffa   # main, with landing c7b46c7; empty: the built-in index below
+  [zeus/landing]=171040f0e4e42bf51fa2b1739f50ef14e1d16625   # main (round 24): landing 6a2d888; empty: the built-in index below
 )
 # copy <branch> <path in it> <dest dir>: export a file or directory from the branch's pinned commit without checking it out
 copy() { local r=${PIN[$1]}; git merge-base --is-ancestor "$r" "$REMOTE/main" || echo "WARNING: pin $1 ${r:0:7} is not on $REMOTE/main" >&2
