@@ -5,8 +5,8 @@
   "signature": "vgbmhcUg9uX1Fmsxwnzc45VBaQEm2oKtY8HhMDjJdybM6fLRoNqwrnN6ztwKVU7npfNNXYdK69UGByjTJokPJLq",
   "solana": {
     "cluster": "own Solana validator, not devnet",
-    "tx": "SnZ4rFjwPaLb7LyjqGSUSogGZJZeAMMobpheCHgnKFFZdmDSxQn5oEsGSBzmbTzyCTFx2HrujrirVjeJnApYbmV",
+    "tx": "4rXiL2xE5a9ieA1jgaa51okFgvydCeV8WUPV3tc3PVGRWHYQAKysp1goAKCXyn4Qs3WzrT8bc8Czq1JtHUF9h88p",
     "memo": "paidmodel:passport:v1:d5080b4c16a632111759bbef1ccac2d5e025e2c52635a30d3d2dfc56ae529e41",
-    "url": "https://explorer.solana.com/tx/SnZ4rFjwPaLb7LyjqGSUSogGZJZeAMMobpheCHgnKFFZdmDSxQn5oEsGSBzmbTzyCTFx2HrujrirVjeJnApYbmV?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A8899"
+    "url": "https://explorer.solana.com/tx/4rXiL2xE5a9ieA1jgaa51okFgvydCeV8WUPV3tc3PVGRWHYQAKysp1goAKCXyn4Qs3WzrT8bc8Czq1JtHUF9h88p?cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A8899"
   }
 }
