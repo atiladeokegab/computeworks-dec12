@@ -10,19 +10,24 @@ from pathlib import Path
 BRIDGE = Path(__file__).resolve().parent.parent / "kit" / "bridge.ts"
 
 
-def ensure_kit() -> None:
+def ensure_kit(install: bool = True) -> None:
     """The kit's pinned dependencies (kit/package-lock.json): installed with `npm ci` the first time, so a fresh
-    checkout works. A failed install raises, and so fails the payment."""
+    checkout works. A failed install raises, and so fails the payment. npm runs with PATH and HOME only: never the
+    signer credentials. install=False (the public try-attack path) never installs: a missing kit fails closed."""
     if not (BRIDGE.parent / "node_modules" / "@solana" / "kit").is_dir():
+        if not install:
+            raise RuntimeError("kit not installed (cd kit && npm ci); this path does not install it")
+        env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME")}
         out = subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=BRIDGE.parent, capture_output=True, text=True,
-                             timeout=300)
+                             timeout=300, env=env)
         if out.returncode != 0:
             raise RuntimeError(f"kit setup failed (cd kit && npm ci): {out.stderr[-300:]}")
 
 
 def bridge(op: str, key: Path | None = None, timeout: int = 120, sealed: bool = True, **request) -> dict:
-    """sealed=False keeps the sealed machine's signer out of this call: the kit signs with the local key file instead."""
-    ensure_kit()
+    """sealed=False keeps the sealed machine's signer out of this call (the kit signs with the local key file instead)
+    and never installs the kit."""
+    ensure_kit(install=sealed)
     allowed = ("PATH", "HOME", "INTENTLOCK_RPC") + (("INTENTLOCK_SIGNER_URL", "INTENTLOCK_SIGNER_PUBKEY", "INTENTLOCK_SIGNER_TOKEN") if sealed else ())
     env = {k: v for k, v in os.environ.items() if k in allowed}
     from intentlock.chain import RPC

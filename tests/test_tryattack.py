@@ -60,11 +60,28 @@ def test_the_bridge_drops_the_signer_env_only_when_not_sealed(monkeypatch):
     real = importlib.reload(kb)   # the module, not the offline mock
     seen = []
     monkeypatch.setenv("INTENTLOCK_SIGNER_URL", "http://127.0.0.1:1")
-    monkeypatch.setattr(real, "ensure_kit", lambda: None)
+    monkeypatch.setattr(real, "ensure_kit", lambda **_: None)
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: seen.append(k["env"]) or subprocess.CompletedProcess(a, 0, '{"ok": true}', ""))
     real.bridge("pay", sealed=False)
     real.bridge("pay")
     assert "INTENTLOCK_SIGNER_URL" not in seen[0] and seen[1]["INTENTLOCK_SIGNER_URL"] == "http://127.0.0.1:1"
+
+
+def test_a_cold_kit_fails_closed_on_the_public_path_and_installs_without_credentials(monkeypatch, tmp_path):
+    import importlib, subprocess
+    real = importlib.reload(kb)
+    monkeypatch.setattr(real, "BRIDGE", tmp_path / "kit" / "bridge.ts")   # no node_modules: a cold kit
+    for k in ("INTENTLOCK_SIGNER_URL", "INTENTLOCK_SIGNER_TOKEN", "INTENTLOCK_SIGNER_PUBKEY"):
+        monkeypatch.setenv(k, "secret-" + k)
+    runs = []
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **k: runs.append((cmd, k.get("env"))) or subprocess.CompletedProcess(cmd, 1, "", "no"))
+    with pytest.raises(RuntimeError, match="kit not installed"):
+        real.bridge("pay", sealed=False)
+    assert runs == [], "the public path never spawns npm or node on a cold kit"
+    with pytest.raises(RuntimeError, match="kit setup failed"):
+        real.bridge("pay")
+    (cmd, env), = runs
+    assert cmd[:2] == ["npm", "ci"] and env is not None and set(env) <= {"PATH", "HOME"}
 
 
 def test_without_the_gate_the_judge_tricks_the_agent():
