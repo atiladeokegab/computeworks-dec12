@@ -1,0 +1,49 @@
+/* Deck engine base. Tokens are the deck's own (set them in the deck's :root); these are SoTA's. */
+:root {
+  --bg: #05070B; --ink: #F3EFE6; --body: #B8C0CC; --muted: #6E7887; --hair: rgba(243, 239, 230, 0.12);
+  --ours: #2BD4A4; --risk: #E86F51; --high: #E9B949;
+  --serif: "Instrument Serif", Georgia, serif;
+  --sans: "Inter", "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: #000; color: var(--body); font-family: var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+#stage { position: fixed; left: 50%; top: 50%; width: 1920px; height: 1080px; background: var(--bg); overflow: hidden; transform-origin: center; }
+
+/* Slides crossfade; the persistent world layer (#world) never does. */
+.slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 90ms ease, visibility 0s linear 90ms; }
+.slide.active { opacity: 1; visibility: visible; transition: opacity 260ms var(--ease) 80ms, visibility 0s linear 80ms; }
+#world { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; z-index: 2; overflow: visible; }
+#world *, .slide svg * { transform-box: fill-box; transform-origin: center; }
+
+/* Step reveals: the spoken order. */
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity 600ms var(--ease), transform 600ms var(--ease); }
+.reveal.shown { opacity: 1; transform: none; }
+#stage.instant *, #stage.instant .reveal { transition: none !important; }
+
+/* Type: SoTA's scale on the 1920 stage (120 px margins). */
+.kicker { position: absolute; left: 120px; top: 64px; font-family: var(--mono); font-size: 24px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ours); z-index: 3; }
+.title { position: absolute; left: 120px; top: 100px; right: 120px; font-family: var(--serif); font-weight: 400; font-size: 76px; line-height: 1.04; letter-spacing: -0.015em; color: var(--ink); z-index: 3; }
+.hero { font-family: var(--serif); font-weight: 400; color: var(--ink); letter-spacing: -0.02em; line-height: 0.95; }
+.cap { font-size: 32px; font-weight: 300; line-height: 1.35; color: var(--body); }
+.lbl { font-size: 24px; font-weight: 400; color: var(--ink); }
+.mono { font-family: var(--mono); font-size: 24px; letter-spacing: 0.06em; }
+.src { position: absolute; left: 120px; bottom: 44px; font-family: var(--mono); font-size: 18px; color: rgba(243, 239, 230, 0.36); z-index: 3; }
+.ink { color: var(--ink); } .ours { color: var(--ours); } .risk { color: var(--risk); } .high { color: var(--high); } .muted { color: var(--muted); }
+
+/* Full-bleed photo with a scrim and a slow push. */
+.bg-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.slide.active .bg-photo { animation: kenburns 14s ease-out both; }
+@keyframes kenburns { from { transform: scale(1.06); } to { transform: scale(1); } }
+.scrim-l { position: absolute; inset: 0; background: linear-gradient(270deg, rgba(5,7,11,0) 34%, rgba(5,7,11,0.6) 52%, rgba(5,7,11,0.94) 70%); }
+.scrim-r { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,7,11,0) 30%, rgba(5,7,11,0.55) 52%, rgba(5,7,11,0.92) 70%); }
+
+/* Chrome: a hairline of progress and the notes drawer (N). */
+.deck-progress { position: fixed; left: 0; bottom: 0; height: 2px; width: 0; background: var(--ours); opacity: 0.5; transition: width 300ms var(--ease); z-index: 50; }
+.deck-notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 36vh; overflow: auto; background: rgba(5,7,11,0.97); border-top: 1px solid var(--hair); padding: 20px 56px; z-index: 60; transform: translateY(100%); transition: transform 200ms ease; font-size: 18px; line-height: 1.6; }
+.deck-notes.open { transform: none; }
+.deck-notes b { font-family: var(--mono); font-size: 13px; letter-spacing: 0.12em; color: var(--ours); text-transform: uppercase; }
+body.still .deck-progress, body.still .deck-notes { display: none; }
+
+@media (prefers-reduced-motion: reduce) { .slide.active .bg-photo { animation: none; } }

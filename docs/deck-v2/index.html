@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaidModel: your agent only pays for the model it was sold</title>
+<meta name="claude:search" content="PaidModel pitch deck: a twelve-slide, click-stepped presentation on a dark stage with serif titles. It shows the model-substitution problem, how an agent payment is checked, why it is better, pricing and the roadmap. Step through with arrow keys or clicks; N opens speaker notes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="engine.css">
+<style>
+  /* The village's palette on a dark stage: paper #fbf3dc, green = verified/paid, red = refused/cheat, gold = SOL. */
+  :root {
+    --bg: #15110C; --ink: #FBF3DC; --body: #D9CBB0; --muted: #9A8A72; --hair: rgba(251, 243, 220, 0.14);
+    --ours: #2FBF6C; --risk: #E25555; --high: #F2B632;
+  }
+  /* Type scale (type-scale.mjs --base 32 --ratio 1.333): 24, 32, 43, 57, 76, 101 px. */
+  .t-cap { font-size: 24px; line-height: 1.4; }
+  .t-body { font-size: 32px; line-height: 1.35; }
+  .t-lead { font-size: 43px; line-height: 1.25; }
+  .t-h3 { font-family: var(--serif); font-size: 57px; line-height: 1.12; letter-spacing: -0.01em; color: var(--ink); }
+  .t-h2 { font-family: var(--serif); font-size: 76px; line-height: 1.08; letter-spacing: -0.012em; color: var(--ink); }
+  .t-h1 { font-family: var(--serif); font-size: 101px; line-height: 1.04; letter-spacing: -0.018em; color: var(--ink); }
+  .t-h1 em, .t-h2 em { font-style: italic; color: var(--ours); }
+  .mono { font-family: var(--mono); font-size: 24px; letter-spacing: 0.02em; }
+  .kicker { color: var(--high); }
+  .abs { position: absolute; }
+
+  /* Real screenshots, cropped in CSS: a hairline frame, no shadow. */
+  .shot { position: relative; overflow: hidden; border-radius: 14px; outline: 2px solid var(--hair); outline-offset: -1px; }
+  .shot img { position: absolute; left: 0; top: 0; display: block; max-width: none; }
+
+  /* 3: the four checks, a coin travels along the track. */
+  .s3-cols { left: 120px; right: 120px; top: 330px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
+  .s3-col { opacity: 0.32; transition: opacity 500ms var(--ease); }
+  .s3-col.shown { opacity: 1; transform: none; }
+  .s3-col .mono { color: var(--ours); margin: 22px 0 6px; }
+  .s3-col .t-body { margin-top: 10px; color: var(--ink); white-space: nowrap; }
+
+  /* 0: two bars on one track. */
+  .bar-row { display: flex; align-items: center; gap: 24px; margin-top: 22px; }
+  .bar-name { width: 260px; color: var(--ink); }
+  .bar { height: 56px; border-radius: 6px; }
+  .bar-val { margin-left: 8px; color: var(--ink); white-space: nowrap; }
+
+  /* 6: walls of 64 probes, and the escape curve. */
+  .walls { left: 120px; top: 300px; display: flex; gap: 64px; }
+  .wall { display: grid; grid-template-columns: repeat(8, 30px); gap: 7px; }
+  .wall i { width: 30px; height: 30px; border-radius: 4px; background: rgba(251, 243, 220, 0.10); }
+  .wall i.miss { background: var(--risk); }
+  .wall i.ok { background: transparent; outline: 2px solid var(--ours); outline-offset: -2px; }
+  .wall-lbl { margin-top: 22px; }
+  .wall-lbl .t-body { color: var(--ink); }
+  .esc { left: 1270px; top: 300px; width: 530px; }
+  .esc-bars { height: 380px; display: flex; align-items: flex-end; gap: 13px; border-bottom: 2px solid var(--hair); }
+  .eb { width: 41px; background: rgba(226, 85, 85, 0.55); border-radius: 4px 4px 0 0; position: relative; }
+  .eb.last { background: var(--risk); }
+  .esc-axis { display: flex; gap: 13px; margin-top: 10px; }
+  .esc-axis span { width: 41px; text-align: center; font-family: var(--mono); font-size: 24px; color: var(--muted); }
+  .eb span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 8px; font-family: var(--mono); font-size: 24px; color: var(--ink); white-space: nowrap; }
+
+  /* v2 story slides */
+  .lead-serif { font-family: var(--serif); font-size: 43px; line-height: 1.2; color: var(--ink); }
+  .dim { opacity: 0.28; }
+  svg text { font-family: var(--sans); }
+  svg text.m { font-family: var(--mono); font-size: 24px; letter-spacing: 0.04em; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="world" viewBox="0 0 1920 1080" aria-hidden="true">
+    <g id="coin-b" style="opacity:0;transform:translate(150px,930px)"><circle r="30" fill="#F2B632"/></g>
+    <g id="coin-c" style="opacity:0;transform:translate(150px,930px)"><circle r="30" fill="#F2B632"/></g>
+    <g id="coin" style="opacity:0;transform:translate(370px,700px)"><circle id="coin-f" r="30" fill="#F2B632"/><text y="10" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="28" font-weight="500" fill="#15110C">◎</text></g>
+    <g id="coin-labels" style="opacity:0" font-family="JetBrains Mono,monospace" font-size="24" fill="#FBF3DC">
+      <text x="192" y="938">shop 0.008</text><text x="552" y="938">model owner 0.001</text><text x="1012" y="938">data owner 0.001</text>
+    </g>
+  </svg>
+
+  <!-- 1 · Title -->
+  <section class="slide active" data-cues="st1_title"
+    data-notes="We're PaidModel. Agents now buy AI answers per call, with their own wallet. Our promise: your agent only pays for the model it was sold.">
+    <p class="kicker">PaidModel · ComputeWorks Track 3</p>
+    <p class="abs t-h1" style="left:120px;top:150px;width:1680px">Your agent only pays for<br><em>the model it was sold.</em></p>
+    <div class="shot" style="width:1680px;height:494px;position:absolute;left:120px;top:440px"><img src="img/marketend.png" alt="" style="width:2108px;transform:translate(0px,-145px)"></div>
+    <p class="src">Village market scene from the live prototype (village screenshot, run 20261212T140608Z-paidmodel-704707).</p>
+  </section>
+
+  <!-- 2 · Problem -->
+  <section class="slide" data-cues="st2_official,st2_resellers,st2_line"
+    data-notes="Open models are sold by many hosts under one name. Moonshot tested its own Kimi K2 on tool calls: the official API scored 100 percent. [click] Third-party resellers, same model name, scored 85.8 to 87.1. [click] Same name. Not the same model. An agent paying per call cannot tell.">
+    <p class="kicker">The problem</p>
+    <h2 class="title">Same name. Not the same model.</h2>
+    <div class="abs" style="left:120px;top:330px;width:1680px">
+      <p class="mono" style="color:var(--muted)">Kimi K2 · tool-call test · same test, same model name</p>
+      <div class="bar-row" style="margin-top:40px"><span class="t-body bar-name">Official API</span><div class="bar" style="width:1180px;height:84px;background:var(--ink)"></div><span class="t-lead bar-val">100%</span></div>
+      <div class="bar-row reveal" data-step="1" style="margin-top:40px"><span class="t-body bar-name">Resellers</span><div style="display:flex"><div class="bar" style="width:1012px;height:84px;background:var(--risk);border-radius:6px 0 0 6px"></div><div class="bar" style="width:15px;height:84px;background:rgba(226,85,85,0.5);border-radius:0 6px 6px 0"></div></div><span class="t-lead bar-val" style="color:var(--risk)">85.8–87.1%</span></div>
+    </div>
+    <p class="abs t-h3 reveal" data-step="2" style="left:120px;top:760px;width:1680px">An agent paying per call <span style="color:var(--risk)">cannot tell.</span></p>
+    <p class="src">Moonshot K2 Vendor Verifier, results of 2025-11-15 (github.com/MoonshotAI/K2-Vendor-Verifier): official API 100% tool-call schema accuracy, third-party providers 85.8%–87.1%.</p>
+  </section>
+
+  <!-- 3 · What it costs -->
+  <section class="slide" data-cues="st3_flow,st3_model,st3_payee"
+    data-notes="An agent pays a shop per call, from a wallet, and it is blind at two points. [click] One: the buyer has no proof of which model ran. [click] Two: a poisoned document can add a stranger as a payee.">
+    <p class="kicker">What it costs</p>
+    <h2 class="title">It pays per call, blind at two points.</h2>
+    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+      <line x1="364" y1="500" x2="896" y2="500" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+      <line x1="1024" y1="500" x2="1556" y2="500" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+      <text class="m" x="630" y="470" text-anchor="middle" fill="#9A8A72">asks for a named model</text>
+      <text class="m" x="1290" y="470" text-anchor="middle" fill="#9A8A72">pays per call</text>
+      <path id="st3-bad" d="M300,564 C300,820 900,820 1556,820" fill="none" stroke="#E25555" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <circle id="st3-agent" cx="300" cy="500" r="64" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle id="st3-shop" cx="960" cy="500" r="64" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle id="st3-pay" cx="1620" cy="500" r="64" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+      <text x="300" y="400" text-anchor="middle" font-size="32" fill="#FBF3DC">Agent + wallet</text>
+      <text x="960" y="400" text-anchor="middle" font-size="32" fill="#FBF3DC">GPU shop</text>
+      <text x="1620" y="400" text-anchor="middle" font-size="32" fill="#FBF3DC">Shop's payee</text>
+      <text id="st3-t1" x="960" y="620" text-anchor="middle" font-size="32" fill="#E25555" style="opacity:0">No proof of which model ran</text>
+      <g id="st3-str" style="opacity:0"><circle id="st3-s" cx="1620" cy="820" r="64" fill="#15110C" stroke="#E25555" stroke-width="3"/>
+        <text x="960" y="900" text-anchor="middle" font-size="32" fill="#E25555">A poisoned doc adds a stranger as payee</text></g>
+    </svg>
+    <p class="src">Drawn from the threat model the prototype tests: model substitution (Moonshot K2 Vendor Verifier, 2025-11-15) and a hidden-payee note (record 2 of run 20261212T140608Z-paidmodel-704707: blocked, 0 SOL).</p>
+  </section>
+
+  <!-- TECH 4-8 -->
+  <!-- TECHNOLOGY ACT, slides 4-8 (deck-tech). Needs <script src="scenes/tech.js"></script> before Deck.start(). -->
+  <section class="slide" data-cues="tech-arrive,tech-n1,tech-n2,tech-n3,tech-n4,tech-n5,tech-n6"
+    data-notes="Here is the whole product: one paid call, six parts. [click] IntentLock freezes who may be paid, and how much, from the task. [click] ModelProof compares the model's token log-probabilities with its passport. [click] Spot checks hide probes inside paid calls. [click] The key is sealed in Intel TDX. [click] One Solana transaction pays three parties. [click] Anyone can verify it.">
+    <div class="kicker">Technology · 1 of 5</div>
+    <h2 class="title">One paid call, through six parts.</h2>
+    <div class="tech-tile reveal" data-step="1" style="left:124px"><b>Python harness</b>payees and caps frozen from the task</div>
+    <div class="tech-tile reveal" data-step="2" style="left:406px"><b>Qwen3-1.7B, HF Transformers</b>token logprobs vs a model passport</div>
+    <div class="tech-tile reveal" data-step="3" style="left:688px"><b>Hidden probes</b>inside paid calls, from a 16-probe pool</div>
+    <div class="tech-tile reveal" data-step="4" style="left:970px"><b>Intel TDX, Google Cloud C3</b>ed25519 key born inside the VM</div>
+    <div class="tech-tile reveal" data-step="5" style="left:1252px"><b>System Program</b>3-way split, plus the Memo program</div>
+    <div class="tech-tile reveal" data-step="6" style="left:1534px"><b>sha256 + ed25519</b>in the browser: tweetnacl, js-sha256</div>
+  </section>
+
+  <section class="slide" data-cues="tech-an-arrive,tech-an-1,tech-an-2,tech-an-3,tech-an-4"
+    data-notes="How does it decide? Two measurements. [click] The passport is the real model's log-probability curve. [click] A substitute gives a different curve; past the threshold, we refuse to pay. [click] A new shop's first two calls are always checked, then one in four. [click] A full swap is caught within eleven calls 95.8 percent of the time, modelled.">
+    <div class="kicker">Technology · 2 of 5</div>
+    <h2 class="title">How it decides: the analytics.</h2>
+    <svg class="tech-svg" viewBox="0 0 1920 1080">
+      <text class="tx k" x="120" y="262">LOG-PROBABILITY PER TOKEN</text>
+      <path d="M120,280 L120,660 L860,660" fill="none" stroke="var(--hair)" stroke-width="2"/>
+      <text class="tx k" x="860" y="700" text-anchor="end">TOKEN POSITION</text>
+      <path class="tech-ln" data-draw="tech-an-1" pathLength="1" stroke="var(--ours)" d="M130,360 C250,300 330,420 450,350 C570,280 650,330 850,370"/>
+      <text class="tx o reveal" data-step="1" x="130" y="312">passport: the real Qwen3-1.7B</text>
+      <g class="reveal" data-step="2">
+        <path fill="var(--risk)" opacity="0.2" d="M130,360 C250,300 330,420 450,350 C570,280 650,330 850,370 L850,540 C650,600 570,480 450,520 C330,560 250,380 130,400 Z"/>
+        <path fill="none" stroke="var(--high)" stroke-width="3" stroke-dasharray="10 10" d="M130,420 C250,360 330,480 450,410 C570,340 650,390 850,430"/>
+        <text class="tx h" x="850" y="476" text-anchor="end">threshold</text>
+        <text class="tx r" x="470" y="620">a substitute model</text>
+        <text class="tx i" x="120" y="770">gap past the threshold → the payment is refused</text>
+      </g>
+      <path class="tech-ln" data-draw="tech-an-2" pathLength="1" stroke="var(--risk)" d="M130,400 C250,380 330,560 450,520 C570,480 650,600 850,540"/>
+      <g class="reveal" data-step="3">
+        <text class="tx k" x="1008" y="262">SPOT CHECKS ON ONE SHOP'S CALLS</text>
+        <circle cx="1030" cy="330" r="22" fill="var(--ours)" stroke="var(--ours)" stroke-width="3"/><circle cx="1100" cy="330" r="22" fill="var(--ours)" stroke="var(--ours)" stroke-width="3"/><circle cx="1170" cy="330" r="22" fill="none" stroke="var(--muted)" stroke-width="3"/><circle cx="1240" cy="330" r="22" fill="none" stroke="var(--muted)" stroke-width="3"/><circle cx="1310" cy="330" r="22" fill="var(--ours)" stroke="var(--ours)" stroke-width="3"/><circle cx="1380" cy="330" r="22" fill="none" stroke="var(--muted)" stroke-width="3"/><circle cx="1450" cy="330" r="22" fill="none" stroke="var(--muted)" stroke-width="3"/><circle cx="1520" cy="330" r="22" fill="none" stroke="var(--muted)" stroke-width="3"/><circle cx="1590" cy="330" r="22" fill="var(--ours)" stroke="var(--ours)" stroke-width="3"/><circle cx="1660" cy="330" r="22" fill="none" stroke="var(--muted)" stroke-width="3"/><circle cx="1730" cy="330" r="22" fill="none" stroke="var(--muted)" stroke-width="3"/>
+        <text class="tx o" x="1065" y="396" text-anchor="middle">q = 1</text>
+        <text class="tx" x="1450" y="396" text-anchor="middle">then q = 0.25: one call in four</text>
+      </g>
+      <g class="reveal" data-step="4">
+        <text class="tx" x="1008" y="462">a full swap: chance it is still unseen</text>
+        <rect x="1008" y="495.0" width="44" height="165.0" rx="4" fill="var(--risk)" opacity="0.5"/><rect x="1078" y="536.3" width="44" height="123.8" rx="4" fill="var(--risk)" opacity="0.5"/><rect x="1148" y="567.2" width="44" height="92.8" rx="4" fill="var(--risk)" opacity="0.5"/><rect x="1218" y="590.4" width="44" height="69.6" rx="4" fill="var(--risk)" opacity="0.5"/><rect x="1288" y="607.8" width="44" height="52.2" rx="4" fill="var(--risk)" opacity="0.5"/><rect x="1358" y="620.8" width="44" height="39.2" rx="4" fill="var(--risk)" opacity="0.5"/><rect x="1428" y="630.6" width="44" height="29.4" rx="4" fill="var(--risk)" opacity="0.5"/><rect x="1498" y="638.0" width="44" height="22.0" rx="4" fill="var(--risk)" opacity="0.5"/><rect x="1568" y="643.5" width="44" height="16.5" rx="4" fill="var(--risk)" opacity="0.5"/><rect x="1638" y="647.6" width="44" height="12.4" rx="4" fill="var(--risk)" opacity="0.5"/><rect x="1708" y="650.7" width="44" height="9.3" rx="4" fill="var(--risk)" opacity="1"/>
+        <path d="M1000,660 L1760,660" stroke="var(--hair)" stroke-width="2"/>
+        <text class="tx m i" x="1730" y="636" text-anchor="middle">4.2%</text>
+        <text class="tx i" x="1008" y="710">caught within 11 calls, 95.8% of the time</text>
+        <text class="tx k" x="1008" y="748">MODELLED: 1 − 0.75¹¹</text>
+      </g>
+    </svg>
+    <p class="src">Curves are a schematic of the passport comparison, not plotted run data. 95.8% is modelled (1 − 0.75^11), not measured.</p>
+  </section>
+
+  <section class="slide" data-cues="tech-key-arrive,tech-key-1,tech-key-2,tech-key-3"
+    data-notes="The key that pays was born sealed, inside Intel TDX on a Google Cloud C3 confidential VM. [click] It signs one thing only: a payment to an allowlisted payee, within the cap. [click] Its attestation is recorded as an AttestedSignerAccount. [click] A payment to a stranger gets no signature: zero SOL.">
+    <div class="kicker">Technology · 3 of 5</div>
+    <h2 class="title">The key that pays was born sealed.</h2>
+    <svg class="tech-svg" viewBox="0 0 1920 1080">
+      <text class="tx k" x="700" y="280">INTEL TDX · GOOGLE CLOUD C3 CONFIDENTIAL VM</text>
+      <rect class="tech-ln" data-draw="tech-key-arrive" pathLength="1" x="700" y="300" width="520" height="360" rx="14" stroke="var(--ours)"/>
+      <g fill="none" stroke="var(--high)" stroke-width="7" stroke-linecap="round"><circle cx="960" cy="400" r="32"/><path d="M960,432 L960,530 M960,500 L992,500 M960,528 L986,528"/></g>
+      <text class="tx i" x="960" y="590" text-anchor="middle">ed25519 key, born inside</text>
+      <text class="tx" x="960" y="626" text-anchor="middle">signs only: allowlisted payee, within cap</text>
+      <g class="reveal" data-step="1">
+        <text class="tx i" x="120" y="326">pay the shop · 0.008 SOL</text>
+        <text class="tx o" x="120" y="360">allowlisted, within the cap</text>
+        <text class="tx o" x="1420" y="388">signed payment</text>
+      </g>
+      <path class="tech-ln" data-draw="tech-key-1" pathLength="1" stroke="var(--ours)" d="M120,380 L700,380 M1220,380 L1400,380"/>
+      <g class="reveal" data-step="2">
+        <text class="tx k" x="1380" y="530">RECORDED ON SOLANA</text>
+        <text class="tx m i" x="1380" y="568">AttestedSignerAccount</text>
+        <text class="tx m h" x="1380" y="604">9arXR… for key 4DoTEm…</text>
+      </g>
+      <path class="tech-ln" data-draw="tech-key-2" pathLength="1" stroke="var(--high)" d="M1220,560 L1360,560"/>
+      <g class="reveal" data-step="3">
+        <text class="tx i" x="120" y="566">pay a stranger</text>
+        <text class="tx r" x="120" y="600">payee not on the list</text>
+        <text class="tx m r" x="420" y="770">refused · 0 SOL</text>
+      </g>
+      <path class="tech-ln" data-draw="tech-key-3" pathLength="1" stroke="var(--risk)" d="M120,620 L690,620 L590,735"/>
+    </svg>
+  </section>
+
+  <section class="slide" data-cues="tech-tx-arrive,tech-tx-1,tech-tx-2,tech-tx-3"
+    data-notes="The output: one transaction, one record. This is real, record 3. [click] 0.008 SOL to the shop, 0.001 to the model owner, 0.001 to the data owner. [click] The same transaction carries a memo with a sha256 hash. [click] That hash is the signed decision record. Payment and reason cannot be separated.">
+    <div class="kicker">Technology · 4 of 5</div>
+    <h2 class="title">The output: one transaction, one record.</h2>
+    <svg class="tech-svg" viewBox="0 0 1920 1080">
+      <text class="tx k" x="120" y="262">ONE SOLANA TRANSACTION · RECORD 3, RUN 704707</text>
+      <g class="reveal" data-step="1">
+        <rect x="120" y="300" width="560" height="48" rx="6" fill="var(--high)"/><text class="tx i" x="700" y="333">0.008 SOL → the shop</text>
+        <rect x="120" y="384" width="70" height="48" rx="6" fill="var(--high)"/><text class="tx i" x="210" y="417">0.001 SOL → the model owner</text>
+        <rect x="120" y="468" width="70" height="48" rx="6" fill="var(--high)"/><text class="tx i" x="210" y="501">0.001 SOL → the data owner</text>
+      </g>
+      <g class="reveal" data-step="2">
+        <text class="tx k" x="120" y="596">MEMO PROGRAM</text>
+        <text class="tx m i" x="120" y="636">intentlock:v1:<tspan fill="var(--high)">443176ae…21cfc0e4</tspan></text>
+      </g>
+      <g class="reveal" data-step="3">
+        <text class="tx k" x="1060" y="262">SIGNED DECISION RECORD 3 · SHA256 443176AE…</text>
+        <rect x="1060" y="290" width="740" height="390" rx="14" fill="none" stroke="var(--hair)" stroke-width="2"/>
+        <text class="tx m" x="1100" y="350">decision</text><text class="tx m o" x="1400" y="350">allowed</text>
+        <text class="tx m" x="1100" y="406">payee</text><text class="tx m i" x="1400" y="406">CQ5dkCNc…RRb4</text>
+        <text class="tx m" x="1100" y="462">lamports</text><text class="tx m i" x="1400" y="462">10,000,000 = 0.01 SOL</text>
+        <text class="tx m" x="1100" y="518">verdict</text><text class="tx m o" x="1400" y="518">same, fingerprint match</text>
+        <text class="tx m" x="1100" y="574">prev_sha256</text><text class="tx m h" x="1400" y="574">b29e0116…</text>
+        <text class="tx m" x="1100" y="630">signature</text><text class="tx m h" x="1400" y="630">2UFsMkVE…</text>
+      </g>
+      <path class="tech-ln" data-draw="tech-tx-3" pathLength="1" stroke="var(--high)" d="M1060,620 C940,620 940,690 760,690 L460,690 L460,656"/>
+    </svg>
+    <p class="src">Run 20261212T140608Z-paidmodel-704707, record 3. Bar lengths are the true 8:1:1 split.</p>
+  </section>
+
+  <section class="slide" data-cues="tech-v-arrive,tech-v-1,tech-v-2,tech-v-3"
+    data-notes="Anyone can check it, in a browser, with no server of ours. [click] Fifteen records, 179 of 179 checks pass. [click] Change one byte, and it fails. [click] On our own validator, with a test signer, a paygate program pays only with an attested signature, to allowlisted payees, within the cap.">
+    <div class="kicker">Technology · 5 of 5</div>
+    <h2 class="title">Anyone can check it.</h2>
+    <svg class="tech-svg" viewBox="0 0 1920 1080">
+      <g class="reveal" data-step="1">
+        <text class="tx k" x="120" y="262">15 RECORDS, RE-CHECKED IN THE BROWSER</text>
+        <rect x="120" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="204" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="288" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="372" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="456" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="540" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="624" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="708" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="792" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="876" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="960" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="1044" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="1128" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="1212" y="290" width="64" height="64" rx="8" fill="var(--ours)"/><rect x="1296" y="290" width="64" height="64" rx="8" fill="var(--ours)"/>
+        <text class="tx s" x="120" y="450">179 of 179 checks pass</text>
+        <text class="tx m o" x="120" y="506">hash · signature · chain link · on chain</text>
+      </g>
+      <g class="reveal" data-step="2">
+        <rect x="624" y="290" width="64" height="64" rx="8" fill="var(--risk)"/>
+        <text class="tx s" x="120" y="630">change one byte <tspan fill="var(--risk)">→ it fails</tspan></text>
+      </g>
+      <g class="reveal" data-step="3">
+        <text class="tx" x="120" y="726">On our own validator, a paygate program pays only with an attested signature,</text>
+        <text class="tx" x="120" y="762">to allowlisted payees, within the cap (demo test signer). Run hash anchored on public devnet.</text>
+      </g>
+    </svg>
+  </section>
+
+  <!-- measured data -->
+  <section class="slide" data-cues="st_m_walls,st_m_escape"
+    data-notes="Does it work? Measured: a cheaper Qwen3-0.6B failed all 64 hidden probes; a 4-bit copy, also 64 of 64. The honest shop was never wrongly refused. [click] Checking one call in four, a cheat lasting ten calls has a 6.8 percent chance of escaping. That curve is modelled.">
+    <p class="kicker">Measured · 64 hidden probes</p>
+    <h2 class="title">Cheaper models failed every probe.</h2>
+    <p class="abs t-body" style="left:120px;top:215px;width:1680px;color:var(--body)">Each square is one hidden probe. <span style="color:var(--risk)">Red: the answer did not match the real model.</span> <span style="color:var(--ours)">Green: it matched.</span></p>
+    <div class="abs walls">
+      <div><div class="wall"><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i></div><div class="wall-lbl"><p class="t-body">Qwen3-0.6B</p><p class="mono" style="color:var(--risk)">64 / 64 mismatched</p></div></div>
+      <div><div class="wall"><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i></div><div class="wall-lbl"><p class="t-body">4-bit 1.7B</p><p class="mono" style="color:var(--risk)">64 / 64 mismatched</p></div></div>
+      <div><div class="wall"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></div><div class="wall-lbl"><p class="t-body">Real 1.7B</p><p class="mono" style="color:var(--ours)">0 / 64 wrongly refused</p></div></div>
+    </div>
+    <div class="abs esc reveal" data-step="1">
+      <div class="esc-bars"><div class="eb" style="height:290px"><span>76%</span></div><div class="eb" style="height:222px"><span></span></div><div class="eb" style="height:169px"><span></span></div><div class="eb" style="height:130px"><span></span></div><div class="eb" style="height:99px"><span></span></div><div class="eb" style="height:76px"><span></span></div><div class="eb" style="height:58px"><span></span></div><div class="eb" style="height:44px"><span></span></div><div class="eb" style="height:34px"><span></span></div><div class="eb last" style="height:26px"><span>6.8%</span></div></div>
+      <div class="esc-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></div>
+      <p class="t-body" style="margin-top:14px;color:var(--ink)">Chance a cheat escapes (modelled)</p>
+      <p class="mono">calls made · 1 in 4 checked</p><p class="mono">~22 tokens a check</p>
+    </div>
+    <p class="src">Hermes run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape curve is modelled, not observed: (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens</p>
+  </section>
+
+  <section class="slide" data-cues="st_tx_card"
+    data-notes="This is the real record 3 transaction: three payees, one tx.">
+    <p class="kicker">Measured · Record 3, run 704707</p>
+    <h2 class="title">One paid call, one Solana transaction.</h2>
+    <div class="shot" style="width:1240px;height:477px;position:absolute;left:120px;top:290px"><img src="img/receipt.png" alt="" style="width:3052px;transform:translate(-1113px,-986px)"></div>
+    <p class="src">Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet.</p>
+  </section>
+
+  <!-- 9 · Why it's better -->
+  <section class="slide" data-cues="st9_today,st9_model,st9_payee,st9_record"
+    data-notes="Why is it better? Today you trust the API name, pay anyone the agent is told to, and get logs you have to believe. [click] With PaidModel, hidden probes prove the model. [click] Payees are frozen by the task, the key sealed in Intel TDX. [click] One Solana transaction per call, and anyone can check every record: 179 of 179.">
+    <p class="kicker">Why it's better</p>
+    <h2 class="title">The same call, with proof at every step.</h2>
+    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+      <line x1="150" y1="390" x2="150" y2="790" stroke="#E25555" stroke-width="3" opacity="0.6"/>
+      <line x1="1010" y1="390" x2="1010" y2="790" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+      <line id="st9-done" x1="1010" y1="390" x2="1010" y2="790" stroke="#2FBF6C" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <circle cx="150" cy="390" r="15" fill="#15110C" stroke="#E25555" stroke-width="3"/><circle cx="150" cy="590" r="15" fill="#15110C" stroke="#E25555" stroke-width="3"/><circle cx="150" cy="790" r="15" fill="#15110C" stroke="#E25555" stroke-width="3"/>
+      <circle id="st9-n0" cx="1010" cy="390" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle id="st9-n1" cx="1010" cy="590" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle id="st9-n2" cx="1010" cy="790" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+    </svg>
+    <p class="abs mono" style="left:120px;top:270px;color:var(--risk);letter-spacing:0.14em">TODAY</p>
+    <p class="abs mono" style="left:980px;top:270px;color:var(--ours);letter-spacing:0.14em">PAIDMODEL</p>
+    <div id="st9-l0" class="abs " style="left:210px;top:362px;width:720px"><p class="t-lead" style="color:var(--ink);white-space:nowrap">Trust the API name</p></div>
+    <div id="st9-l1" class="abs " style="left:210px;top:562px;width:720px"><p class="t-lead" style="color:var(--ink);white-space:nowrap">Pay anyone the agent is told to</p></div>
+    <div id="st9-l2" class="abs " style="left:210px;top:762px;width:720px"><p class="t-lead" style="color:var(--ink);white-space:nowrap">Logs you have to believe</p></div>
+    <div id="st9-r0" class="abs dim" style="left:1070px;top:362px;width:720px"><p class="t-lead" style="color:var(--ink);white-space:nowrap">Hidden probes prove the model</p></div>
+    <div id="st9-r1" class="abs dim" style="left:1070px;top:562px;width:720px"><p class="t-lead" style="color:var(--ink);white-space:nowrap">Payees frozen by the task</p><p class="mono" style="color:var(--body);margin-top:8px;white-space:nowrap">key sealed in Intel TDX</p></div>
+    <div id="st9-r2" class="abs dim" style="left:1070px;top:762px;width:720px"><p class="t-lead" style="color:var(--ink);white-space:nowrap">One Solana tx per call</p><p class="mono" style="color:var(--body);margin-top:8px;white-space:nowrap">anyone can check every record · 179 of 179</p></div>
+    <p class="src">Run 20261212T140608Z-paidmodel-704707: 15 records, 179 of 179 checks re-run in the browser on the verify page. Sealed signer: Intel TDX on a Google Cloud C3 confidential VM, key 4DoTEm..., AttestedSignerAccount 9arXR.... Payments in that run were on our own Solana validator.</p>
+  </section>
+
+  <!-- 10 · Who pays -->
+  <section class="slide" data-cues="st10_path,st10_router,st10_gpu,st10_scale"
+    data-notes="Who pays? [click] Agent platforms and routers: 1 percent of verified spend, inside the payment. [click] GPU and inference marketplaces: 499 dollars a month per verified endpoint. These are proposed prices, with no revenue yet. [click] For scale, not a forecast: at 1 percent, a router passing 100 million dollars a year pays 1 million.">
+    <p class="kicker">Who pays</p>
+    <h2 class="title">A verified tier, paid inside the payment.</h2>
+    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+      <line x1="120" y1="300" x2="1800" y2="300" stroke="rgba(251,243,220,0.14)" stroke-width="3"/>
+      <line id="st10-done" x1="120" y1="300" x2="1800" y2="300" stroke="#2FBF6C" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <circle id="st10-n0" cx="240" cy="300" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle id="st10-n1" cx="1080" cy="300" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+    </svg>
+    <div class="abs reveal" data-step="1" style="left:120px;top:360px;width:780px"><p class="mono" style="color:var(--ours)">Agent platforms and routers</p><p class="t-h2" style="margin-top:6px">1%</p><p class="t-body" style="color:var(--ink)">of verified spend, inside the payment</p></div>
+    <div class="abs reveal" data-step="2" style="left:960px;top:360px;width:840px"><p class="mono" style="color:var(--ours)">GPU and inference marketplaces</p><p class="t-h2" style="margin-top:6px">$499 a month</p><p class="t-body" style="color:var(--ink)">per verified endpoint</p></div>
+    <p class="abs mono reveal" data-step="2" style="left:120px;top:600px;color:var(--high)">Proposed prices · no revenue yet</p>
+    <div class="abs reveal" data-step="3" style="left:120px;top:690px;width:1680px">
+      <p class="mono" style="color:var(--muted)">For scale, not a forecast · a router passing $100M a year</p>
+      <div class="bar-row"><span class="t-body bar-name">Router spend</span><div class="bar" style="width:1000px;background:var(--body);opacity:.45"></div><span class="t-lead bar-val">$100M a year</span></div>
+      <div class="bar-row"><span class="t-body bar-name">1% fee</span><div class="bar" style="width:10px;background:var(--ink)"></div><span class="t-lead bar-val">$1M a year</span></div>
+    </div>
+    <p class="src">OpenRouter run-rate, Oct 2024 / May 2025 · for scale, not a forecast (about $10M in Oct 2024, over $100M by May 2025; OpenRouter press release, GlobeNewswire, 2025-06-25). 1% is arithmetic. Prices are our proposal (COMMERCIAL.md): no revenue yet.</p>
+  </section>
+
+  <!-- 11 · The future -->
+  <section class="slide" data-cues="st11_now,st11_next,st11_then,st11_vision,st11_ask"
+    data-notes="Where this goes. Now: a working prototype on our own Solana validator, the run hash anchored on public devnet. [click] Next: the sealed key signs the record hash, so paygate sits on the real payment path. Built and tested on a branch. [click] Then: Solana's Confidential Compute, once its TDX policy is on, then mainnet. [click] The vision: every agent payment for inference carries proof of which model ran. [click] We're looking for one GPU host and one agent builder for a pilot.">
+    <p class="kicker">The future</p>
+    <h2 class="title">Every inference payment carries its proof.</h2>
+    <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+      <line x1="150" y1="320" x2="360" y2="740" stroke="rgba(251,243,220,0.14)" stroke-width="3"/>
+      <line id="st11-done" x1="150" y1="320" x2="360" y2="740" stroke="#2FBF6C" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <circle id="st11-n0" cx="150" cy="320" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle id="st11-n1" cx="220" cy="460" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle id="st11-n2" cx="290" cy="600" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/><circle id="st11-n3" cx="360" cy="740" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+    </svg>
+    <div id="st11-r0" class="abs dim" style="left:206px;top:262px"><p class="mono" style="color:var(--ours);letter-spacing:0.14em;text-transform:uppercase">1 · now</p><p class="lead-serif" style="white-space:nowrap">A working prototype on our own Solana validator</p><p class="mono" style="color:var(--body);white-space:nowrap">run hash anchored on public devnet · paygate pays only attested, allowlisted records</p></div>
+    <div id="st11-r1" class="abs dim" style="left:276px;top:402px"><p class="mono" style="color:var(--ours);letter-spacing:0.14em;text-transform:uppercase">2 · next</p><p class="lead-serif" style="white-space:nowrap">The sealed key signs the 32-byte record hash</p><p class="mono" style="color:var(--body);white-space:nowrap">paygate sits on the real payment path · built and tested on a branch</p></div>
+    <div id="st11-r2" class="abs dim" style="left:346px;top:542px"><p class="mono" style="color:var(--ours);letter-spacing:0.14em;text-transform:uppercase">3 · then</p><p class="lead-serif" style="white-space:nowrap">Solana's official Confidential Compute, then mainnet</p><p class="mono" style="color:var(--body);white-space:nowrap">once its Intel TDX policy is switched on</p></div>
+    <div id="st11-r3" class="abs dim" style="left:416px;top:682px"><p class="mono" style="color:var(--high);letter-spacing:0.14em;text-transform:uppercase">4 · the vision</p><p class="lead-serif" style="white-space:nowrap">Every agent payment for inference proves which model ran</p><p class="mono" style="color:var(--body);white-space:nowrap">across marketplaces · a verified tier for GPU hosts</p></div>
+    <p class="abs t-body reveal" data-step="4" style="left:120px;top:890px;width:1680px;color:var(--ink)">First buyers: inference marketplaces. <span style="color:var(--high)">The ask: one GPU host and one agent builder for a shadow-mode pilot.</span></p>
+    <p class="src">Now: run 20261212T140608Z-paidmodel-704707 on our own Solana validator; its run hash anchored on public devnet; paygate demonstrated on our own validator with a test signer (run 704707's payments did not go through paygate). Next: sealed-key signing of the record hash is on a branch, tested. Then and vision: plans, not shipped.</p>
+  </section>
+
+  <!-- 12 · Close -->
+  <section class="slide" data-cues="st12_ada,st12_try"
+    data-notes="Back to Ada. Her agent paid the real shop. Two fakes refused, one cheat caught. Your agent only pays for the model it was sold. [click] Scan this, and try to trick it yourself. PaidModel. Built solo, today.">
+    <p class="kicker">Close</p>
+    <h2 class="title">Ada's agent paid the real shop.</h2>
+    <div class="shot" style="width:1240px;height:360px;position:absolute;left:120px;top:250px"><img src="img/marketend.png" alt="" style="width:1556px;transform:translate(0px,-104px)"></div>
+    <p class="abs t-h3" style="left:120px;top:650px;width:1680px"><span style="color:var(--risk)">Two fakes refused. One cheat caught.</span></p>
+    <div class="reveal" data-step="1">
+      <div class="abs" style="left:1460px;top:250px;width:340px;height:340px;border-radius:14px;overflow:hidden"><svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 29 29" shape-rendering="crispEdges" class="segno"><path fill="#fbf3dc" d="M0 0h29v29h-29z"/><path class="qrline" stroke="#15110c" d="M2 2.5h7m2 0h1m4 0h1m3 0h7m-25 1h1m5 0h1m2 0h2m1 0h2m1 0h1m2 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m1 0h5m3 0h1m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h1m4 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h4m2 0h1m3 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m1 0h2m1 0h1m2 0h2m2 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-17 1h2m1 0h1m2 0h3m-17 1h1m1 0h5m2 0h3m1 0h1m1 0h2m1 0h5m-21 1h3m3 0h3m3 0h1m2 0h1m5 0h1m-24 1h9m1 0h2m3 0h1m1 0h5m1 0h2m-21 1h1m2 0h1m8 0h1m7 0h1m-25 1h2m1 0h1m2 0h1m2 0h5m1 0h2m1 0h3m1 0h3m-25 1h1m1 0h1m1 0h2m1 0h3m2 0h3m6 0h1m1 0h1m-24 1h1m1 0h1m3 0h1m3 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-25 1h1m2 0h1m1 0h1m1 0h5m4 0h1m4 0h1m2 0h1m-25 1h1m1 0h2m2 0h2m3 0h3m2 0h5m1 0h1m-15 1h1m2 0h6m3 0h3m-23 1h7m3 0h1m1 0h1m3 0h1m1 0h1m1 0h5m-25 1h1m5 0h1m1 0h3m1 0h1m2 0h2m3 0h2m-22 1h1m1 0h3m1 0h1m1 0h3m2 0h1m1 0h8m-23 1h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m3 0h3m1 0h3m-25 1h1m1 0h3m1 0h1m1 0h2m2 0h1m2 0h1m1 0h1m4 0h1m1 0h1m-25 1h1m5 0h1m2 0h1m2 0h1m3 0h6m2 0h1m-25 1h7m1 0h4m1 0h1m1 0h1m1 0h1m1 0h6"/></svg>
+</div>
+      <p class="abs" style="left:120px;top:800px;font-family:var(--mono);font-size:76px;line-height:1;color:var(--high);letter-spacing:-0.02em">136.71.64.250:8080</p>
+      <p class="abs t-lead" style="left:120px;top:900px;color:var(--ink)">Try to trick it yourself.</p>
+    </div>
+    <p class="src">Village market scene, end state: one VERIFIED shop, two REFUSED, one CAUGHT by a hidden spot check. QR encodes http://136.71.64.250:8080/ (made locally with segno).</p>
+  </section>
+
+</div>
+
+<script src="engine.js"></script>
+<script src="scenes/story.js"></script>
+<script src="scenes/tech.js"></script>
+<script>Deck.start();</script>
+</body>
+</html>
