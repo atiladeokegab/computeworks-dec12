@@ -2,9 +2,9 @@
 `intentlock-chain verify` needs (getTransaction, getAccountInfo, the clock) into a directory; `offline_call` serves
 them back, so `intentlock-chain verify --offline DIR` runs the very same checks with no network.
 
-What the snapshot can and cannot prove on its own: each transaction is stored twice, parsed and raw (base64). The raw
-bytes carry the fee payer's ed25519 signature, so offline the signature is checked and every parsed field verify uses
-(fee payer, memo, transfers, programs) must match the signed bytes, or the file is refused as tampered. The execution
+What the snapshot can and cannot prove on its own: each transaction is stored twice, parsed and raw (base64). Offline,
+verify reads the transaction rebuilt from the raw bytes (fee payer, programs, memo text, System transfers), bound to
+the signature the record names and with every ed25519 signature checked; a parsed copy that disagrees is refused. The execution
 result (meta.err), the slot and the AttestedSignerAccount bytes are what our validator answered at snapshot time:
 they are not signed, so they are only as good as this commit's history.
 
@@ -69,29 +69,44 @@ def snapshot(records: Path, run_id: str, signer: str, url: str, out: Path, label
     return out
 
 
-def consistent(parsed: dict, raw: dict) -> None:
-    """The parsed transaction verify reads must be the signed one: signatures valid, same signature, fee payer, programs,
-    transfers and memos as the raw bytes. Raises on any difference."""
+def from_bytes(raw: dict, sig: str) -> dict:
+    """The transaction verify reads offline, rebuilt from the signed bytes alone: its first signature must be the one
+    the record names, every signature must verify, and each instruction's program, memo text and System transfer
+    (source, destination, lamports) come from the bytes, never from the parsed labels."""
     tx = VersionedTransaction.from_bytes(base64.b64decode(raw["transaction"][0]))
+    if str(tx.signatures[0]) != sig:
+        raise RuntimeError(f"snapshot file for {sig} holds transaction {tx.signatures[0]}")
     if not all(tx.verify_with_results()):
-        raise RuntimeError("raw transaction signature does not verify")
-    msg, pm = tx.message, parsed["transaction"]["message"]
+        raise RuntimeError(f"{sig}: raw transaction signature does not verify")
+    msg = tx.message
+    if getattr(msg, "address_table_lookups", None):
+        raise RuntimeError(f"{sig}: address lookup tables are not supported offline")
     keys = [str(k) for k in msg.account_keys]
-    if parsed["transaction"]["signatures"][0] != str(tx.signatures[0]) or [k["pubkey"] for k in pm["accountKeys"]] != keys:
-        raise RuntimeError("parsed signature or account keys differ from the signed bytes")
-    if len(pm["instructions"]) != len(msg.instructions):
-        raise RuntimeError("parsed instructions differ from the signed bytes")
-    for p, c in zip(pm["instructions"], msg.instructions):
+    ixs = []
+    for c in msg.instructions:
         prog, data, accts = keys[c.program_id_index], bytes(c.data), [keys[a] for a in c.accounts]
-        if p.get("programId") != prog:
-            raise RuntimeError(f"instruction program {p.get('programId')} is not the signed {prog}")
-        if prog == MEMO and p.get("parsed") != data.decode():
-            raise RuntimeError("memo differs from the signed bytes")
-        if prog == SYSTEM and (p.get("parsed") or {}).get("type") == "transfer":
-            info = p["parsed"]["info"]
-            if (data[:4] != struct.pack("<I", 2) or struct.unpack_from("<Q", data, 4)[0] != int(info["lamports"])
-                    or [info["source"], info["destination"]] != accts[:2]):
-                raise RuntimeError("transfer differs from the signed bytes")
+        if prog == MEMO:
+            ixs.append({"program": "spl-memo", "programId": prog, "parsed": data.decode()})
+        elif prog == SYSTEM:
+            transfer = len(data) == 12 and data[:4] == struct.pack("<I", 2) and len(accts) >= 2
+            ixs.append({"program": "system", "programId": prog, "parsed": {"type": "transfer", "info": {
+                "source": accts[0], "destination": accts[1], "lamports": struct.unpack_from("<Q", data, 4)[0]}}
+                if transfer else {"type": "not a transfer"}})
+        else:
+            ixs.append({"programId": prog})
+    return {"signatures": [str(s) for s in tx.signatures], "message": {"accountKeys": [{"pubkey": k} for k in keys],
+                                                                         "instructions": ixs}}
+
+
+def _norm(i: dict) -> tuple:
+    p = i.get("parsed")
+    if i.get("program") == "system" and isinstance(p, dict):
+        info = p.get("info") or {}
+        p = (p.get("type"), info.get("source"), info.get("destination"), info.get("lamports")) if p.get("type") == "transfer" \
+            else (p.get("type") == "transfer",)
+    elif i.get("program") == "system":
+        p = (False,)
+    return i.get("program"), i.get("programId"), p if i.get("program") in ("system", "spl-memo") else None
 
 
 def offline_call(d: Path):
@@ -104,9 +119,16 @@ def offline_call(d: Path):
             if not f.exists():
                 return None
             j = json.loads(f.read_text())
-            if j["jsonParsed"]:
-                consistent(j["jsonParsed"], j["base64"])
-            return j["jsonParsed"]
+            parsed = j["jsonParsed"]
+            if not parsed or not j.get("base64"):
+                return None
+            signed = from_bytes(j["base64"], params[0])
+            told = parsed["transaction"]
+            if (told["signatures"] != signed["signatures"] or told["message"]["accountKeys"] and
+                    [k["pubkey"] for k in told["message"]["accountKeys"]] != [k["pubkey"] for k in signed["message"]["accountKeys"]]
+                    or [_norm(i) for i in told["message"]["instructions"]] != [_norm(i) for i in signed["message"]["instructions"]]):
+                raise RuntimeError(f"{params[0]}: the parsed transaction differs from its signed bytes")
+            return {**parsed, "transaction": signed}   # verify reads the signed bytes; meta and slot stay the validator's
         if method == "getAccountInfo":
             f = d / "account" / _name(params[0])
             return json.loads(f.read_text()) if f.exists() else {"value": None}

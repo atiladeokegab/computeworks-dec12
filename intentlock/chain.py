@@ -328,6 +328,9 @@ def main(argv: list[str] | None = None) -> int:
         kp = signer()
         print(f"{kp.pubkey()}  balance {rpc('getBalance', [str(kp.pubkey())])['value'] / 1e9} SOL ({CLUSTER})")
         return 0
+    if a.offline and a.log.startswith(("https://", "http://")):   # offline means no network at all
+        print("ERROR  --offline reads a local records file, not a URL", file=sys.stderr)
+        return 2
     try:
         text = (urllib.request.urlopen(a.log, timeout=30).read().decode() if a.log.startswith(("https://", "http://"))
                 else Path(a.log).read_text())
