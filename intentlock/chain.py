@@ -276,13 +276,16 @@ def verify(records: list[dict], call=rpc, signer: str | None = None, run_id: str
         out.append((f"{n} chain", body.get("prev_sha256") == prev, "names the record before it"))
         out.append((f"{n} run", body.get("run_id") == run_id and body.get("seq") == seq, f"run {run_id}, record {seq}"))
         prev = r["sha256"]
-        if (att := body.get("attestation") or {}).get("mode") == "tdx":
-            out.append((f"{n} attested signer", *enclave.check_registered(r["signer"], att, call)))
+        if (att := body.get("attestation") or {}).get("mode") == "tdx":   # an explicit claim: missing or unreadable evidence FAILs
+            try:
+                out.append((f"{n} attested signer", *enclave.check_registered(r["signer"], att, call)))
+            except (RuntimeError, KeyError, TypeError, ValueError) as e:
+                out.append((f"{n} attested signer", False, f"evidence unavailable ({e.__class__.__name__}: {e})"))
         elif att.get("attested_signer_pda") and call:   # the label comes from the chain, not the record: an enrolled key says so
             try:
                 ok, detail = enclave.check_registered(r["signer"], att, call)
             except (RuntimeError, KeyError, TypeError, ValueError) as e:   # informational row: an odd answer means software
-                ok, detail = False, f"no AttestedSignerAccount read ({e.__class__.__name__})"
+                ok, detail = False, f"unverified: no AttestedSignerAccount read ({e.__class__.__name__})"
             out.append((f"{n} signing key", True, ("Intel TDX attested signer (the record said software): " if ok else "software key: ") + detail))
         sol = r.get("solana") or {}
         if not sol.get("tx"):
