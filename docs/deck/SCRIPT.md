@@ -42,7 +42,7 @@ _Source: Devnet tx 51Hc8NEqXAK4…qo7tr (issue_tdx_challenge, EKfH, slot 5322990
 
 Does it work? A cheaper Qwen3-0.6B failed all 64 hidden probes; a 4-bit copy, also 64 of 64. The honest shop was never wrongly refused. **[click]** Checking one call in four, a cheat lasting ten calls has a 6.8 percent chance, at about 22 tokens a check.
 
-_Source: Hermes run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape = (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens_
+_Source: Hermes run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape curve is modelled, not observed: (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens_
 
 ### 8. A verified tier, paid inside the payment.
 
@@ -58,7 +58,7 @@ _Source: Village market scene, end state (village v7 screenshot): one VERIFIED s
 
 ### 10. Try to trick it yourself.
 
-Try it yourself: scan this, press Try to trick it, then open the verify page, which re-checks every signature and transaction in your browser. Thank you.
+Try it yourself: scan this and press Try to trick it; the verify page re-checks every signature in your browser. We're looking for one GPU host and one agent builder for a shadow-mode pilot. Thank you.
 
 _Source: github.com/atiladeokegab/computeworks-dec12 · QR encodes http://136.71.64.250:8080/ (made locally with segno)_
 
