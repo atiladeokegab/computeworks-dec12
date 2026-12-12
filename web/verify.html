@@ -90,6 +90,13 @@ async function verify(rec) {
     const memos = msg ? msg.instructions.filter(i => i.program === "spl-memo").map(i => i.parsed) : [];
     all &= row("on-chain memo", memos.includes(PREFIX + digest), "tx " + tx);
     all &= row("on-chain signer", !!msg && msg.accountKeys[0].pubkey === rec.signer, "fee payer " + (msg ? msg.accountKeys[0].pubkey : "none"));
+    const body = JSON.parse(rec.record_canonical), pay = body.payment;
+    if (pay && body.decision === "allowed") {
+      const moves = msg ? msg.instructions.filter(i => i.program === "system" && i.parsed && i.parsed.type === "transfer").map(i => i.parsed.info) : [];
+      for (const leg of pay.legs || [pay])
+        all &= row(`on-chain ${leg.role || ""} transfer`, moves.some(m => m.source === rec.signer && m.destination === leg.to && Number(m.lamports) === Number(leg.lamports)),
+          `${leg.lamports} lamports to ${leg.to}, same tx as the memo`);
+    }
     const a = document.createElement("p"); a.innerHTML = `<a target="_blank" rel="noopener">Open on Solana Explorer</a>`;
     a.querySelector("a").href = `https://explorer.solana.com/tx/${tx}?cluster=devnet`; document.getElementById("checks").append(a);
   } else row("on-chain memo", false, "not posted: " + ((rec.solana && rec.solana.why) || "no transaction in the record"));

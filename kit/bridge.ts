@@ -3,6 +3,7 @@
 // stdin: one JSON request; stdout: one JSON reply. Ops: address, pay, memo, inspect.
 import { address, appendTransactionMessageInstruction, getBase64Encoder } from '@solana/kit';
 import { getAddMemoInstruction } from '@solana-program/memo';
+import { getTransferSolInstruction } from '@solana-program/system';
 import { readFileSync } from 'node:fs';
 import {
   buildMemo,
@@ -32,7 +33,11 @@ async function main(): Promise<unknown> {
   if (req.op === 'address') return { address: signer.address, lamports: (await getSolBalance(rpc, signer.address)) };
   // A payment carries its decision record's hash as a memo in the same transaction, so the transfer and the signed
   // decision that allowed it land (or fail) together; the memo lists the signer, so the Memo program logs who approved it.
-  const transfer = req.op === 'pay' ? await buildSolTransfer(rpc, signer, req.to, String(req.lamports)) : null;
+  // A split payment (req.legs: [{to, lamports}]) is one transaction: the first leg builds it, the others append to it.
+  const legs: { to: string; lamports: number }[] = req.legs ?? [{ to: req.to, lamports: req.lamports }];
+  let transfer = req.op === 'pay' ? await buildSolTransfer(rpc, signer, legs[0].to, String(legs[0].lamports)) : null;
+  for (const leg of req.op === 'pay' ? legs.slice(1) : [])
+    transfer = appendTransactionMessageInstruction(getTransferSolInstruction({ source: signer, destination: address(leg.to), amount: BigInt(leg.lamports) }), transfer!);
   const message = transfer
     ? (req.memo ? appendTransactionMessageInstruction(getAddMemoInstruction({ memo: String(req.memo), signers: [signer] }), transfer) : transfer)
     : await buildMemo(rpc, signer, req.memo);

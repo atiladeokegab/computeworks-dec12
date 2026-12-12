@@ -177,9 +177,10 @@ def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
             if (pay := body.get("payment")) and body.get("decision") == "allowed":
                 moves = [i["parsed"]["info"] for i in (msg["instructions"] if msg else [])
                          if i.get("program") == "system" and (i.get("parsed") or {}).get("type") == "transfer"]
-                out.append((f"{n} on-chain transfer", any(m.get("source") == r["signer"] and m.get("destination") == pay["to"]
-                            and int(m.get("lamports", -1)) == int(pay["lamports"]) for m in moves),
-                            f"{pay['lamports']} lamports to {pay['to']}, same tx as the memo"))
+                for leg in pay.get("legs") or [pay]:
+                    out.append((f"{n} on-chain {leg.get('role', '')} transfer".replace("  ", " "), any(m.get("source") == r["signer"] and
+                                m.get("destination") == leg["to"] and int(m.get("lamports", -1)) == int(leg["lamports"]) for m in moves),
+                                f"{leg['lamports']} lamports to {leg['to']}, same tx as the memo"))
     return out
 
 

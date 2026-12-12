@@ -58,3 +58,35 @@ def test_the_harness_pays_only_when_the_passports_fingerprint_was_the_one_checke
     assert ("result" in out) is paid and (paid or "passport's fingerprint" in out["blocked"])
     body = json.loads(json.loads((tmp_path / "r.jsonl").read_text().splitlines()[0])["record_canonical"])
     assert body["verification"]["fingerprint_match"] is paid and body["passport"]["sha256"] == p["sha256"]
+
+
+def test_an_allowed_call_pays_provider_model_owner_and_data_owner_in_one_tx_and_verify_checks_every_leg(tmp_path, monkeypatch):
+    kp_owner, p = make(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    calls = []
+    monkeypatch.setattr(kb, "bridge", lambda op, **kw: calls.append(kw) or {"ok": True, "tx": "SIG", "url": "u",
+                        "confirmation": {"status": "confirmed"}, "commitment": {"commitment": "c"}})
+
+    def fake_verify(endpoint, evidence):
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}}))
+        return {"verdict": "same", "exit_code": 0, "evidence_path": str(evidence)}
+    kp = Keypair()
+    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), chain.Ledger(kp, tmp_path / "r.jsonl", "run", "m" * 64)), live=True,
+                          verify_fn=fake_verify, ask_fn=lambda e, q: "ok", passport=p)
+    prov = paidmodel.PROVIDERS[0]
+    h.handle("pay_inference", {"provider": "honest", "endpoint": prov["endpoint"], "claimed_model": paidmodel.CLAIMED,
+                               "to": prov["wallet"], "lamports": paidmodel.PRICE, "question": "q"})
+    rec = json.loads((tmp_path / "r.jsonl").read_text().splitlines()[0])
+    legs = json.loads(rec["record_canonical"])["payment"]["legs"]
+    assert [(l["role"], l["to"]) for l in legs] == [("provider", prov["wallet"]), ("model_owner", str(kp_owner.pubkey())),
+                                                     ("data_owner", passport.DATA_OWNER)]
+    assert sum(l["lamports"] for l in legs) == paidmodel.PRICE and min(l["lamports"] for l in legs) >= 890_880, "rent minimum"
+    assert calls[0]["legs"] == [{"to": l["to"], "lamports": l["lamports"]} for l in legs] and calls[0]["memo"].endswith(rec["sha256"])
+
+    def rpc(moves):
+        return lambda m, a: {"transaction": {"message": {"accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": [
+            *({"program": "system", "parsed": {"type": "transfer", "info": {"source": str(kp.pubkey()), "destination": l["to"],
+                                                                            "lamports": l["lamports"]}}} for l in moves),
+            {"program": "spl-memo", "parsed": f"intentlock:v1:{rec['sha256']}"}]}}}
+    assert all(ok for _, ok, _ in chain.verify([rec], call=rpc(legs)))
+    assert not all(ok for _, ok, _ in chain.verify([rec], call=rpc(legs[:2]))), "the data owner's leg is missing"
