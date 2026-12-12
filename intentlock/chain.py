@@ -319,6 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--rpc", default=None, help="the RPC to check against (default INTENTLOCK_RPC_URL, else devnet)")
     v.add_argument("--expect-signer", default=os.environ.get("INTENTLOCK_SIGNER_PUBKEY"), help="the key the records must be signed by")
     v.add_argument("--expect-run", required=True, help="the run id the records must belong to")
+    v.add_argument("--offline", type=Path, default=None, help="a snapshot directory (docs/evidence/chain/<run>): no network")
     a = ap.parse_args(argv)
     if a.cmd == "keygen":
         print(f"{keygen(a.path).pubkey()} -> {a.path}")
@@ -330,12 +331,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         text = (urllib.request.urlopen(a.log, timeout=30).read().decode() if a.log.startswith(("https://", "http://"))
                 else Path(a.log).read_text())
-        call = (lambda m, p: rpc(m, p, url=a.rpc)) if a.rpc else rpc
+        if a.offline:
+            from intentlock.offline import offline_call
+            call, snap = offline_call(a.offline), json.loads((a.offline / "snapshot.json").read_text())
+        else:
+            call = (lambda m, p: rpc(m, p, url=a.rpc)) if a.rpc else rpc
         checks = verify([json.loads(l) for l in text.splitlines() if l.strip()], call=call, signer=a.expect_signer, run_id=a.expect_run)
     except (RuntimeError, OSError, ValueError) as e:
         print(f"ERROR  {e}", file=sys.stderr)
         return 2
-    print(f"checked against {public_rpc(a.rpc)}")
+    print(f"offline snapshot taken {snap['taken_utc']} from {snap['source']} ({snap['rpc']}): {a.offline}" if a.offline
+          else f"checked against {public_rpc(a.rpc)}")
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
     return 0 if checks and all(ok for _, ok, _ in checks) else 1
