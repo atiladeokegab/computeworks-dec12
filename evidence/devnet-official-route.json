@@ -1,9 +1,23 @@
 {
   "cluster": "devnet",
   "made_utc": "2026-12-12T14:52:25Z",
-  "payer_and_workload": "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62",
-  "funding_tx": "3kpayo1t1oV1XVwR2Dt6XF3Uyeg9kec5Dqf5C37Xf6GQgnCH3WjZPc3vRrCBjA3JaPoVSXe9aVH1TygYR8a4JdMx",
   "tx": {
+    "issue_tdx_challenge": "51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr",
+    "consumer_execute_session_action": "DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe"
+  },
+  "err": {
+    "consumer_execute_session_action": {
+      "InstructionError": [
+        0,
+        "IncorrectProgramId"
+      ]
+    }
+  },
+  "explorer": {
+    "issue_tdx_challenge": "https://explorer.solana.com/tx/51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr?cluster=devnet",
+    "consumer_execute_session_action": "https://explorer.solana.com/tx/DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe?cluster=devnet"
+  },
+  "detail": {
     "issue_tdx_challenge": {
       "sig": "51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr",
       "program": "EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh",
@@ -31,14 +45,8 @@
       "url": "https://explorer.solana.com/tx/DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe?cluster=devnet"
     }
   },
-  "err": {
-    "consumer_execute_session_action": {
-      "InstructionError": [
-        0,
-        "IncorrectProgramId"
-      ]
-    }
-  },
+  "payer_and_workload": "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62",
+  "funding_tx": "3kpayo1t1oV1XVwR2Dt6XF3Uyeg9kec5Dqf5C37Xf6GQgnCH3WjZPc3vRrCBjA3JaPoVSXe9aVH1TygYR8a4JdMx",
   "official_tdx_policy": {
     "pda": "2bo7bPrmegUuxdK9wXzWdeD8yLR721nBVHfGe2xYmVaN",
     "exists": false,
