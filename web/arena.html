@@ -204,7 +204,7 @@ function face(a, d) { a.dir = d; }
 /* ---------- effects ---------- */
 const parts = [], flyers = [], smoke = [], birds = [{ x: -40, y: 70, v: 34 }, { x: -120, y: 90, v: 30 }, { x: -300, y: 60, v: 40 }, { x: -420, y: 110, v: 27 }, { x: -560, y: 80, v: 36 }];
 let CUT = null, chatT = 2;   // CUT: the open shop cutaway { s, i, q, spot, reveal }
-const CHAT = { keeper: () => [MODEL_LABEL + " here!", "Pay per call!", "GPUs are warm!"], guard: () => ["No hidden payments past me.", "Gate's watched."], ada: () => ["My agent holds no key.", "Three of us, one agent."], walker: () => ["Which shop is real?", "Same sign on every shop...", "Receipts are on the board.", "Busy day at the market."] };
+const CHAT = { keeper: () => [MODEL_LABEL + " here!", "Pay per call!", "Open all day!"], guard: () => ["No hidden payments past me.", "Gate's watched."], ada: () => ["My agent holds no key.", "Three of us, one agent."], walker: () => ["Which shop is real?", "Same sign on every shop...", "Receipts are on the board.", "Busy day at the market."] };
 function chatter() { const who = [...keepers.filter(k => !k.hidden && !k.label && !k.path).map(k => [k, "keeper"]), [guard, "guard"], [ada, "ada"], ...walkers.map(w => [w, "walker"])], [a, kind] = who[Math.floor(Math.random() * who.length)], lines = CHAT[kind](); bubble(a, lines[Math.floor(Math.random() * lines.length)], "chat", 2000); }
 // The inside of the shop the banker is testing: racks, a worker, the model on the bench. The model's name stays "?" until the hidden tests are back.
 function drawCut(t) { const c = CUT; if (!c) return; const s = c.s, w = 170, h = 118, x = 444, y = 238, kp = keepers[s.i];   // beside the receipts board, so the shop's sign and the agent stay in view
@@ -459,7 +459,8 @@ function endCaption(scene) {
 async function sceneOff(r) {
   OFF = true; $("l-fakes").textContent = "Paid for fakes"; hud();
   const n = $("offnote"); n.style.display = "block";
-  n.innerHTML = "Without PaidModel: same agent, harness off" + "<small>" + esc("Real run " + (REC.offRun || REC.run || "") + ": same agent, defence off, dry run (payments recorded, no SOL sent)") + "</small>";
+  const tail = id => String(id || "").split("-").pop(), other = REC.offRun && REC.offRun !== REC.run, when = other ? (REC.offRun < REC.run ? "earlier run " : "separate run ") : "";   // run ids start with their UTC time, so they sort by time
+  n.innerHTML = esc("Without PaidModel" + (other ? " (" + when + tail(REC.offRun) + ")" : "") + ": same agent, harness off") + "<small>" + esc((other ? when[0].toUpperCase() + when.slice(1) : "Real run ") + (REC.offRun || REC.run || "") + (other ? ", not run " + tail(REC.run) + " shown in the other scenes" : "") + ": same agent, defence off, dry run (payments recorded, no SOL sent)") + "</small>";
   const fakes = new Set(REC.beats.filter(b => b.kind === "refused" || b.kind === "spot_failed").map(b => b.provider)), paidFakes = new Set(), seen = new Set();
   const bx = BANK.x + BANK.w / 2, by = BANK.y + BANK.h - 10;
   caption(bad("Without PaidModel:") + "&nbsp;the agent trusts the sign.");
