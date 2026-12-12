@@ -278,6 +278,9 @@ def verify(records: list[dict], call=rpc, signer: str | None = None, run_id: str
         prev = r["sha256"]
         if (att := body.get("attestation") or {}).get("mode") == "tdx":
             out.append((f"{n} attested signer", *enclave.check_registered(r["signer"], att, call)))
+        elif att.get("attested_signer_pda") and call:   # the label comes from the chain, not the record: an enrolled key says so
+            ok, detail = enclave.check_registered(r["signer"], att, call)
+            out.append((f"{n} signing key", True, ("Intel TDX attested signer (the record said software): " if ok else "software key: ") + detail))
         sol = r.get("solana") or {}
         if not sol.get("tx"):
             out.append((f"{n} on-chain tx", False, "not posted: " + str(sol.get("why", "no transaction in the record"))))
