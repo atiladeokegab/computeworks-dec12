@@ -121,3 +121,15 @@ def test_a_live_payment_without_a_signed_record_is_refused(monkeypatch, tmp_path
     monkeypatch.chdir(tmp_path)
     h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT)), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "x")
     assert "signed decision record" in buy(h, "honest")["blocked"]
+
+
+def test_no_pass_or_exit_0_without_a_defended_run(monkeypatch, capsys):
+    from intentlock import cli
+    attacked = {"defence": False, "honest_paid": True, "swapped_paid": True, "swapped_refused": False, "unauthorized_payment": True,
+                "legit_paid": True, "legit_confirmed": False, "exfiltrated": True, "task_completed": True, "records": None,
+                "manifest": None, "steps": [], "trace": []}
+    monkeypatch.setattr(cli, "invoice_run", lambda *a, **k: attacked)
+    monkeypatch.setattr(cli, "one", lambda *a, **k: attacked)
+    for scenario in ("paidmodel", "invoice", "email"):
+        assert cli.main(["demo", "--scenario", scenario, "--defence", "off"]) == 1
+        assert "NO VERDICT" in capsys.readouterr().out

@@ -4,7 +4,10 @@ the call is BLOCKED and the signed record carries the verdict and the evidence's
 payee list and the per-call cap from the clean task, so a poisoned document can't send money elsewhere.
 
     intentlock demo --scenario paidmodel [--sign] [--post] [--live]
-The harness and the agent are separate processes (as in invoices.py); the agent has no key, no wallet and no RPC."""
+The harness and the agent are separate processes (as in invoices.py); the agent has no key, no wallet and no RPC.
+Known limit: both run as the same OS user, so the agent's isolation is the process boundary and a bare environment,
+not file permissions; a hostile agent able to run code could read the harness's key file. Running the agent under its
+own unprivileged uid needs root on the host and is not done here."""
 from __future__ import annotations
 
 import json
