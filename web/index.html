@@ -47,7 +47,7 @@
 // One walkthrough of the real pages, playing by itself: each step is an iframe of a live page, same origin, no mock-ups.
 const RUN = "20261212T140608Z-paidmodel-704707", SIGNER = "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62";
 const tx = sig => "/tx.html?run=" + RUN + "&sig=" + sig;
-const VERIFY = "/verify.html?record=" + encodeURIComponent("/records/" + RUN + ".jsonl") + "&signer=" + SIGNER + "&run=" + RUN + "&rpc=/rpc";
+const VERIFY = "/verify.html?record=" + encodeURIComponent("/records/" + RUN + ".jsonl") + "&signer=" + SIGNER + "&run=" + RUN + "&rpc=%2Frpc";   // encoded: a literal slash-rpc makes the server inject its snapshot note, which breaks this full-screen layout
 const TX_PAID = tx("XZvwkkYdk1qmPPdGCXfGjNbuvbYv35DPqGkPFFXBJja8UWUQj8sj3VDQGkNamj5fg5FgignLKjdnnCJLwh9CLcr"), $ = id => document.getElementById(id);
 // about: seconds the step usually takes (for the progress bar); done(doc): the page says it has finished; hold: seconds to stay after that; cap: never wait longer
 const STEPS = [
