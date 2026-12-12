@@ -64,6 +64,7 @@ def harness_main(a) -> int:
             ledger = Ledger(load_key(), Path("records") / f"{run_id}.jsonl", run_id, hashlib.sha256(body.encode()).hexdigest(),
                             do_post=a.post, post_fn=kit_post, agent=agent_identity(Path(mod.__file__), f"{a.scenario}-agent"))
         gate = Gate(m, ledger)
+    load_key()   # the kit reads the wallet file even with the gate off: make it on a fresh checkout
     live = a.live and a.defence == "on"   # never a live payment without the gate
     from intentlock import passport
     h = paidmodel.Harness(gate, key=KEY, live=live, check=a.defence == "on", run_id=run_id, passport=passport.load()) \
