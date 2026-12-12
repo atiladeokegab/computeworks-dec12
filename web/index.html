@@ -31,7 +31,7 @@
   <li><a class="big" href="/arena">Watch it</a>
     <p>The village replay of the latest sealed run: real shop, fake shops refused, a cheat paid once and then caught.</p></li>
   <li><a class="big" id="l-tx" href="/tx.html">See every transaction</a>
-    <p>Each signed decision and payment on our own validator, with who received what. Run <span class="run" id="run-id">loading</span>.</p></li>
+    <p>Each signed decision and payment on our own validator, with who received what: public replay <span class="run" id="run-id">loading</span> (TDX-sealed).</p></li>
   <li id="li-attest"><a class="big" id="l-attest" href="/attest.html">Check the attestation</a>
     <p id="attest-note">The signing key was born inside a sealed Intel TDX machine; see the quote and the on-chain enrolment.</p>
     <p>On devnet it transacts with the official verifier (<a href="https://explorer.solana.com/tx/51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr?cluster=devnet">issue_tdx_challenge</a>); the official consumer refuses it until the organisers add a TDX policy (<a href="https://explorer.solana.com/tx/DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe?cluster=devnet">execute_session_action</a>). Both open in Solana Explorer.</p></li>
@@ -50,7 +50,7 @@ const REF = "main";   // verify takes a URL and --rpc from 861f1b3, which main h
 const $ = id => document.getElementById(id);
 function show(run, signer) {
   const rec = location.origin + "/records/" + run + ".jsonl";
-  $("run-id").textContent = run;
+  $("run-id").textContent = run.split("-").pop(); $("run-id").title = run;   // short id; the full run id on hover
   $("l-tx").href = "/tx.html?run=" + encodeURIComponent(run);
   $("l-verify").href = "/verify.html?record=" + encodeURIComponent("/records/" + run + ".jsonl") + "&signer=" + encodeURIComponent(signer) + "&run=" + encodeURIComponent(run) + "&rpc=/rpc";
   $("cmd").textContent = "uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@" + REF + " intentlock-chain verify " + rec + " --rpc " + location.origin + "/rpc --expect-signer " + signer + " --expect-run " + run;
