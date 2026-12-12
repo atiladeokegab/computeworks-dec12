@@ -12,6 +12,7 @@ import argparse
 import hmac
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -26,6 +27,7 @@ from intentlock import ui  # noqa: E402
 TOKEN_FILE = Path(os.environ.get("PAIDMODEL_PRESENTER_TOKEN_FILE", Path.home() / ".config/paidmodel/presenter.token"))
 LIVE_KEYS = ("fresh", "live", "submit", "post")
 RATE = 120   # requests per IP per minute; shortcut: in-memory, per process, fine for one demo box
+LIVE_TIMEOUT = 420
 LIVE_LOCK = threading.Lock()
 HITS: dict[str, deque] = defaultdict(deque)
 HITS_LOCK = threading.Lock()
@@ -49,6 +51,18 @@ def is_presenter(given: str | None) -> bool:
     except OSError:
         return False   # no token file: nobody can start a live run
     return bool(want and given) and hmac.compare_digest(given.encode(), want.encode())
+
+
+def live_run(submit: bool, cwd: Path) -> tuple[int, dict]:
+    """ui.run_demo's CLI call with a longer timeout: a full paidmodel run on the 4-core box takes about 130 s (ui's is 120 s)."""
+    cmd = [sys.executable, "-m", "intentlock.cli", "demo", "--json", "--planner", "deterministic", "--scenario", "paidmodel", "--sign"]
+    try:
+        proc = subprocess.run(cmd + (["--live"] if submit else []), cwd=cwd, capture_output=True, text=True, timeout=LIVE_TIMEOUT)
+        payload = json.loads(proc.stdout)
+    except (subprocess.TimeoutExpired, json.JSONDecodeError) as e:
+        return 1, {"error": f"live run failed: {type(e).__name__}"}
+    payload["exit_code"] = proc.returncode
+    return proc.returncode, ui._enrich_records(payload, "paidmodel", cwd=cwd)
 
 
 class PublicHandler(ui.DemoHandler):
@@ -85,8 +99,7 @@ class PublicHandler(ui.DemoHandler):
             return self._send_json(HTTPStatus.CONFLICT, {"error": "a live run is already in progress"})
         try:
             t0 = time.monotonic()
-            code, payload = ui.run_demo(scenario="paidmodel", sign=True,
-                                        submit_sol=(qs.get("submit") or ["0"])[0] in ("1", "true", "yes"), cwd=self.cwd)
+            code, payload = live_run((qs.get("submit") or ["0"])[0] in ("1", "true", "yes"), self.cwd)
             payload["wall_seconds"] = round(time.monotonic() - t0, 1)
             sys.stderr.write(f"live run exit {code} in {payload['wall_seconds']} s\n")
             if "runs" in payload and code in (0, 3):   # 0 confirmed on chain, 3 dry run held: both are real runs worth replaying
