@@ -13,9 +13,8 @@ copy() { local r; r=$(ref "$1"); mkdir -p "$3"; git archive "$r" "$2" | tar -x -
 
 rm -rf site && mkdir -p site
 : > site/SOURCES.txt
-copy zeus/arena web/arena.html site
-copy zeus/arena web/arena-trace.js site
-copy zeus/arena web/traces site
+copy zeus/arena web site && cp -a site/web/. site/ && rm -rf site/web   # arena.html with its assets/, scripts and traces/; verify.html is replaced below
+rm -f site/demo.html         # needs the local intentlock-ui server
 copy hephaestus/docs docs/deck site
 copy devin2/chain web/verify.html site
 copy devin2/chain records site
@@ -24,8 +23,7 @@ cp docs/paidmodel.html site/   # this branch owns it
 rm -f site/deck/SCRIPT.md site/deck/STORY.md   # speaker notes stay in the repo, not on the stage site
 touch site/.nojekyll
 
-TRACE=$(cd site && ls traces/*.json | sort | tail -1)
-[ -n "$TRACE" ] || { echo "no trace in zeus/arena web/traces" >&2; exit 1; }
+[ -f site/arena.html ] && ls site/traces/* >/dev/null || { echo "no arena or trace in zeus/arena web/" >&2; exit 1; }
 RECORD=$(cd site && ls records/*.jsonl evidence/*-paidmodel-*.jsonl | awk -F/ '{print $NF" "$0}' | sort | tail -1 | cut -d' ' -f2)  # newest run by file name
 read -r CLUSTER SIGNER RUN < <(head -1 "site/$RECORD" | python3 -c 'import sys,json; d=json.load(sys.stdin); r=json.loads(d["record_canonical"]); print(((d.get("solana") or {}).get("cluster") or "unknown").replace(" ","_"), d["signer"], r["run_id"])')
 CLUSTER=${CLUSTER//_/ }
@@ -37,7 +35,7 @@ cat > site/index.html <<EOF
 <h1>PaidModel</h1>
 <p>An agent that pays for AI inference per call on Solana devnet, and only pays when it can check it got the model it paid for.</p>
 <ul>
-<li><a href="arena.html?trace=$TRACE">Arena</a>: plays a real recorded run (<code>$TRACE</code>). <a href="arena.html?trace=$TRACE&amp;mode=off">Same run without the harness</a>.</li>
+<li><a href="arena.html">Arena</a>: plays a real recorded, signed run.</li>
 <li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the arena running against our harness (live until 18:30 today; own Solana validator, not devnet).</li>
 <li><a href="deck/index.html">Deck</a> · <a href="paidmodel.html">Slides</a></li>
 <li><a href="evidence/solana.html">Solana evidence</a>: every decision of the signed run, with its transaction and memo ($CLUSTER).</li>
