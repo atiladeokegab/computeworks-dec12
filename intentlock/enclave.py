@@ -123,7 +123,8 @@ def check_registered(signer: str, att: dict, call) -> tuple[bool, str]:
     """A live AttestedSignerAccount for this key, read with the verifier's ABI (state.rs): discriminator 8, signer 32,
     enclave_type 1, measurement 48, chip_id_hash 32, tcb 8, registered_slot 8, expires_slot 8, bump 1, expires_unix i64.
     Live means: the verifier owns it at the canonical PDA and bump, it names this key as Intel TDX, and the cluster's
-    current slot and Unix time are both before its expiry (a revoked record has expiry 0)."""
+    clock is inside its window, as the verifier reads it: registered_slot <= slot <= expires_slot != 0 and
+    0 <= unix_timestamp < expires_unix (a revoked record has expiry 0). No clock snapshot means unverified."""
     key = Pubkey.from_string(signer)
     pda, bump = Pubkey.find_program_address([b"attested_signer_v2", bytes(key)], VERIFIER)
     if att.get("attested_signer_pda") != str(pda):
@@ -135,7 +136,10 @@ def check_registered(signer: str, att: dict, call) -> tuple[bool, str]:
     registered, expires = struct.unpack_from("<QQ", data, 129)
     (expires_unix,) = struct.unpack_from("<q", data, 146)
     slot = call("getSlot", [{"commitment": "confirmed"}])
-    now = call("getBlockTime", [slot]) or 0
-    ok = data[8:40] == bytes(key) and data[40] == TDX and slot < expires and now < expires_unix
+    now = call("getBlockTime", [slot]) if isinstance(slot, int) else None
+    if not isinstance(now, int):   # no valid cluster clock: never positive
+        return False, f"unverified: no cluster clock (slot {slot}, block time {now}) to check {pda}'s expiry against"
+    ok = (data[8:40] == bytes(key) and data[40] == TDX and expires != 0 and registered <= slot <= expires
+          and 0 <= now < expires_unix)
     return ok, (f"{pda}: TDX measurement {data[41:73].hex()}, registered slot {registered}, expires slot {expires} "
                 f"(cluster slot {slot}) and unix {expires_unix} (cluster time {now})")

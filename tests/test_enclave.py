@@ -90,6 +90,11 @@ def test_a_tdx_claim_passes_only_with_a_live_tdx_account_for_that_key(tmp_path):
     assert not verdict(account(signer_account(kp.pubkey(), expires=400))), "slot expiry passed"
     assert not verdict(account(signer_account(kp.pubkey(), expires_unix=1_800_000_000))), "unix expiry passed"
     assert not verdict(account(signer_account(kp.pubkey(), disc=bytes(8)))), "wrong discriminator"
+    null_clock = lambda m, p: account(signer_account(kp.pubkey())) if m == "getAccountInfo" else 500 if m == "getSlot" else None
+    rows = [(ok, d) for n, ok, d in chain.verify(recs, call=null_clock, signer=str(kp.pubkey()), run_id="run-1") if n.endswith("attested signer")]
+    assert rows and not any(ok for ok, _ in rows) and "no cluster clock" in rows[0][1], "a null block time is never positive"
+    assert not all(ok for n, ok, _ in chain.verify(recs, call=on_chain(account(signer_account(kp.pubkey())), slot=50),
+                                                   signer=str(kp.pubkey()), run_id="run-1") if "on-chain" not in n), "before registration"
     good = signer_account(kp.pubkey())
     assert not verdict(account(good[:145] + bytes([(good[145] + 1) % 256]) + good[146:])), "not the canonical bump"
     rows = [d for n, ok, d in chain.verify(recs, call=lambda m, p: (_ for _ in ()).throw(RuntimeError("429")),
