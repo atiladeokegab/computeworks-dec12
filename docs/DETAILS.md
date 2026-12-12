@@ -66,7 +66,7 @@ What changes from this demo to production:
 ## Verify it yourself (one command, any laptop with uv)
 
 ```sh
-uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@devin2/chain intentlock-chain verify https://raw.githubusercontent.com/atiladeokegab/computeworks-dec12/devin2/chain/records/20261212T140608Z-paidmodel-704707.jsonl --rpc http://136.71.64.250:8080/rpc --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707
+uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@main intentlock-chain verify https://raw.githubusercontent.com/atiladeokegab/computeworks-dec12/main/records/20261212T140608Z-paidmodel-704707.jsonl --rpc http://136.71.64.250:8080/rpc --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707
 ```
 
 It checks every record's hash, signature, chain link, signer and run, and that the signer has a live Intel TDX
