@@ -16,7 +16,7 @@ declare -A PIN=(
   [zeus/explorer]=67caece2cfa12599707b9d5e1bfae2fafbeb7423
   [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
-  [zeus/evidence]=59933e6763e583d6be82183e084b960e46187a24
+  [zeus/evidence]=946c5c4c7d55c6004e5ac1e5df566570749690b6   # main, with the 'On public devnet' section (fd94fda)
   [main]=73f642214a7dfba748e991e978d87b80a098262b   # web/architecture.html + .svg (the landing links them)
   [zeus/landing]=74a0b97f317e4d59b0c676f0ff3f8b83f5e40ffa   # main, with landing c7b46c7; empty: the built-in index below
 )
