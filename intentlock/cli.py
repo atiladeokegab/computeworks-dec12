@@ -54,7 +54,7 @@ def manifest_json(m) -> dict:
 def harness_main(a) -> int:
     """The harness process: the wallet, the gate and the signed records live here, never in the agent."""
     from intentlock import invoices, paidmodel
-    from intentlock.chain import KEY, Ledger, kit_post, load_key
+    from intentlock.chain import KEY, Ledger, agent_identity, kit_post, load_key
     mod = paidmodel if a.scenario == "paidmodel" else invoices
     gate, ledger, run_id = None, None, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + f"-{a.scenario}-" + uuid.uuid4().hex[:6]
     if a.defence == "on":
@@ -62,7 +62,7 @@ def harness_main(a) -> int:
         if a.sign or a.post:
             body = json.dumps(manifest_json(m), sort_keys=True)
             ledger = Ledger(load_key(), Path("records") / f"{run_id}.jsonl", run_id, hashlib.sha256(body.encode()).hexdigest(),
-                            do_post=a.post, post_fn=kit_post)
+                            do_post=a.post, post_fn=kit_post, agent=agent_identity(Path(mod.__file__), f"{a.scenario}-agent"))
         gate = Gate(m, ledger)
     live = a.live and a.defence == "on"   # never a live payment without the gate
     from intentlock import passport

@@ -100,3 +100,16 @@ def test_tdx_mode_fails_closed_without_a_quote(tmp_path, monkeypatch):
     monkeypatch.setattr(enclave, "TSM", tmp_path / "none")
     with pytest.raises(RuntimeError, match="no TDX quote source"):
         enclave.tdx_quote(bytes(64))
+
+
+def test_every_record_names_its_agent_code_manifest_signer_and_attestation(tmp_path, monkeypatch):
+    monkeypatch.delenv("INTENTLOCK_ENCLAVE", raising=False)
+    code = tmp_path / "agent.py"
+    code.write_text("print('agent')")
+    kp = Keypair()
+    led = chain.Ledger(kp, tmp_path / "r.jsonl", "run-1", "m" * 64, agent=chain.agent_identity(code, "paidmodel-agent"))
+    run(Gate(plan(PROMPT), led))
+    agents = [json.loads(json.loads(l)["record_canonical"])["agent"] for l in (tmp_path / "r.jsonl").read_text().splitlines()]
+    assert agents and all(a == {"agent_id": "paidmodel-agent", "code_sha256": __import__("hashlib").sha256(b"print('agent')").hexdigest(),
+                                "manifest_sha256": "m" * 64, "signer": str(kp.pubkey()), "attestation_label": enclave.NO_ENCLAVE}
+                          for a in agents)

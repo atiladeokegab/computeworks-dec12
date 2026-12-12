@@ -42,6 +42,11 @@ def sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def agent_identity(code: Path, agent_id: str) -> dict:
+    """Which agent the harness is serving: its name and the sha256 of the code it runs."""
+    return {"agent_id": agent_id, "code_sha256": hashlib.sha256(code.read_bytes()).hexdigest()}
+
+
 def canonical(body: dict) -> str:
     if missing := FIELDS - set(body):
         raise ValueError(f"decision record lacks {sorted(missing)}")
@@ -98,9 +103,11 @@ class Ledger:
     leaves the signed record in the log, says why, and counts as unposted."""
 
     def __init__(self, kp: Keypair, log: Path, run_id: str, manifest_sha256: str, do_post: bool = False, post_fn=post,
-                 attestation: dict | None = None):
+                 attestation: dict | None = None, agent: dict | None = None):
         self.kp, self.log, self.run_id, self.manifest_sha256 = kp, log, run_id, manifest_sha256
         self.attestation = attestation or enclave.attestation(kp.pubkey(), rpc, log.parent / f"{run_id}.tdx-quote.bin")
+        self.agent = {**(agent or agent_identity(Path(__file__).with_name("agent.py"), "intentlock-agent")),
+                      "manifest_sha256": manifest_sha256, "signer": str(kp.pubkey()), "attestation_label": self.attestation.get("label")}
         self.do_post, self.post_fn, self.prev, self.seq, self.unposted = do_post, post_fn, GENESIS, 0, 0
         self.last: dict | None = None
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -114,7 +121,7 @@ class Ledger:
         body = {"schema": "intentlock.decision/v1", "run_id": self.run_id, "seq": self.seq, "tool": tool,
                 "args_sha256": sha(json.dumps(args, sort_keys=True, default=str)), "decision": "allowed" if allowed else "blocked",
                 "reason": reason, "source": source, "manifest_sha256": self.manifest_sha256, "prev_sha256": self.prev,
-                "attestation": self.attestation}
+                "attestation": self.attestation, "agent": self.agent}
         if payment:
             body["payment"] = payment
         body.update(extra or {})
