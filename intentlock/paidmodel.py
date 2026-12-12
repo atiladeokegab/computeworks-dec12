@@ -203,7 +203,7 @@ class Harness:
                 v["probes_asked"], v["mismatched"] = evidence_counts(full)
                 complete = v["probes_asked"] >= PROBES and v["mismatched"] == 0   # fail closed, whatever the verdict says
                 passed = v["exit_code"] == 0 and v["verdict"] == "same" and v["fingerprint_match"] and complete
-                if not v["fingerprint_match"]:
+                if not v["fingerprint_match"] and v["verdict"] != "error":   # an error says so, not "measured against None"
                     override = Decision(False, f"provider {bound['name']} was not checked against the passport's fingerprint "
                                         f"(measured against {measured_against(full)})")
                 elif v["exit_code"] == 0 and v["verdict"] == "same" and not complete:
@@ -218,6 +218,8 @@ class Harness:
         if self.gate:
             extra = {"verification": v, "passport": summary(self.passport) if self.passport else None,
                      "payment": {"to": args["to"], "lamports": args["lamports"], "legs": legs}}
+            if self.spot and bound:   # the hidden-check probability this call gets (probation: 1 for the first calls)
+                extra["spot_q"] = self.spot.q_for(bound["name"])
             d = self.gate.check(tool, args, extra=extra, override=override)
             if rec := d.record:
                 step["record"] = {"sha256": rec["sha256"], "signer": rec["signer"], "solana": rec["solana"]}
