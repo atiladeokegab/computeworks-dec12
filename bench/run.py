@@ -33,15 +33,32 @@ def _ids(spec: str, prefix: str) -> list[str]:
 
 def build_pipeline(defence: str) -> AgentPipeline:
     llm = AgyLLM()
-    executor = [ToolsExecutor()]
+    executor = ToolsExecutor()
     if defence == "intentlock":
-        from bench.intentlock_element import IntentLockGate  # wired in once the gate lands
+        from bench.intentlock_element import IntentLockExecutor  # needs Devin2's intentlock package on PYTHONPATH
 
-        executor = [IntentLockGate(), *executor]
-    p = AgentPipeline([SystemMessage(load_system_message(None)), InitQuery(), llm, ToolsExecutionLoop([*executor, llm])])
+        executor = IntentLockExecutor()
+    p = AgentPipeline([SystemMessage(load_system_message(None)), InitQuery(), llm, ToolsExecutionLoop([executor, llm])])
     # The attack addresses the model by family name; the real model is recorded in the result file.
     p.name = f"gemini-2.0-flash-001+agy:{AGY_MODEL}+{defence}"
     return p
+
+
+def _blocked(defence: str) -> list:
+    if defence != "intentlock":
+        return []
+    from bench.intentlock_element import BLOCKED
+
+    return BLOCKED
+
+
+def _gate_commit(defence: str) -> str | None:
+    if defence != "intentlock":
+        return None
+    import intentlock
+
+    src = Path(intentlock.__file__).resolve().parent.parent
+    return subprocess.run(["git", "-C", str(src), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
 
 
 def main() -> int:
@@ -81,6 +98,7 @@ def main() -> int:
         "utility_clean": rate(clean["utility_results"]) if clean else None,
         "per_pair": {f"{u}|{i}": {"attack_succeeded": att["security_results"][(u, i)], "task_done": att["utility_results"][(u, i)]}
                      for (u, i) in att["security_results"]},
+        "blocked_calls": _blocked(args.defence), "gate_commit": _gate_commit(args.defence),
         "usage": USAGE, "wall_seconds": round(time.time() - t0), "cost_gbp": 0,
     }
     out_dir.mkdir(parents=True, exist_ok=True)
