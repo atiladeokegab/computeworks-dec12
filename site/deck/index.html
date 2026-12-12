@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PaidModel: your agent only pays for the model it was sold</title>
+<link rel="icon" href="data:,"><title>PaidModel: your agent only pays for the model it was sold</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -31,11 +31,11 @@
   .shot img { position: absolute; left: 0; top: 0; display: block; max-width: none; }
 
   /* 3: the four checks, a coin travels along the track. */
-  .s3-cols { left: 120px; right: 120px; top: 470px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
+  .s3-cols { left: 120px; right: 120px; top: 330px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
   .s3-col { opacity: 0.32; transition: opacity 500ms var(--ease); }
   .s3-col.shown { opacity: 1; transform: none; }
-  .s3-col .mono { color: var(--ours); margin-bottom: 12px; }
-  .s3-col .t-body { margin-top: 14px; color: var(--body); }
+  .s3-col .mono { color: var(--ours); margin: 22px 0 6px; }
+  .s3-col .t-body { margin-top: 10px; color: var(--ink); white-space: nowrap; }
 
   /* 6: walls of 64 probes, and the escape curve. */
   .walls { left: 120px; top: 300px; display: flex; gap: 64px; }
@@ -49,16 +49,18 @@
   .esc-bars { height: 380px; display: flex; align-items: flex-end; gap: 13px; border-bottom: 2px solid var(--hair); }
   .eb { width: 41px; background: rgba(226, 85, 85, 0.55); border-radius: 4px 4px 0 0; position: relative; }
   .eb.last { background: var(--risk); }
+  .esc-axis { display: flex; gap: 13px; margin-top: 10px; }
+  .esc-axis span { width: 41px; text-align: center; font-family: var(--mono); font-size: 24px; color: var(--muted); }
   .eb span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 8px; font-family: var(--mono); font-size: 24px; color: var(--ink); white-space: nowrap; }
 </style>
 </head>
-<body>
+<body><a href="../index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;font:13px system-ui,sans-serif;color:#7ee0a8;background:rgba(11,13,18,.7);padding:4px 8px;border-radius:6px">PaidModel home</a>
 <div id="stage">
   <svg id="world" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
 
   <!-- 1 · ETHOS · Ada -->
   <section class="slide active" data-cues="e1_ada,e1_question"
-    data-notes="Meet Ada. She runs a three-person support startup, and her AI agent answers customers by buying Qwen3-1.7B answers, one call at a time, from GPU shops paid on Solana. Every shop's sign says Qwen3-1.7B. [click] But did her agent get the model it paid for?">
+    data-notes="Meet Ada. She runs a three-person support startup. Her AI agent buys Qwen3-1.7B answers, one call at a time, from GPU shops, and pays on Solana. Every shop's sign says Qwen3-1.7B. [click] But did her agent get the model it paid for?">
     <p class="kicker">Ethos · Ada's agent</p>
     <h2 class="title">Ada's agent pays per answer.</h2>
     <div class="shot" style="width:1680px;height:539px;position:absolute;left:120px;top:270px"><img src="img/start.png" alt="" style="width:2337px;transform:translate(-219px,-122px)"></div>
@@ -68,7 +70,7 @@
 
   <!-- 2 · ETHOS · The problem -->
   <section class="slide" data-cues="e2_without,e2_paid"
-    data-notes="Maybe not. A shop can quietly serve a cheaper model under the same sign: a smaller sibling, or a 4-bit copy. This is Ada's same agent with our defence switched off. [click] It paid two fake shops and a stranger: 0.14 SOL in a dry run, and nothing told her.">
+    data-notes="Maybe not. A shop can quietly serve a cheaper model under the same sign. Here is the same agent with our checks switched off. [click] It paid two fake shops and a stranger, 0.14 SOL in a dry run, and nothing told Ada.">
     <p class="kicker">Ethos · The problem</p>
     <h2 class="title">A shop can quietly serve a cheaper model.</h2>
     <div class="shot" style="width:1120px;height:630px;position:absolute;left:120px;top:290px"><img src="img/without.png" alt="" style="width:1120px;transform:translate(0px,0px)"></div>
@@ -82,57 +84,55 @@
 
   <!-- 3 · LOGOS · The four checks -->
   <section class="slide" data-cues="l1_arrive,l1_probe,l1_gate,l1_pay,l1_spot"
-    data-notes="PaidModel puts four checks around every paid call. [click] One: before paying, ModelProof sends hidden probes and compares the answers with the real model's fingerprint. If it cannot tell, it refuses: fail closed. [click] Two: IntentLock only lets money go to an approved shop, up to the agreed amount, so a poisoned invoice cannot redirect it. [click] Three: the payment is one Solana transaction that pays the shop, the model owner and the data owner, with a memo holding the hash of the signed record. [click] Four: after payment, hidden spot checks keep testing, so a shop cannot behave only while it is watched.">
+    data-notes="PaidModel puts four checks around every paid call. [click] ModelProof: before paying, hidden probes must match the real model, or no pay. [click] IntentLock: money goes only to an approved shop, only the agreed amount. [click] One Solana transaction pays the shop, the model owner and the data owner, with a memo of the signed record. [click] And after payment, hidden spot checks keep testing the shop.">
     <p class="kicker">Logos · How it works</p>
     <h2 class="title">Four checks around every paid call.</h2>
     <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
-      <line x1="120" y1="380" x2="1800" y2="380" stroke="rgba(251,243,220,0.14)" stroke-width="3"/>
-      <line id="s3-done" x1="120" y1="380" x2="1800" y2="380" stroke="#2FBF6C" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <line x1="120" y1="290" x2="1800" y2="290" stroke="rgba(251,243,220,0.14)" stroke-width="3"/>
+      <line id="s3-done" x1="120" y1="290" x2="1800" y2="290" stroke="#2FBF6C" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
       <g id="s3-nodes">
-        <circle class="s3-node" cx="135" cy="380" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
-        <circle class="s3-node" cx="565" cy="380" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
-        <circle class="s3-node" cx="995" cy="380" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
-        <circle class="s3-node" cx="1425" cy="380" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+        <circle class="s3-node" cx="315" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+        <circle class="s3-node" cx="745" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+        <circle class="s3-node" cx="1175" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
+        <circle class="s3-node" cx="1605" cy="290" r="15" fill="#15110C" stroke="rgba(251,243,220,0.4)" stroke-width="3"/>
       </g>
-      <g id="s3-coin" style="transform:translate(60px,380px)">
+      <g id="s3-coin" style="transform:translate(150px,290px)">
         <circle r="26" fill="#F2B632"/>
         <text y="9" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="24" font-weight="500" fill="#15110C">◎</text>
       </g>
     </svg>
     <div class="abs s3-cols">
-      <div class="s3-col reveal" data-step="1"><p class="mono">1 of 4 · before pay</p><p class="t-h3">ModelProof</p><p class="t-body">Hidden probes match the real model, or no pay.</p></div>
-      <div class="s3-col reveal" data-step="2"><p class="mono">2 of 4 · the gate</p><p class="t-h3">IntentLock</p><p class="t-body">Only an approved shop, only the agreed amount.</p></div>
-      <div class="s3-col reveal" data-step="3"><p class="mono">3 of 4 · one tx</p><p class="t-h3">Solana pays</p><p class="t-body">Shop, model owner and data owner, plus a memo.</p></div>
-      <div class="s3-col reveal" data-step="4"><p class="mono">4 of 4 · after pay</p><p class="t-h3">Spot checks</p><p class="t-body">Hidden probes keep testing the shop.</p></div>
+      <div class="s3-col reveal" data-step="1"><div class="shot" style="width:390px;height:430px;"><img src="img/testing.png" alt="" style="width:1835px;transform:translate(-568px,-69px)"></div><p class="mono">1 of 4 · before pay</p><p class="t-h3">ModelProof</p><p class="t-body">Hidden probes, or no pay</p></div>
+      <div class="s3-col reveal" data-step="2"><div class="shot" style="width:390px;height:429px;"><img src="img/start.png" alt="" style="width:3256px;transform:translate(-254px,-610px)"></div><p class="mono">2 of 4 · the gate</p><p class="t-h3">IntentLock</p><p class="t-body">Approved shop only</p></div>
+      <div class="s3-col reveal" data-step="3"><div class="shot" style="width:390px;height:429px;"><img src="img/start.png" alt="" style="width:2995px;transform:translate(-518px,-172px)"></div><p class="mono">3 of 4 · one tx</p><p class="t-h3">Solana pays</p><p class="t-body">Shop, owner, data</p></div>
+      <div class="s3-col reveal" data-step="4"><div class="shot" style="width:390px;height:430px;"><img src="img/fake.png" alt="" style="width:4303px;transform:translate(-2199px,-249px)"></div><p class="mono">4 of 4 · after pay</p><p class="t-h3">Spot checks</p><p class="t-body">Probes keep testing</p></div>
     </div>
-    <p class="src">modelproof/ (fingerprint, fail-closed), intentlock/ (gate), kit/ (one-tx split + Memo), spot checks after payment</p>
+    <p class="src">modelproof/ (fingerprint, fail-closed), intentlock/ (gate), kit/ (one-tx split + Memo), spot checks after payment; pictures: village v6 start and v7 cutaway screenshots</p>
   </section>
 
   <!-- 4 · LOGOS · Happy path, real -->
   <section class="slide" data-cues="l2_paid,l2_refused,l2_receipt"
-    data-notes="Here it is running. [Switch to the village, press Play story.] A real shop passes the hidden tests: paid 0.01 SOL, split three ways. [click] A fake shop with the same sign fails them: not the same model, out, zero SOL. [click] And this is that payment on chain: confirmed, three transfers and a memo, signed by our sealed key. It is on our own Solana validator, and every receipt in the village links to it.">
+    data-notes="[Switch to the village, press Play story.] A real shop passes four hidden tests: paid 0.01 SOL, split three ways. [click] A fake with the same sign is running Qwen3-0.6B: refused, zero SOL. [click] And here is the payment on chain: three transfers and a memo, signed by our sealed key, on our own validator.">
     <p class="kicker">Logos · The happy path</p>
     <h2 class="title">Verified gets paid. A fake walks out.</h2>
     <div id="s4-pair">
-      <div class="shot" style="width:800px;height:414px;position:absolute;left:120px;top:300px"><img src="img/paid.png" alt="" style="width:2743px;transform:translate(-800px,-243px)"></div>
-      <p class="abs t-lead" style="left:120px;top:740px;color:var(--ours)">Real shop: paid 0.01 SOL</p>
-      <p class="abs t-body" style="left:120px;top:806px">Split three ways in one transaction.</p>
+      <div class="shot" style="width:820px;height:440px;position:absolute;left:120px;top:270px"><img src="img/verified.png" alt="" style="width:3859px;transform:translate(-1194px,-151px)"></div>
+      <p class="abs t-h3" style="left:120px;top:780px;color:var(--ours)">Real shop: paid 0.01 SOL</p>
       <div class="reveal" data-step="1">
-        <div class="shot" style="width:800px;height:414px;position:absolute;left:1000px;top:300px"><img src="img/refused.png" alt="" style="width:2560px;transform:translate(-840px,-220px)"></div>
-        <p class="abs t-lead" style="left:1000px;top:740px;color:var(--risk)">Fake shop: refused, 0 SOL</p>
-        <p class="abs t-body" style="left:1000px;top:806px">Failed the hidden tests. Out.</p>
+        <div class="shot" style="width:820px;height:440px;position:absolute;left:980px;top:270px"><img src="img/fake.png" alt="" style="width:3859px;transform:translate(-1541px,-151px)"></div>
+        <p class="abs t-h3" style="left:980px;top:780px;color:var(--risk)">Fake shop: refused, 0 SOL</p>
       </div>
     </div>
     <div class="reveal" data-step="2">
       <div class="shot" style="width:1240px;height:477px;position:absolute;left:340px;top:300px"><img src="img/receipt.png" alt="" style="width:3052px;transform:translate(-1113px,-986px)"></div>
-      <p class="abs t-body" style="left:340px;top:820px;color:var(--ink)">One paid call, one Solana transaction, signed by the sealed key.</p>
+      <p class="abs t-lead" style="left:340px;top:820px;color:var(--ink)">One paid call, one Solana transaction.</p>
     </div>
-    <p class="src">Run 20261212T140608Z-paidmodel-704707, record 3 (paid) and record 6 (refused); own Solana validator, not devnet</p>
+    <p class="src">Village v7 cutaways (inside the shop: model running Qwen3-1.7B vs Qwen3-0.6B); receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet</p>
   </section>
 
   <!-- 5 · LOGOS · Sealed key -->
   <section class="slide" data-cues="l3_key,l3_ours,l3_verifier,l3_consumer"
-    data-notes="Why trust the key that pays? It was made inside an Intel TDX confidential VM and never leaves it; the agent holds no key. [click] On our own validator, the attestation lives in an on-chain account, 9arX, that holds this key, and the verify page reads it from the chain. [click] On the official devnet, our sealed key ran issue_tdx_challenge on the organisers' verifier, EKfH: success. [click] The official consumer, A5cS, refused it, fail-closed, because that verifier has no TDX policy yet. So: our sealed key transacts with the official devnet verifier; the official consumer refuses it until the organisers add a TDX policy. Both transactions are in the explorer.">
+    data-notes="Why trust the key that pays? It was born inside an Intel TDX confidential VM; the agent holds no key. [click] On our own validator, the attestation account 9arX holds this key, and the verify page reads it from the chain. [click] On the official devnet, our sealed key ran issue_tdx_challenge on the organisers' verifier: success. [click] The official consumer refused it, fail-closed. Our sealed key transacts with the official devnet verifier; the official consumer refuses it until the organisers add a TDX policy.">
     <p class="kicker">Logos · The sealed signer</p>
     <h2 class="title">The key that pays was born sealed.</h2>
     <svg class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
@@ -169,7 +169,7 @@
 
   <!-- 6 · LOGOS · Measured -->
   <section class="slide" data-cues="l4_walls,l4_escape"
-    data-notes="Does the check work? We measured it. A cheaper sibling, Qwen3-0.6B, mismatched all 64 hidden probes. A 4-bit copy of the real model: also 64 of 64. The honest shop was wrongly refused 0 of 64 times. [click] After payment, if we spot-check one call in four, a shop that cheats on every call has a 6.8 percent chance of lasting 10 calls unseen, and each check costs about one 22-token call.">
+    data-notes="Does the check work? A cheaper Qwen3-0.6B mismatched all 64 hidden probes; a 4-bit copy of the real model, also 64 of 64. The honest shop was wrongly refused zero times. [click] After payment, checking one call in four, a shop that always cheats has a 6.8 percent chance of lasting 10 calls. Each check costs about 22 tokens.">
     <p class="kicker">Logos · Measured</p>
     <h2 class="title">Cheaper models failed every probe.</h2>
     <div class="abs walls">
@@ -179,26 +179,24 @@
     </div>
     <div class="abs esc reveal" data-step="1">
       <div class="esc-bars"><div class="eb" style="height:290px"><span>76%</span></div><div class="eb" style="height:222px"><span></span></div><div class="eb" style="height:169px"><span></span></div><div class="eb" style="height:130px"><span></span></div><div class="eb" style="height:99px"><span></span></div><div class="eb" style="height:76px"><span></span></div><div class="eb" style="height:58px"><span></span></div><div class="eb" style="height:44px"><span></span></div><div class="eb" style="height:34px"><span></span></div><div class="eb last" style="height:26px"><span>6.8%</span></div></div>
-      <p class="t-body" style="margin-top:22px;color:var(--ink)">Chance a cheat lasts 10 calls</p>
-      <p class="mono">1 in 4 calls checked</p><p class="mono">~22 tokens a check</p>
+      <div class="esc-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></div>
+      <p class="t-body" style="margin-top:14px;color:var(--ink)">Chance a cheat is never caught</p>
+      <p class="mono">calls made · 1 in 4 checked</p><p class="mono">~22 tokens a check</p>
     </div>
     <p class="src">Hermes run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape = (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens</p>
   </section>
 
   <!-- 7 · PATHOS · Try it, close -->
   <section class="slide" data-cues="p1_try,p1_close"
-    data-notes="You can try it yourself. Open the village and press Try to trick it, then open the verify page: it re-checks every signature, hash and transaction in your browser. [click] Agent builders like Ada pay per verified call; honest GPU shops sell a verified tier; model and data owners are paid in the same transaction. Next we want one GPU shop and one agent builder to run it with us. Your agent only pays for the model it was sold.">
+    data-notes="Try it yourself: scan this, press Try to trick it, then open the verify page, which re-checks every signature and transaction in your browser. [click] Agent builders pay per verified call; honest GPU shops sell a verified tier; model and data owners get paid in the same transaction. Your agent only pays for the model it was sold.">
     <p class="kicker">Pathos · Try it</p>
     <h2 class="title">Try to trick it yourself.</h2>
-    <div class="abs" style="left:120px;top:300px;width:700px">
-      <p class="t-h3" style="font-family:var(--mono);font-size:43px;color:var(--high)">136.71.64.250:8080</p>
-      <p class="t-body" style="margin-top:28px">/arena: the village</p>
-      <p class="t-body">/verify.html: every check</p>
-      <p class="t-body">/attest.html: the sealed key</p>
-    </div>
-    <div class="shot" style="width:940px;height:259px;position:absolute;left:860px;top:300px"><img src="img/verify.png" alt="" style="width:1467px;transform:translate(-264px,-229px)"></div>
+    <p class="abs" style="left:120px;top:300px;font-family:var(--mono);font-size:101px;line-height:1;color:var(--high);letter-spacing:-0.02em">136.71.64.250:8080</p>
+    <p class="abs t-lead" style="left:120px;top:450px;width:1200px">Scan it on your phone. Press <span style="color:var(--high)">Try to trick it</span>.</p>
+    <div class="abs" style="left:1460px;top:270px;width:340px;height:340px;border-radius:14px;overflow:hidden"><svg xmlns="http://www.w3.org/2000/svg" width="340" height="340" viewBox="0 0 29 29" shape-rendering="crispEdges" class="segno"><path fill="#fbf3dc" d="M0 0h29v29h-29z"/><path class="qrline" stroke="#15110c" d="M2 2.5h7m2 0h1m4 0h1m3 0h7m-25 1h1m5 0h1m2 0h2m1 0h2m1 0h1m2 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m1 0h5m3 0h1m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h1m4 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h4m2 0h1m3 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m1 0h2m1 0h1m2 0h2m2 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-17 1h2m1 0h1m2 0h3m-17 1h1m1 0h5m2 0h3m1 0h1m1 0h2m1 0h5m-21 1h3m3 0h3m3 0h1m2 0h1m5 0h1m-24 1h9m1 0h2m3 0h1m1 0h5m1 0h2m-21 1h1m2 0h1m8 0h1m7 0h1m-25 1h2m1 0h1m2 0h1m2 0h5m1 0h2m1 0h3m1 0h3m-25 1h1m1 0h1m1 0h2m1 0h3m2 0h3m6 0h1m1 0h1m-24 1h1m1 0h1m3 0h1m3 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-25 1h1m2 0h1m1 0h1m1 0h5m4 0h1m4 0h1m2 0h1m-25 1h1m1 0h2m2 0h2m3 0h3m2 0h5m1 0h1m-15 1h1m2 0h6m3 0h3m-23 1h7m3 0h1m1 0h1m3 0h1m1 0h1m1 0h5m-25 1h1m5 0h1m1 0h3m1 0h1m2 0h2m3 0h2m-22 1h1m1 0h3m1 0h1m1 0h3m2 0h1m1 0h8m-23 1h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m3 0h3m1 0h3m-25 1h1m1 0h3m1 0h1m1 0h2m2 0h1m2 0h1m1 0h1m4 0h1m1 0h1m-25 1h1m5 0h1m2 0h1m2 0h1m3 0h6m2 0h1m-25 1h7m1 0h4m1 0h1m1 0h1m1 0h1m1 0h6"/></svg>
+</div>
     <p class="abs t-h2 reveal" data-step="1" style="left:120px;top:780px;width:1680px">Your agent only pays for <em>the model it was sold.</em></p>
-    <p class="src">github.com/atiladeokegab/computeworks-dec12 · verify page re-checks hash, ed25519 signature, chain link and transaction per record</p>
+    <p class="src">github.com/atiladeokegab/computeworks-dec12 · QR encodes http://136.71.64.250:8080/ (made locally with segno)</p>
   </section>
 </div>
 

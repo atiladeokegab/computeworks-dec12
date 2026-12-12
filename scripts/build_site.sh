@@ -10,10 +10,10 @@ git fetch -q "$REMOTE"
 # Change a pin only when the lead names the new reviewed commit.
 declare -A PIN=(
   [zeus/arena]=ef7fe6372b24b7d80aac22c2e6f4af666c15a95a
-  [zeus/deck]=b37d751923e187d2e534289f17163d077f8411d1
-  [zeus/verifyjs]=71381afe2d5b942380bea2918fd7a2b0b0240816
+  [zeus/deck]=f7533d721de76e82ab4d6b0c5be11900aec2b1ef
+  [zeus/verifyjs]=0201e478bbe79ce12b3c3d11e0ed7628886453f0
   [zeus/explorer]=67930d340e808a39d4b888aa91d78a35d2765791
-  [zeus/attestview]=cd1b8546d3d70668d2a6f9b11fdc651bfb713803
+  [zeus/attestview]=35253560c068196e8a7dbd3d8814ef0a573c5c12
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
   [zeus/evidence]=ae3d93a3cbf8ee18c104a1f76269a88d78119497
 )
@@ -40,8 +40,12 @@ cp docs/paidmodel.html site/   # this branch owns it
 # evidence page: scroll its wide tables inside themselves on phones, and link back home
 sed -i -e '0,/<\/style>/s|</style>|@media(max-width:700px){body{margin:1em;overflow-wrap:anywhere}table{display:block;overflow-x:auto}td,th{overflow-wrap:normal;min-width:4em}}</style>|' -e '0,/<h1/s|<h1|<p><a href="../index.html">PaidModel home</a></p><h1|' site/evidence/solana.html
 grep -q 'PaidModel home' site/evidence/solana.html || echo "WARNING: evidence page has no home link" >&2
-rm -f site/deck/SCRIPT.md site/deck/STORY.md   # speaker notes stay in the repo, not on the stage site
+rm -f site/deck/SCRIPT.md site/deck/STORY.md
+sed -i '0,/<body>/s|<body>|<body><a href="../index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;font:13px system-ui,sans-serif;color:#7ee0a8;background:rgba(11,13,18,.7);padding:4px 8px;border-radius:6px">PaidModel home</a>|' site/deck/index.html
+grep -q 'PaidModel home' site/deck/index.html || echo "WARNING: deck has no home link" >&2   # speaker notes stay in the repo, not on the stage site
 touch site/.nojekyll
+# No favicon request (it 404s on github.io): an empty icon on every page that has none
+for f in $(find site -name '*.html'); do grep -q 'rel="icon"' "$f" || sed -i '0,/<title>/s|<title>|<link rel="icon" href="data:,"><title>|' "$f"; done
 
 [ -f site/arena.html ] && ls site/traces/* >/dev/null || { echo "no arena or trace in zeus/arena web/" >&2; exit 1; }
 RECORD=$(cd site && ls records/*.jsonl evidence/*-paidmodel-*.jsonl | awk -F/ '{print $NF" "$0}' | sort | tail -1 | cut -d' ' -f2)  # newest run by file name
@@ -50,7 +54,7 @@ CLUSTER=${CLUSTER//_/ }
 cat > site/index.html <<EOF
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PaidModel: pay for the model you asked for, and prove it</title>
+<link rel="icon" href="data:,"><title>PaidModel: pay for the model you asked for, and prove it</title>
 <style>body{font:18px/1.5 system-ui,sans-serif;max-width:760px;margin:3rem auto;padding:0 1rem;background:#0b0d12;color:#e8eaf0}a{color:#7ee0a8}li{margin:.6rem 0}h2{font-size:1.1rem;margin:2rem 0 .4rem;color:#9aa3b2;text-transform:uppercase;letter-spacing:.04em}code{font-size:14px;color:#9aa3b2;word-break:break-all}</style>
 <h1>PaidModel</h1>
 <p>Ada's support agent buys Qwen3-1.7B answers per call from GPU nodes on Solana. Any node can claim any model, and a poisoned ticket can tell her agent to pay someone else. With PaidModel her agent pays only for the model it was sold, only to the payees her own task approved, and every decision is signed and pinned on chain. Problem, users and how it runs in production: <a href="https://github.com/atiladeokegab/computeworks-dec12#readme">README</a>.</p>

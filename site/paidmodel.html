@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PaidModel · Agentic Authenticity on Solana</title>
+<link rel="icon" href="data:,"><title>PaidModel · Agentic Authenticity on Solana</title>
 <style>
 :root { --ink:#101a31; --soft:#44536b; --blue:#2149c8; --sky:#e8f0fe; --line:#bfccdc; --good:#15553b; --goodbg:#eaf7f0; --bad:#942e39; --badbg:#fdf1f2; }
 * { box-sizing:border-box }
@@ -210,7 +210,7 @@ button { cursor:pointer; font:inherit; color:white; border:0; border-radius:4px;
   </svg>
 </div>
 <div class="status-grid">
-  <div class="status-box"><span class="pill host">HOST TODAY (mode: none)</span><br><code>att.label</code>: “no enclave: a software key on the host, not hardware-attested”</div>
+  <div class="status-box"><span class="pill host">SIGNER TODAY</span><br>Signer: an Intel TDX sealed key (attested on our own validator; official devnet verifier accepts its challenge, consumer refuses until a TDX policy exists)</div>
   <div class="status-box"><span class="pill tdx">TDX ROUTE (mode: tdx)</span><br><code>att.label</code>: “Intel TDX: key bound into a DCAP quote; registered only if its AttestedSignerAccount exists on devnet” (needs measurement in organiser BackendPolicy)</div>
 </div>
 <footer><span>Implemented in intentlock/enclave.py &amp; web/verify.html (commit 4a79754)</span><span>Honest status on every signed record</span></footer>
