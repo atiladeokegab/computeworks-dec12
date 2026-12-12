@@ -118,6 +118,12 @@ function decodePolicy(d) {
   return { source: d[8], count: n, entries: [...Array(Math.min(n, 8)).keys()].map(i => hex(d.slice(13 + 48 * i, 61 + 48 * i))) };
 }
 const SIGNER_DISCRIMINATOR = "2bff7228e91c7fee";
+// The account's window at a clock (slot, unix time; time null: slot only), like verify.html's keyAt: "revoked", "not yet", "live" or "expired".
+function windowAt(r, slot, time) {
+  if (r.expires_slot === 0n) return "revoked";
+  if (BigInt(slot) < r.registered_slot) return "not yet";
+  return BigInt(slot) <= r.expires_slot && (time == null || (time >= 0 && BigInt(time) < r.expires_unix_timestamp)) ? "live" : "expired";
+}
 // ---- decoder (attest:end) ----
 
 // Off the demo box (GitHub Pages, a file copy) /rpc and /api/* answer an HTML 404, not JSON: say where the live data is.
@@ -196,9 +202,10 @@ let REC = null, SLOT = 0n;
 async function showAccount() {
   const [acc, slot] = await Promise.all([account(ACCOUNT), rpc("getSlot", [{ commitment: "confirmed" }])]);
   SLOT = BigInt(slot);
+  let time = null; try { time = await rpc("getBlockTime", [slot]); } catch (e) { /* slot only */ }
   if (!acc) return put("acct", [["account", ACCOUNT + " not found on " + CLUSTER, "bad"]]);
   const r = REC = decodeSigner(fromB64(acc.data[0]));
-  const live = SLOT <= r.expires_slot && r.expires_slot !== 0n;
+  const st = windowAt(r, SLOT, time), live = st === "live";
   let pol = null; try { const p = await account(POLICY); pol = p && decodePolicy(fromB64(p.data[0])); } catch (e) { /* shown below */ }
   put("acct", [
     ["account", ACCOUNT], ["owner program", acc.owner + (acc.owner === VERIFIER ? "  (our verifier: only it can write this account)" : "  NOT our verifier"), acc.owner === VERIFIER ? "ok" : "bad"],
@@ -209,7 +216,7 @@ async function showAccount() {
     ["chip_id_hash", r.chip_id_hash + "  (sha256 of MRTD)"],
     ["tcb_version", r.tcb_version],
     ["registered slot", r.registered_slot], ["expires slot", r.expires_slot],
-    ["current slot", SLOT + (live ? "  (valid for " + (r.expires_slot - SLOT) + " more slots)" : "  EXPIRED or revoked"), live ? "ok" : "bad"],
+    ["current slot", SLOT + (live ? "  (valid for " + (r.expires_slot - SLOT) + " more slots)" : st === "expired" ? "  (expired, valid when it signed: see the payment check below)" : st === "revoked" ? "  REVOKED" : "  NOT YET VALID"), live ? "ok" : st === "expired" ? "" : "bad"],
     ["expires (unix)", r.expires_unix_timestamp ? new Date(Number(r.expires_unix_timestamp) * 1000).toISOString() : "none"],
     ["policy it was admitted under", POLICY + (pol ? "  (source " + pol.source + ", " + pol.count + " allowed entries)" : "  (not readable)")],
     ...(pol ? pol.entries.map((e, i) => ["allowed entry " + (i + 1) + ": " + ["PCK leaf key", "QE identity", "TD platform digest", "GPU RIM (named no-GPU constant)"][i], e.replace(/(00)+$/, "")]) : []),
@@ -244,7 +251,7 @@ async function showPayment() {
   const payer = t && t.transaction.message.accountKeys[0].pubkey, ok = !!t && t.meta && t.meta.err === null;
   const moves = t ? t.transaction.message.instructions.filter(i => i.program === "system" && i.parsed && i.parsed.type === "transfer").map(i => i.parsed.info) : [];
   const memoOk = memos(t).includes("intentlock:v1:" + rec.sha256);
-  const r = REC, inWindow = r && t && BigInt(t.slot) >= r.registered_slot && BigInt(t.slot) <= r.expires_slot;
+  const r = REC, inWindow = r && t && windowAt(r, t.slot, t.blockTime ?? -1) === "live";   // its own slot and time, not now
   const checks = [["on-chain and succeeded", ok], ["fee payer and signer is the attested key", !!r && payer === r.signer && rec.signer === r.signer],
     ["account is Intel TDX, owned by our verifier", !!r && r.enclave_type === 5], ["paid while the attestation was valid", !!inWindow],
     ["memo carries this record's sha256", memoOk]];

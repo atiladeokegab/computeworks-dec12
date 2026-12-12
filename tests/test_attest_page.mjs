@@ -1,7 +1,7 @@
 // node tests/test_attest_page.mjs: the page's decoder against the real AttestedSignerAccount bytes in evidence/.
 import fs from "node:fs";
 import assert from "node:assert/strict";
-const page = fs.readFileSync(new URL("../web/attest.html", import.meta.url), "utf8");
+const page = fs.readFileSync(new URL("../" + (process.argv[2] || "web/attest.html"), import.meta.url), "utf8");   // node tests/test_attest_page.mjs site/attest.html: the Pages copy
 const src = page.slice(page.indexOf("// ---- decoder (attest:begin) ----"), page.indexOf("// ---- decoder (attest:end) ----"));
 const { decodeSigner, SIGNER_DISCRIMINATOR, windowAt } = new Function(src + "; return { decodeSigner, SIGNER_DISCRIMINATOR, windowAt };")();
 const ev = JSON.parse(fs.readFileSync(new URL("../evidence/20261212T140608Z-paidmodel-704707-transactions.json", import.meta.url), "utf8"));

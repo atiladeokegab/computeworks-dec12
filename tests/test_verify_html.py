@@ -2,6 +2,7 @@
 records exactly as WebCrypto does (node runs both)."""
 import base64
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -10,7 +11,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-HTML = (ROOT / "web" / "verify.html").read_text()
+HTML = (ROOT / os.environ.get("VERIFY_HTML", "web/verify.html")).read_text()   # VERIFY_HTML=site/verify.html runs it on the Pages copy
 LOG = ROOT / "records" / "20261212T140608Z-paidmodel-704707.jsonl"
 
 
@@ -185,7 +186,8 @@ def test_a_queued_verify_keeps_the_expected_signer_and_run_it_was_queued_with(tm
 def test_presentation_only_links_reachable_pages():
     assert "explorer.solana.com" not in HTML and "127.0.0.1" not in HTML
     assert "/tx.html?" in HTML and 'id="own"' in HTML
-    assert '<a href="http://136.71.64.250:8080/">PaidModel home</a>' in HTML   # absolute, so the Pages copy links home too
+    home = '<a href="index.html">PaidModel home</a>' if "site/" in os.environ.get("VERIFY_HTML", "") else '<a href="http://136.71.64.250:8080/">PaidModel home</a>'
+    assert home in HTML   # the box links home absolutely; the Pages copy links its own index (scripts/build_site.sh)
 
 
 @needs_chrome
@@ -200,3 +202,10 @@ def test_a_run_signed_inside_the_window_still_verifies_after_the_attestation_exp
     # the same records with no transactions on chain fall back to now, which is past expiry: the TDX claims fail
     gone, _ = run_page(tmp_path / "b", LOG.read_text(), f"rpc=/rpc&signer={SEALED}&run={RUN}", clock=later)
     assert "Intel TDX sealed key" not in gone["first"] and "was not live now" in gone["first"], gone
+
+
+def test_pages_copies_are_the_live_pages():
+    # site/ is web/ with two Pages edits (scripts/build_site.sh); every check in the two pages must be the same code
+    site = (ROOT / "site" / "verify.html").read_text().replace('<link rel="icon" href="data:,">', "")
+    assert site.replace('<a href="index.html">PaidModel home', '<a href="http://136.71.64.250:8080/">PaidModel home') == (ROOT / "web" / "verify.html").read_text()
+    assert (ROOT / "site" / "attest.html").read_text() == (ROOT / "web" / "attest.html").read_text()
