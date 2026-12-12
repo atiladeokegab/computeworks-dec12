@@ -47,6 +47,8 @@ Model makers themselves have had to audit resellers. MoonshotAI built [K2-Vendor
 
 Needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and Node 22.18+ (for the Solana kit in `kit/`). No keys, no wallet, no network spend.
 
+Demo mode: the harness is a trusted local process with a local key; production uses the sealed-machine signer.
+
 **Setup (one command):**
 
 ```sh
