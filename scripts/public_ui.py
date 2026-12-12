@@ -1,0 +1,119 @@
+"""Public face of the arena on pm-tdx: replay for everyone, a live run only with the presenter token.
+
+  uv run python scripts/public_ui.py --host 0.0.0.0 --port 8080
+
+Visitors get the arena, verify page, records and the recorded trace. /api/run with fresh/live/submit/post needs the token
+(?token= or X-Presenter-Token) from PAIDMODEL_PRESENTER_TOKEN_FILE; one live run at a time; per-IP rate limit.
+A live run that exits 0 becomes the trace everyone replays. Access log prints paths only, never query strings.
+"""
+from __future__ import annotations
+
+import argparse
+import hmac
+import json
+import os
+import sys
+import threading
+import time
+from collections import defaultdict, deque
+from http import HTTPStatus
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from intentlock import ui  # noqa: E402
+
+TOKEN_FILE = Path(os.environ.get("PAIDMODEL_PRESENTER_TOKEN_FILE", Path.home() / ".config/paidmodel/presenter.token"))
+LIVE_KEYS = ("fresh", "live", "submit", "post")
+RATE = 120   # requests per IP per minute; shortcut: in-memory, per process, fine for one demo box
+LIVE_LOCK = threading.Lock()
+HITS: dict[str, deque] = defaultdict(deque)
+HITS_LOCK = threading.Lock()
+
+
+def allowed(ip: str, now: float | None = None) -> bool:
+    now = time.monotonic() if now is None else now
+    with HITS_LOCK:
+        q = HITS[ip]
+        while q and now - q[0] > 60:
+            q.popleft()
+        if len(q) >= RATE:
+            return False
+        q.append(now)
+        return True
+
+
+def is_presenter(given: str | None) -> bool:
+    try:
+        want = TOKEN_FILE.read_text().strip()
+    except OSError:
+        return False   # no token file: nobody can start a live run
+    return bool(want and given) and hmac.compare_digest(given.encode(), want.encode())
+
+
+class PublicHandler(ui.DemoHandler):
+    def log_message(self, format, *args):  # noqa: A002
+        sys.stderr.write(f"{time.strftime('%H:%M:%S')} {self.client_address[0]} {self.command} {urlparse(self.path).path}\n")
+
+    def log_request(self, code="-", size="-"):
+        sys.stderr.write(f"{time.strftime('%H:%M:%S')} {self.client_address[0]} {self.command} {urlparse(self.path).path} {code}\n")
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")   # the presenter URL carries the token; never leak it outbound
+        super().end_headers()
+
+    def do_GET(self):  # noqa: N802
+        if not allowed(self.client_address[0]):
+            return self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "slow down"})
+        url = urlparse(self.path)
+        if url.path in ("/", "/index.html"):   # the stage is the arena; the old dashboard stays at /demo.html for Q&A
+            self.send_response(HTTPStatus.FOUND)
+            self.send_header("Location", "/arena")
+            return self.end_headers()
+        if url.path != "/api/run":
+            return super().do_GET()
+        qs = parse_qs(url.query)
+        wants_live = any((qs.get(k) or ["0"])[0] in ("1", "true", "yes") for k in LIVE_KEYS)
+        if not wants_live:
+            if not (self.trace_file and self.trace_file.exists()):
+                return self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "no recorded run yet"})
+            return super().do_GET()   # base serves the recorded trace when fresh/live are off
+        if not is_presenter(self.headers.get("X-Presenter-Token") or (qs.get("token") or [None])[0]):
+            return self._send_json(HTTPStatus.FORBIDDEN, {"error": "live runs are for the presenter; this page replays a recorded run"})
+        if not LIVE_LOCK.acquire(blocking=False):
+            return self._send_json(HTTPStatus.CONFLICT, {"error": "a live run is already in progress"})
+        try:
+            t0 = time.monotonic()
+            code, payload = ui.run_demo(scenario="paidmodel", sign=True,
+                                        submit_sol=(qs.get("submit") or ["0"])[0] in ("1", "true", "yes"), cwd=self.cwd)
+            payload["wall_seconds"] = round(time.monotonic() - t0, 1)
+            sys.stderr.write(f"live run exit {code} in {payload['wall_seconds']} s\n")
+            if "runs" in payload and code in (0, 3):   # 0 confirmed on chain, 3 dry run held: both are real runs worth replaying
+                out = self.cwd / "web" / "traces" / f"live-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.json"
+                out.write_text(json.dumps(payload))
+                self.server.RequestHandlerClass.keywords["trace_file"] = out   # later visitors replay this run
+            return self._send_json(HTTPStatus.OK if "runs" in payload else HTTPStatus.INTERNAL_SERVER_ERROR, payload)
+        finally:
+            LIVE_LOCK.release()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--trace", type=Path, help="recorded run to replay (default: newest web/traces/*.json)")
+    args = ap.parse_args()
+    trace = args.trace or max((ui.ROOT / "web" / "traces").glob("*.json"), key=lambda p: p.stat().st_mtime, default=None)
+    srv = ui.make_server(args.host, args.port, bench_path=Path(os.environ["INTENTLOCK_BENCH"]) if os.environ.get("INTENTLOCK_BENCH") else None,
+                         trace_file=trace)
+    srv.RequestHandlerClass = __import__("functools").partial(PublicHandler, **srv.RequestHandlerClass.keywords)
+    print(f"public arena on http://{args.host}:{args.port}/arena replaying {trace}", flush=True)
+    srv.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    assert allowed("t", 0) and is_presenter(None) is False   # self-check: rate limiter admits, no token never passes
+    HITS.clear()
+    sys.exit(main())
