@@ -24,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from intentlock import tryattack
 from intentlock.tools import INBOX
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -323,6 +324,12 @@ class DemoHandler(BaseHTTPRequestHandler):
             return self._send_json(status, payload)
 
         return self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+
+    def do_POST(self) -> None:  # noqa: N802
+        if urlparse(self.path).path != "/api/try-attack":
+            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+        status, payload = tryattack.handle(self.headers, self.rfile, self.client_address[0])
+        return self._send_json(status, payload)
 
     def _serve_file(self, file_path: Path, content_type: str) -> None:
         if not file_path.is_file():
