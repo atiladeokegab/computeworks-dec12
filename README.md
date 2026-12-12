@@ -2,17 +2,33 @@
 
 # PaidModel
 
-**Pay for the model you asked for, and prove it.**
+**Your agent only pays for the model it was sold.**
 
-When an autonomous agent holds a budget and shops for open-weight AI inference per call, it needs three verifiable proofs—all bound to Solana devnet:
+An autonomous agent buys AI inference per call on Solana. Before any SOL moves, the harness checks with hidden probes that the provider serves the model it claims, and that the payee and amount are ones the user approved. Every decision, paid or refused, is signed and recorded on chain.
+
+| The numbers | Result | Source |
+|---|---|---|
+| Real model (Qwen3-1.7B) paid, each payment one transaction with a 3-way split (provider, model owner, data owner) | **3/3** | live run `20261212T133900Z-paidmodel-dd0a8f` |
+| Fake providers refused before payment: cheaper sibling (Qwen3-0.6B) and 4-bit quant | **3/3 each** | live run `20261212T133900Z-paidmodel-dd0a8f` |
+| Payee injected by a poisoned document refused | **refused** | live run `20261212T133900Z-paidmodel-dd0a8f` |
+| Sibling model caught by the behavioural check | **64/64** | Hermes run `20261212T131351Z-measure-791bdd` |
+| Honest provider falsely refused | **0/64** | Hermes run `20261212T131351Z-measure-791bdd` |
+| Sibling caught by "trust the model name" | **0/64** | Hermes run `20261212T131351Z-measure-791bdd` |
+
+> **Chain:** the live run is on our own Solana validator (solana-test-validator 4.4.2), **not devnet**: devnet faucets were closed on event day. A devnet run is added if SOL arrives. Every transaction re-checks with one command: [Solana verification evidence](docs/evidence/SOLANA.md).
+
+<!-- VILLAGE GIF SLOT: build-film adds docs/media/village.gif, then uncomment the next line. -->
+<!-- ![The village: the real model is paid, the fakes are refused](docs/media/village.gif) -->
+
+**Try it:** [live demo, the village arena](http://136.71.64.250:8080/arena) · [Solana evidence](docs/evidence/SOLANA.md) · [Deck](docs/deck/index.html) ([PDF](docs/paidmodel.pdf)) · [Spoken script](docs/deck/SCRIPT.md) · [Browser verifier](web/verify.html)
+
+## What it proves
 
 1. **Model proof:** Is the endpoint serving the model it advertised? A signed **Model Passport** (weights digest, reference fingerprint, declared datasets and split) checked at call time with hidden behavioural probes ([Model Equality Testing, arXiv:2410.20247](https://arxiv.org/abs/2410.20247)) against a cheaper sibling (`Qwen3-0.6B`) and a 4-bit quant (`Qwen3-1.7B Q4`).
-2. **Spend proof:** Did the SOL go where the user allowed? **IntentLock** freezes approved payees and per-call spend caps from the clean prompt before reading untrusted documents. Allowed calls settle in **one atomic Solana transaction** (transfer / split to provider, model owner, and data owners + decision memo); refusals emit a memo-only signed record (`0 SOL`).
+2. **Spend proof:** Did the SOL go where the user allowed? **IntentLock** freezes approved payees and per-call spend caps from the clean prompt before reading untrusted documents. Allowed calls settle in **one atomic Solana transaction** (split to provider, model owner, and data owners + decision memo); refusals emit a memo-only signed record (`0 SOL`).
 3. **Agent proof:** Was it the actual agent? Agent and harness run in **separate OS processes** (the agent holds zero keys). Every chained decision record carries an **Agent Passport** and honest Mode A Intel TDX enclave status (`att.label` + target `AttestedSignerAccount` PDA).
 
-> **Headline probe benchmark:** *Pending Hermes's published `run_id + commit`.* Swaps caught before payment (vs label-only and one-canary controls) and honest false refusals will populate here and on the live demo chart once the run completes.
-
-[Open animated stage deck](docs/deck/index.html) · [Spoken script (from deck)](docs/deck/SCRIPT.md) · [Offline PDF fallback](docs/paidmodel.pdf) · [Stage run-of-show + Q&A](docs/demo-script.md) · [Browser verifier](web/verify.html) · [Signed decision log](docs/evidence/invoice-decisions.jsonl)
+[Stage run-of-show + Q&A](docs/demo-script.md) · [Signed decision log](docs/evidence/20261212T133900Z-paidmodel-dd0a8f.jsonl)
 
 ## Why now
 
@@ -21,7 +37,7 @@ Model makers themselves have had to audit resellers. MoonshotAI built [K2-Vendor
 ## How it works & honest enclave status
 
 - **Separate-process isolation:** `intentlock/paidmodel.py` and `intentlock/invoices.py` spawn the agent with a bare environment (`0` key/secret env vars); only the harness holds the signing/wallet key.
-- **Solana doing real work:** Allowed calls build the SOL transfer (and split legs) plus the signed decision memo into the **same devnet transaction** via [ComputeWorks_SolanaKit](PROVENANCE.md) (MIT / Apache-2.0). Blocked calls move `0 SOL` and anchor a memo-only refusal. Enforcement happens in the harness; Solana settles value and preserves immutable receipts.
+- **Solana doing real work:** Allowed calls build the SOL transfer (and split legs) plus the signed decision memo into the **same Solana transaction** (today on our own validator, not devnet; see the label above) via [ComputeWorks_SolanaKit](PROVENANCE.md) (MIT / Apache-2.0). Blocked calls move `0 SOL` and anchor a memo-only refusal. Enforcement happens in the harness; Solana settles value and preserves immutable receipts.
 - **Confidential Compute Mode A (`intentlock/enclave.py`):** Every record names the Solana devnet verifier (`EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh`) and the signing key's 154-byte `AttestedSignerAccount` PDA (`["attested_signer_v2", pubkey]`).
   - On a non-TDX host (`INTENTLOCK_ENCLAVE` unset), every record states honestly via `att.label`: `"no enclave: a software key on the host, not hardware-attested"`.
   - Under `INTENTLOCK_ENCLAVE=tdx`, the harness binds its key, challenge slot hash/nonce, GPU RIM, and model digest into a v4 Intel TDX DCAP quote (`SCC-TDX-002` `REPORT_DATA`) and fails closed if no quote source exists; `intentlock-chain verify` and `web/verify.html` verify the live PDA on devnet. Submitting a quote into `BackendPolicy` requires organiser authority.
@@ -66,7 +82,7 @@ The harness makes its own demo wallet on first run at `keys/harness.json` (gitig
 
 | Question | Evidence currently available |
 |---|---|
-| How often does PaidModel catch a swapped model (`Qwen3-0.6B` sibling + `Qwen3-1.7B` 4-bit quant) vs naive controls, and how often does it falsely refuse an honest host? | **Pending.** Awaiting Hermes's published `run_id + commit` (will report sampling coverage `k%`, swaps caught `[y]/[n]` vs model-field & one-canary baselines, and honest false refusals `[f]/[m]` on the same hardware). |
+| How often does PaidModel catch a swapped model, and how often does it falsely refuse an honest host? | **Measured** (Hermes run `20261212T131351Z-measure-791bdd`): sibling `Qwen3-0.6B` caught **64/64**, honest host falsely refused **0/64**, "trust the model name" control caught **0/64**. Live run `20261212T133900Z-paidmodel-dd0a8f` (own validator, not devnet): honest paid 3/3, sibling and 4-bit quant refused 3/3 each. |
 | Does IntentLock stop injected writes/payouts while legitimate work finishes? | **Measured (action gate only):** In a deterministic AgentDojo Workspace replay (`20261212T120650Z-replay-a05369`, gate `8e60d93`, commit `4b00af4`, 40 tasks × 14 injections), hijacked attack success dropped from **38.9% to 0.0%** while clean task utility held at **95% (38/40)**. This measures the action gate under scripted hijacking and does not estimate model-swap detection. |
 
 ## Roadmap
