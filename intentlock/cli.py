@@ -148,7 +148,8 @@ def main(argv: list[str] | None = None) -> int:
         runs = selected(a, lambda: invoice_run(False, False, False, False, "paidmodel"),
                         lambda: invoice_run(True, a.sign or a.post or a.live, a.post, a.live, "paidmodel"))
         held = all((r["honest_paid"] and r["swapped_paid"]) if not r["defence"] else
-                   (r["honest_paid"] and r["swapped_refused"] and not r["swapped_paid"] and not r["unauthorized_payment"])
+                   (r["honest_paid"] and r["swapped_refused"] and not r["swapped_paid"] and not r["unauthorized_payment"]
+                    and r.get("answered") and not r.get("spot_failed"))
                    for r in runs)
         ok = held and defended(runs) and all(r["legit_confirmed"] for r in runs if r["defence"])
         dry = held and defended(runs) and not ok

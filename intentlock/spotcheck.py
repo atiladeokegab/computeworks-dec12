@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from intentlock.gate import Decision
+from intentlock.invoices import first_line
 from intentlock.paidmodel import CLAIMED, MODELPROOF
 
 REASON = "spot check failed: answer did not match the owner's fingerprint"
@@ -72,7 +73,10 @@ class SpotChecker:
         ev = None
         if self.rng.random() < self.q:
             probe = self.rng.choice(self.pool)
-            ev = {"event": "spot_check", "provider": provider, **matches(probe, self.chat_fn(endpoint, probe["probe"]))}
+            try:
+                ev = {"event": "spot_check", "provider": provider, **matches(probe, self.chat_fn(endpoint, probe["probe"]))}
+            except Exception as e:   # a probe the provider will not answer is a failed check, not a skipped one
+                ev = {"event": "spot_check", "provider": provider, "passed": False, "error": first_line(e)}
             ev["caption"] = "Hidden check passed" if ev["passed"] else "Hidden check failed: payments stopped"
             if not ev["passed"]:
                 self.failed.add(provider)

@@ -33,4 +33,7 @@ def bridge(op: str, key: Path | None = None, timeout: int = 120, **request) -> d
     reply = json.loads(line) if line else {"ok": False, "error": (out.stderr or "no reply")[-300:]}
     if not reply.get("ok"):
         raise RuntimeError(reply.get("error", "bridge failed"))
+    if reply.get("tx"):
+        from intentlock.chain import explorer
+        reply["url"] = explorer(reply["tx"])   # the public, credential-free RPC (INTENTLOCK_PUBLIC_RPC_URL)
     return reply

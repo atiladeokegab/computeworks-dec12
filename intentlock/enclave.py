@@ -5,6 +5,7 @@ account so anyone can read it from devnet.
     INTENTLOCK_ENCLAVE=tdx         get a quote for this key inside the Trust Domain; fail closed if none is available
     INTENTLOCK_TDX_CHALLENGE=<pda> the challenge account issue_tdx_challenge made (its slot hash and nonce are bound)
     INTENTLOCK_MODEL_DIGEST, INTENTLOCK_GPU_RIM   32-byte hex, bound into REPORTDATA (defaults: zeros, NO_GPU)
+    INTENTLOCK_ENCLAVE=tdx-enrolled  the signer (INTENTLOCK_SIGNER_URL) is a key already enrolled from inside the TD
     unset                          no enclave: records say so (NO_ENCLAVE) and claim no attestation
 
 The quote comes from dstack's guest agent (/var/run/dstack.sock, POST /GetQuote) or the kernel's configfs-tsm
@@ -32,6 +33,7 @@ DSTACK = Path("/var/run/dstack.sock")
 TSM = Path("/sys/kernel/config/tsm/report")
 TDX = 5   # EnclaveType::IntelTdx
 NO_ENCLAVE = "no enclave: a software key on the host, not hardware-attested"
+ENROLLED_LABEL = "Intel TDX: key born in the sealed machine and enrolled; verify reads its AttestedSignerAccount"
 TDX_LABEL = "Intel TDX: key bound into a DCAP quote; registered only if its AttestedSignerAccount exists on devnet"
 
 
@@ -91,7 +93,10 @@ def read_challenge(address: str, call) -> tuple[bytes, bytes]:
 def attestation(signer: Pubkey, call, quote_out: Path = Path("records/tdx-quote.bin")) -> dict:
     """What every record says about its signing key. In tdx mode, fails rather than downgrading to no enclave."""
     base = {"signer": str(signer), "verifier_program": str(VERIFIER), "attested_signer_pda": str(signer_pda(signer))}
-    if os.environ.get("INTENTLOCK_ENCLAVE", "").lower() != "tdx":
+    mode = os.environ.get("INTENTLOCK_ENCLAVE", "").lower()
+    if mode == "tdx-enrolled":   # the key was born and enrolled in the sealed machine; it signs for us over INTENTLOCK_SIGNER_URL
+        return {"mode": "tdx", "label": ENROLLED_LABEL, **base}
+    if mode != "tdx":
         return {"mode": "none", "label": NO_ENCLAVE, **base}
     challenge = os.environ["INTENTLOCK_TDX_CHALLENGE"]
     slot_hash, nonce = read_challenge(challenge, call)

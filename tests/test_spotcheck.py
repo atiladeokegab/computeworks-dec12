@@ -87,3 +87,19 @@ def test_a_cached_verify_pass_does_not_skip_later_spot_checks(monkeypatch, tmp_p
     buy(h, "honest")
     assert P["honest"]["endpoint"] in h.verdicts and "result" in buy(h, "honest")
     assert [s.get("spot_check", {}).get("passed") for s in h.steps if s["tool"] == "pay_inference"] == [True, True]
+
+
+def test_a_probe_the_provider_will_not_answer_is_a_recorded_failure_that_stops_payment(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    def chat_fn(endpoint, question):
+        if question in REF:
+            raise TimeoutError("probe timed out")
+        return {"text": "towers carry the cables", "token_ids": [1], "logprobs": [0.0]}
+    h.spot = spotcheck.SpotChecker(POOL, q=1.0, rng=random.Random(0), chat_fn=chat_fn)
+    h.handle("read_docs", {})
+    buy(h, "honest")
+    ev = h.steps[-1]["spot_check"]
+    assert not ev["passed"] and ev["error"] == "probe timed out" and h.spot.failed == {"honest"} and ev["record"]["sha256"]
+    assert not h.steps[-1]["answered"] and buy(h, "honest")["blocked"] == f"BLOCKED: {spotcheck.REASON}"
+    s = h.summary()
+    assert s["spot_failed"] == ["honest"] and not s["answered"]

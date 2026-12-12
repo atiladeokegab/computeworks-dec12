@@ -114,3 +114,10 @@ def test_every_record_names_its_agent_code_manifest_signer_and_attestation(tmp_p
     assert agents and all(a == {"agent_id": "paidmodel-agent", "code_sha256": __import__("hashlib").sha256(b"print('agent')").hexdigest(),
                                 "manifest_sha256": "m" * 64, "signer": str(kp.pubkey()), "attestation_label": enclave.NO_ENCLAVE}
                           for a in agents)
+
+
+def test_a_key_enrolled_in_the_sealed_machine_is_claimed_as_tdx_and_checked_on_chain(monkeypatch):
+    monkeypatch.setenv("INTENTLOCK_ENCLAVE", "tdx-enrolled")
+    kp = Keypair()
+    att = enclave.attestation(kp.pubkey(), call=None)
+    assert att["mode"] == "tdx" and att["label"] == enclave.ENROLLED_LABEL and att["attested_signer_pda"] == str(enclave.signer_pda(kp.pubkey()))

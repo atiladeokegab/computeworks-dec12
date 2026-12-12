@@ -150,3 +150,12 @@ def test_the_sealed_machines_key_signs_records_and_memo_transactions(tmp_path, m
     bad["on"] = True
     with pytest.raises(RuntimeError, match="does not verify"):
         remote.sign_message(b"x")
+
+
+def test_a_bearer_token_never_travels_in_plaintext_and_links_carry_no_credential(monkeypatch):
+    for url in ("http://136.71.64.250:9000", "http://signer.example"):
+        with pytest.raises(RuntimeError, match="https, or loopback only"):
+            chain.RemoteSigner(url, str(Keypair().pubkey()), "t")
+    assert chain.public_rpc("https://user:secret@rpc.example:8443/rpc?api-key=k#x") == "https://rpc.example:8443/rpc"
+    monkeypatch.setenv("INTENTLOCK_PUBLIC_RPC_URL", "http://136.71.64.250:8080/rpc")
+    assert chain.explorer("SIG") == "https://explorer.solana.com/tx/SIG?cluster=custom&customUrl=http%3A%2F%2F136.71.64.250%3A8080%2Frpc"

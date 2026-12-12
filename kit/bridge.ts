@@ -29,6 +29,9 @@ const replacer = (_k: string, v: unknown) => (typeof v === 'bigint' ? v.toString
 async function remoteSigner(url: string, pinned: string | undefined, token: string | undefined): Promise<TransactionPartialSigner> {
   if (!pinned) throw new Error("INTENTLOCK_SIGNER_PUBKEY must pin the sealed machine's key");
   if (!token) throw new Error('INTENTLOCK_SIGNER_TOKEN is required: no unauthenticated remote signing');
+  const u = new URL(url);
+  if (u.protocol !== 'https:' && !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname))
+    throw new Error(`refusing to send a bearer token over ${u.protocol}// to ${u.hostname}: https, or loopback only`);
   const call = async (path: string, body?: unknown) => {
     const headers: Record<string, string> = { 'content-type': 'application/json', authorization: `Bearer ${token}` };
     const r = await fetch(url.replace(/\/$/, '') + path, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
