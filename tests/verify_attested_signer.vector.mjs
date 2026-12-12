@@ -37,5 +37,9 @@ const claim = { mode: "tdx", attested_signer_pda: PDA, label: "Intel TDX: key bo
   }
   k = await attestedKey(SOFT, chain(), VERIFIER, b58);
   assert(k.state === "none" && !keyLabel(k).includes(claim.label), "software key labelled from the lookup, not the record");
+  const sealedKey = { tdx: true }, none = { mode: "none" };
+  assert(staleNote(sealedKey, none, SEALED, "20261212T142132Z-paidmodel-c3c9b3").startsWith("This run's own 'no enclave' field is a stale label") && staleNote(sealedKey, none, SEALED, "20261212T142132Z-paidmodel-c3c9b3").includes("signed by 4DoTEm…"), "before 14:59Z: stale label");
+  assert(staleNote(sealedKey, none, SEALED, "20261212T150102Z-paidmodel-abcdef") === "The chain lookup at run time did not confirm the enrolment; the signer check above is the current answer.", "after 14:59Z: not called stale");
+  assert(staleNote(sealedKey, { mode: "tdx" }, SEALED, "20261212T142132Z-x") === "" && staleNote({ tdx: false }, none, SEALED, "20261212T142132Z-x") === "", "tdx run or unsealed key: no line");
   console.log("attestation cases: all pass;", keyLabel(await attestedKey(SEALED, chain(), VERIFIER, b58)));
 })();
