@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Rebuild site/ (GitHub Pages) from the latest arena, deck and verify page on their own branches.
+# Usage: scripts/build_site.sh   (run from anywhere inside this repo; then commit site/ and push zeus/pages)
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+REMOTE=${REMOTE:-github}
+git fetch -q "$REMOTE"
+
+# Newest of the remote branch and the local branch (a local branch ahead of the remote wins).
+ref() { if git rev-parse -q --verify "$1" >/dev/null && git merge-base --is-ancestor "$REMOTE/$1" "$1"; then echo "$1"; else echo "$REMOTE/$1"; fi; }
+# copy <branch> <path in branch> <dest dir>: export a file or directory from a branch without checking it out
+copy() { local r; r=$(ref "$1"); mkdir -p "$3"; git archive "$r" "$2" | tar -x -C "$3" --strip-components="$(tr -cd / <<<"$2" | wc -c)"; echo "$1 -> $(git rev-parse --short "$r") $2" >> site/SOURCES.txt; }
+
+rm -rf site && mkdir -p site
+: > site/SOURCES.txt
+copy zeus/arena web/arena.html site
+copy zeus/arena web/arena-trace.js site
+copy zeus/arena web/traces site
+copy hephaestus/docs docs/deck site
+copy devin2/chain web/verify.html site
+rm -f site/deck/SCRIPT.md site/deck/STORY.md   # speaker notes stay in the repo, not on the stage site
+touch site/.nojekyll
+
+TRACE=$(cd site && ls traces/*.json | sort | tail -1)
+[ -n "$TRACE" ] || { echo "no trace in zeus/arena web/traces" >&2; exit 1; }
+cat > site/index.html <<EOF
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaidModel: pay for the model you asked for, and prove it</title>
+<style>body{font:18px/1.5 system-ui,sans-serif;max-width:720px;margin:3rem auto;padding:0 1rem;background:#0b0d12;color:#e8eaf0}a{color:#7ee0a8}li{margin:.6rem 0}code{font-size:14px;color:#9aa3b2}</style>
+<h1>PaidModel</h1>
+<p>An agent that pays for AI inference per call on Solana devnet, and only pays when it can check it got the model it paid for.</p>
+<ul>
+<li><a href="arena.html?trace=$TRACE">Arena</a>: plays a real recorded run (<code>$TRACE</code>). <a href="arena.html?trace=$TRACE&amp;mode=off">Same run without the harness</a>.</li>
+<li><a href="deck/index.html">Deck</a></li>
+<li><a href="verify.html">Verify a record</a>: paste a signed decision record; your browser checks its signature and its memo on Solana devnet.</li>
+<li><a href="https://github.com/atiladeokegab/computeworks-dec12">Source on GitHub</a></li>
+</ul>
+<p><small>Built from: <a href="SOURCES.txt">SOURCES.txt</a></small></p>
+</html>
+EOF
+
+# Secret scan: refuse to publish keys, .env files or keypair JSON (public wallet addresses are fine).
+bad=$(find site -iname '.env*' -o -iname '*keypair*' -o -iname 'id.json' -o -iname '*.pem' -o -iname '*.key')
+pat='-----BEGIN [A-Z ]*PRIVATE KEY|\bsd_[A-Za-z0-9]{8,}|sk-ant-|\bsk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|\[ *([0-9]{1,3}, *){63}[0-9]{1,3} *\]|secret_?key|private_?key'
+hits=$(grep -rniEo -e "$pat" site; rc=$?; [ $rc -le 1 ] || echo "grep error $rc")
+if [ -n "$bad$hits" ]; then echo "SECRET SCAN FAILED:" >&2; echo "$bad" >&2; echo "$hits" >&2; exit 2; fi
+echo "secret scan clean"; cat site/SOURCES.txt
