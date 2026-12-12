@@ -85,6 +85,7 @@ class SpotChecker:
         if ev:
             step["spot_check"] = ev
         if answer is None:
+            h.verdicts.pop(bound["endpoint"], None)   # the cached verify pass no longer stands for this endpoint
             if h.gate:
                 d = h.gate.check("pay_inference", args, extra={"spot_check": ev}, override=Decision(False, REASON))
                 if d.record:
