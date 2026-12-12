@@ -9,12 +9,12 @@ git fetch -q "$REMOTE"
 # Every source is pinned to a reviewed commit that is on main (lead's rule, 12 Dec 15:01Z): never a branch tip.
 # Change a pin only when the lead names the new reviewed commit.
 declare -A PIN=(
-  [zeus/arena]=867dab9e8848616eddbd86d8e2f6a4b9cf12b1c0
-  [zeus/town3d]=6b576a711d40bf959d540dd1d66aa812232d3af2
+  [zeus/arena]=8568783fc4548cf3fd50431e50b18e5852141356
+  [zeus/town3d]=1a43f63382e291d83fc2f6c3bb8903e8e53ffed7
   [zeus/deck]=f7533d721de76e82ab4d6b0c5be11900aec2b1ef
-  [zeus/verifyjs]=0201e478bbe79ce12b3c3d11e0ed7628886453f0
-  [zeus/explorer]=67930d340e808a39d4b888aa91d78a35d2765791
-  [zeus/attestview]=35253560c068196e8a7dbd3d8814ef0a573c5c12
+  [zeus/verifyjs]=3084afcaf297b3bf6362045128b3d1c385325bf5
+  [zeus/explorer]=9adfc42c5d0c935e844ea774afeb04368c3ee408
+  [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
   [zeus/evidence]=ae3d93a3cbf8ee18c104a1f76269a88d78119497
 )
@@ -29,6 +29,8 @@ copy zeus/town3d web/town3d.html site; copy zeus/town3d web/town3d site   # uses
 rm -f site/demo.html         # needs the local intentlock-ui server
 copy zeus/deck docs/deck site
 copy zeus/verifyjs web/verify.html site   # works over plain http too (pure-JS SHA-256/Ed25519)
+sed -i 's|<a href="http://136.71.64.250:8080/">PaidModel home</a>|<a href="index.html">PaidModel home</a>|' site/verify.html   # on Pages, home is the Pages index
+grep -q '<a href="index.html">PaidModel home' site/verify.html || echo "WARNING: verify home link not rewritten" >&2
 copy zeus/explorer web/tx.html site; copy zeus/explorer web/tx-explorer.js site   # reads the box's /rpc; on Pages it says the RPC did not answer
 copy zeus/attestview web/attest.html site
 # On Pages (https) the arena cannot reach our validator; make its message link to the live box.
