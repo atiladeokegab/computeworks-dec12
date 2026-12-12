@@ -16,6 +16,8 @@ const RUN = process.env.RUN || "20261212T140608Z-paidmodel-704707";
 const VERIFY_BASE = process.env.VERIFY_BASE || "http://127.0.0.1:8873/verify";
 const VERIFY = process.env.VERIFY || VERIFY_BASE + "/web/verify.html?" + new URLSearchParams({ record: VERIFY_BASE + "/records/" + RUN + ".jsonl", run: RUN,
   signer: process.env.SIGNER || "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62", rpc: process.env.RPC || "http://127.0.0.1:8899" });
+// explorer.solana.com and solscan answer a headless browser with a bot checkpoint (checked 15:45Z), so no Explorer clips
+// by default; the Bank card lists the two official devnet program transactions instead.
 const EXPLORER = (process.env.EXPLORER_URLS || "").split(/\s+/).filter(Boolean);
 const here = path.dirname(new URL(import.meta.url).pathname);
 const size = { width: 1920, height: 1080 };
@@ -68,7 +70,9 @@ async function story(page) {
   await page.waitForTimeout(7000);
   await page.keyboard.press("Escape"); await page.waitForTimeout(600);
   await page.click("#lg-seal"); // Bank: the sealed signer (Intel TDX)
-  await page.waitForTimeout(7000);
+  await page.waitForTimeout(5000);
+  await page.mouse.move(960, 540); await page.mouse.wheel(0, 900); // down to the official devnet program transactions
+  await page.waitForTimeout(5000);
   await page.keyboard.press("Escape"); await page.waitForTimeout(800);
   return mark;
 }
@@ -101,7 +105,7 @@ async function trick(page) {
   return mark;
 }
 
-await card("open", 4, "ComputeWorks · Track 3 · backup recording", "PaidModel", "Your agent only pays for the model it was sold.");
+await card("open", 4, "ComputeWorks · Track 3 · backup recording", "PaidModel", "For anyone whose AI agent buys model calls: it pays only for the model it was sold, with proof on chain.");
 await card("story", 3, "The story", "Without PaidModel, then with it", "Three shops sell the same model. Watch who gets paid.");
 await clip("story", story);
 await card("verify", 3, "Check it yourself", "Every record, re-checked against the chain", "The verify page reads the records and the validator. No trust in us needed.");
@@ -126,14 +130,14 @@ if (DECK) {
   });
 }
 if (EXPLORER.length) {
+  await card("explorer", 3, "Proof on Solana devnet", "The organisers' verifier and consumer programs", "Our sealed key's transactions, in the Solana Explorer.");
   for (const [i, u] of EXPLORER.entries()) {
-    await card("explorer-" + i, 2.5, "Proof on Solana devnet", "Explorer: transaction " + (i + 1) + " of " + EXPLORER.length, "");
     await clip("explorer-" + i, async page => {
       await page.goto(u, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
       await page.waitForTimeout(3000);
       const mark = Date.now();
-      await page.mouse.wheel(0, 500); await page.waitForTimeout(4000);
-      await page.mouse.wheel(0, 700); await page.waitForTimeout(4000);
+      await page.waitForTimeout(3000);
+      await page.mouse.wheel(0, 600); await page.waitForTimeout(3500);
       return mark;
     });
   }

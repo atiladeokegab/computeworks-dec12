@@ -33,9 +33,9 @@ while IFS=$'\t' read -r type file secs trim; do
   fi
   echo "file '$seg'" >> "$work/list.txt"
 done < <(node -e 'for (const s of require(process.argv[1])) console.log([s.type, s.file, s.secs.toFixed(2), (s.trim || 0).toFixed(2)].join("\t"))' "$work/raw/plan.json")
-# The story plays in wall-clock time, so a loaded box films it slower. If the cut runs past FIT seconds (default 175),
+# The story plays in wall-clock time, so a loaded box films it slower. If the cut runs past FIT seconds (default 180),
 # speed up the longest clip to fit, at most 1.5x, and say so.
-FIT=${FIT:-175}
+FIT=${FIT:-180}
 total=0; long=; ld=0
 while read -r line; do s=${line#file \'}; s=${s%\'}; d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$s"); total=$(echo "$total + $d" | bc); if [ "$(echo "$d > $ld" | bc)" = 1 ]; then ld=$d; long=$s; fi; done < "$work/list.txt"
 if [ "$(echo "$total > $FIT" | bc)" = 1 ]; then
