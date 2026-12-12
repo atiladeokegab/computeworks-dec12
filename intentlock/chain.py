@@ -151,7 +151,7 @@ def post(record: dict, kp: Keypair, call=rpc, wait_s: float = 30, prefix: str = 
     if call("getBalance", [str(kp.pubkey())])["value"] < 10_000:
         raise RuntimeError(f"wallet {kp.pubkey()} has no SOL on {CLUSTER} ({RPC})")
     tx = memo_tx(record, kp, call("getLatestBlockhash", [{"commitment": "confirmed"}])["value"]["blockhash"], prefix)
-    sig = call("sendTransaction", [base64.b64encode(bytes(tx)).decode(), {"encoding": "base64"}])
+    sig = call("sendTransaction", [base64.b64encode(bytes(tx)).decode(), {"encoding": "base64", "preflightCommitment": "confirmed"}])
     deadline = time.time() + wait_s
     while time.time() < deadline:
         st = call("getSignatureStatuses", [[sig]])["value"][0]
@@ -287,7 +287,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "address":
         kp = signer()
-        print(f"{kp.pubkey()}  balance {rpc('getBalance', [str(kp.pubkey())])['value'] / 1e9} SOL (devnet)")
+        print(f"{kp.pubkey()}  balance {rpc('getBalance', [str(kp.pubkey())])['value'] / 1e9} SOL ({CLUSTER})")
         return 0
     checks = verify([json.loads(l) for l in a.log.read_text().splitlines() if l.strip()], signer=a.expect_signer, run_id=a.expect_run)
     for name, ok, detail in checks:

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 import time
 import uuid
@@ -56,7 +57,9 @@ def manifest_json(m) -> dict:
 def harness_main(a) -> int:
     """The harness process: the wallet, the gate and the signed records live here, never in the agent."""
     from intentlock import invoices, paidmodel
-    from intentlock.chain import KEY, Ledger, agent_identity, kit_post, load_key, signer
+    from intentlock.chain import KEY, Ledger, agent_identity, keygen, kit_post, signer
+    if not KEY.exists() and "INTENTLOCK_KEY" not in os.environ:
+        keygen(KEY)   # a fresh checkout: the demo's local wallet (gitignored keys/); an explicit INTENTLOCK_KEY must exist
     mod = paidmodel if a.scenario == "paidmodel" else invoices
     gate, ledger, run_id = None, None, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + f"-{a.scenario}-" + uuid.uuid4().hex[:6]
     if a.defence == "on":
@@ -66,7 +69,6 @@ def harness_main(a) -> int:
             ledger = Ledger(signer(), Path("records") / f"{run_id}.jsonl", run_id, hashlib.sha256(body.encode()).hexdigest(),
                             do_post=a.post, post_fn=kit_post, agent=agent_identity(Path(mod.__file__), f"{a.scenario}-agent"))
         gate = Gate(m, ledger)
-    load_key()   # the kit reads the wallet file even with the gate off: make it on a fresh checkout
     live = a.live and a.defence == "on"   # never a live payment without the gate
     from intentlock import passport, spotcheck
     h = paidmodel.Harness(gate, key=KEY, live=live, run_id=run_id, passport=passport.load(),
