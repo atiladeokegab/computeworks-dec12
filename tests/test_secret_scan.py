@@ -15,6 +15,7 @@ def git(repo, *a):
 def test_scan_catches_keys_even_after_deletion(tmp_path):
     git(tmp_path, "init", "-q")
     (tmp_path / "ok.py").write_text("print('hello')  # sd_ prefix alone is fine\n")
+    (tmp_path / "nacl.js").write_text("var cr=new Uint8Array(" + str(list(range(64))) + ");\n")   # a library constant, not a key
     git(tmp_path, "add", "."); git(tmp_path, "commit", "-qm", "clean")
     assert scan(cwd=str(tmp_path)) == []
     (tmp_path / "w.json").write_text(json.dumps(list(range(64))))

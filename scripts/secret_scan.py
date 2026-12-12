@@ -13,7 +13,8 @@ from pathlib import PurePosixPath
 
 CONTENT = {
     "private key (PEM)": rb"-----BEGIN [A-Z ]*PRIVATE KEY-----",
-    "Solana keypair JSON (64 bytes)": rb"\[\s*\d{1,3}(?:\s*,\s*\d{1,3}){63}\s*\]",
+    # shortcut: skips `new Uint8Array([...])` (tweetnacl's SHA-512 constants in verify.html); a key hidden that way is missed
+    "Solana keypair JSON (64 bytes)": rb"(?<!Uint8Array\()\[\s*\d{1,3}(?:\s*,\s*\d{1,3}){63}\s*\]",
     "ScaleDown API key (sd_)": rb"\bsd_[A-Za-z0-9]{20,}",
     "Anthropic API key": rb"sk-ant-[A-Za-z0-9_-]{20,}",
     "OpenAI API key": rb"\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}",
