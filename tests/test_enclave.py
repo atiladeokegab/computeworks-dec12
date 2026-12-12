@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler
 
 import pytest
 from solders.keypair import Keypair
+from solders.pubkey import Pubkey
 
 from intentlock import chain, enclave
 from intentlock.agent import PROMPT, run
@@ -22,8 +23,15 @@ def account(data: bytes, owner=enclave.VERIFIER):
     return {"value": {"owner": str(owner), "data": [base64.b64encode(data).decode(), "base64"]}}
 
 
-def signer_account(signer, enclave_type=5, expires=900):
-    return bytes(8) + bytes(signer) + bytes([enclave_type]) + b"\x33" * 48 + bytes(32 + 8) + struct.pack("<QQ", 100, expires) + bytes(9)
+def signer_account(signer, enclave_type=5, expires=900, expires_unix=2_000_000_000, bump=None, disc=enclave.SIGNER_DISCRIMINATOR):
+    bump = Pubkey.find_program_address([b"attested_signer_v2", bytes(signer)], enclave.VERIFIER)[1] if bump is None else bump
+    return (disc + bytes(signer) + bytes([enclave_type]) + b"\x33" * 48 + bytes(32 + 8) + struct.pack("<QQ", 100, expires)
+            + bytes([bump]) + struct.pack("<q", expires_unix))
+
+
+def on_chain(acc, slot=500, now=1_900_000_000):
+    """An RPC stand-in: the account, plus the cluster clock the liveness check reads."""
+    return lambda m, p: acc if m == "getAccountInfo" else slot if m == "getSlot" else now if m == "getBlockTime" else None
 
 
 def records(tmp_path, kp, attestation=None):
@@ -72,13 +80,26 @@ def test_a_tdx_claim_passes_only_with_a_live_tdx_account_for_that_key(tmp_path):
     kp = Keypair()
     att = {"mode": "tdx", "signer": str(kp.pubkey()), "attested_signer_pda": str(enclave.signer_pda(kp.pubkey()))}
     recs = records(tmp_path, kp, att)
-    verdict = lambda acc: all(ok for n, ok, _ in chain.verify(recs, call=lambda m, p: acc, signer=str(kp.pubkey()), run_id="run-1") if "on-chain" not in n)
+    verdict = lambda acc: all(ok for n, ok, _ in chain.verify(recs, call=on_chain(acc), signer=str(kp.pubkey()), run_id="run-1") if "on-chain" not in n)
     assert verdict(account(signer_account(kp.pubkey())))
     assert not verdict({"value": None}), "never registered"
     assert not verdict(account(signer_account(Keypair().pubkey()))), "another key's account"
     assert not verdict(account(signer_account(kp.pubkey(), enclave_type=1))), "not TDX"
     assert not verdict(account(signer_account(kp.pubkey(), expires=0))), "revoked"
     assert not verdict(account(signer_account(kp.pubkey()), owner=kp.pubkey())), "not the verifier's account"
+    assert not verdict(account(signer_account(kp.pubkey(), expires=400))), "slot expiry passed"
+    assert not verdict(account(signer_account(kp.pubkey(), expires_unix=1_800_000_000))), "unix expiry passed"
+    assert not verdict(account(signer_account(kp.pubkey(), disc=bytes(8)))), "wrong discriminator"
+    null_clock = lambda m, p: account(signer_account(kp.pubkey())) if m == "getAccountInfo" else 500 if m == "getSlot" else None
+    rows = [(ok, d) for n, ok, d in chain.verify(recs, call=null_clock, signer=str(kp.pubkey()), run_id="run-1") if n.endswith("attested signer")]
+    assert rows and not any(ok for ok, _ in rows) and "no cluster clock" in rows[0][1], "a null block time is never positive"
+    assert not all(ok for n, ok, _ in chain.verify(recs, call=on_chain(account(signer_account(kp.pubkey())), slot=50),
+                                                   signer=str(kp.pubkey()), run_id="run-1") if "on-chain" not in n), "before registration"
+    good = signer_account(kp.pubkey())
+    assert not verdict(account(good[:145] + bytes([(good[145] + 1) % 256]) + good[146:])), "not the canonical bump"
+    rows = [d for n, ok, d in chain.verify(recs, call=lambda m, p: (_ for _ in ()).throw(RuntimeError("429")),
+                                           signer=str(kp.pubkey()), run_id="run-1") if n.endswith("attested signer") and not ok]
+    assert rows and "evidence unavailable" in rows[0], "an explicit claim fails, without aborting, when the RPC is down"
 
 
 def test_tdx_mode_binds_the_key_and_the_challenge_into_the_quote(tmp_path, monkeypatch, dstack):
@@ -119,5 +140,34 @@ def test_every_record_names_its_agent_code_manifest_signer_and_attestation(tmp_p
 def test_a_key_enrolled_in_the_sealed_machine_is_claimed_as_tdx_and_checked_on_chain(monkeypatch):
     monkeypatch.setenv("INTENTLOCK_ENCLAVE", "tdx-enrolled")
     kp = Keypair()
-    att = enclave.attestation(kp.pubkey(), call=None)
+    att = enclave.attestation(kp.pubkey(), on_chain(account(signer_account(kp.pubkey()))))
     assert att["mode"] == "tdx" and att["label"] == enclave.ENROLLED_LABEL and att["attested_signer_pda"] == str(enclave.signer_pda(kp.pubkey()))
+    with pytest.raises(RuntimeError, match="tdx-enrolled but no AttestedSignerAccount"):
+        enclave.attestation(kp.pubkey(), on_chain({"value": None}))   # missing PDA: an explicit claim stops the run
+    with pytest.raises(RuntimeError, match="tdx-enrolled but"):
+        enclave.attestation(kp.pubkey(), on_chain(account(signer_account(kp.pubkey(), expires=1))))
+
+
+def test_a_remote_signer_is_labelled_from_the_chain_not_the_env(monkeypatch):
+    monkeypatch.delenv("INTENTLOCK_ENCLAVE", raising=False)
+    monkeypatch.setenv("INTENTLOCK_SIGNER_URL", "http://127.0.0.1:8555")
+    kp = Keypair()
+    att = enclave.attestation(kp.pubkey(), on_chain(account(signer_account(kp.pubkey()))))
+    assert att["mode"] == "tdx" and att["platform"] == "Intel TDX" and "expires slot 900" in att["on_chain"]
+    assert enclave.attestation(kp.pubkey(), on_chain({"value": None}))["mode"] == "none", "no account: software"
+    assert enclave.attestation(kp.pubkey(), on_chain(account(signer_account(kp.pubkey(), enclave_type=4))))["mode"] == "none"
+    monkeypatch.delenv("INTENTLOCK_SIGNER_URL")
+    assert enclave.attestation(kp.pubkey(), call=None)["mode"] == "none", "a local key is never looked up"
+
+
+def test_verify_labels_a_software_record_from_the_chain(tmp_path, monkeypatch):
+    monkeypatch.delenv("INTENTLOCK_ENCLAVE", raising=False)
+    monkeypatch.delenv("INTENTLOCK_SIGNER_URL", raising=False)
+    kp = Keypair()
+    recs = records(tmp_path, kp)
+    rows = lambda acc: [(ok, d) for n, ok, d in chain.verify(recs, call=on_chain(acc), signer=str(kp.pubkey()), run_id="run-1") if n.endswith("signing key")]
+    assert rows(account(signer_account(kp.pubkey())))[0][1].startswith("Intel TDX attested signer")
+    assert all(ok and d.startswith("software key") for ok, d in rows({"value": None}))
+    down = [(ok, d) for n, ok, d in chain.verify(recs, call=lambda m, p: (_ for _ in ()).throw(RuntimeError("429")),
+                                                  signer=str(kp.pubkey()), run_id="run-1") if n.endswith("signing key")]
+    assert down and all(ok and "unverified" in d for ok, d in down), "an RPC error downgrades the label, never aborts"

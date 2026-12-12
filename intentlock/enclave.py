@@ -32,6 +32,7 @@ DOMAIN = b"solana-confidential-compute/v1/report-data"
 DSTACK = Path("/var/run/dstack.sock")
 TSM = Path("/sys/kernel/config/tsm/report")
 TDX = 5   # EnclaveType::IntelTdx
+SIGNER_DISCRIMINATOR = bytes([43, 255, 114, 40, 233, 28, 127, 238])   # ATTESTED_SIGNER_DISCRIMINATOR, verifier state.rs
 NO_ENCLAVE = "no enclave: a software key on the host, not hardware-attested"
 ENROLLED_LABEL = "Intel TDX: key born in the sealed machine and enrolled; verify reads its AttestedSignerAccount"
 TDX_LABEL = "Intel TDX: key bound into a DCAP quote; registered only if its AttestedSignerAccount exists on devnet"
@@ -94,8 +95,16 @@ def attestation(signer: Pubkey, call, quote_out: Path = Path("records/tdx-quote.
     """What every record says about its signing key. In tdx mode, fails rather than downgrading to no enclave."""
     base = {"signer": str(signer), "verifier_program": str(VERIFIER), "attested_signer_pda": str(signer_pda(signer))}
     mode = os.environ.get("INTENTLOCK_ENCLAVE", "").lower()
-    if mode == "tdx-enrolled":   # the key was born and enrolled in the sealed machine; it signs for us over INTENTLOCK_SIGNER_URL
-        return {"mode": "tdx", "label": ENROLLED_LABEL, **base}
+    if mode == "tdx-enrolled" or (not mode and os.environ.get("INTENTLOCK_SIGNER_URL")):
+        # The chain, not the env, says whether the key is enrolled: a positive label needs a live AttestedSignerAccount.
+        try:
+            ok, detail = check_registered(str(signer), base, call)
+        except Exception as exc:   # an unreachable chain never upgrades
+            ok, detail = False, f"lookup failed: {exc}"
+        if ok:
+            return {"mode": "tdx", "label": ENROLLED_LABEL, **base, "platform": "Intel TDX", "on_chain": detail}
+        if mode == "tdx-enrolled":   # an explicit claim without its evidence stops the run
+            raise RuntimeError(f"INTENTLOCK_ENCLAVE=tdx-enrolled but {detail}")
     if mode != "tdx":
         return {"mode": "none", "label": NO_ENCLAVE, **base}
     challenge = os.environ["INTENTLOCK_TDX_CHALLENGE"]
@@ -111,15 +120,26 @@ def attestation(signer: Pubkey, call, quote_out: Path = Path("records/tdx-quote.
 
 
 def check_registered(signer: str, att: dict, call) -> tuple[bool, str]:
-    """AttestedSignerAccount (154 bytes): discriminator 8, signer 32, enclave_type 1, measurement 48, chip_id_hash 32,
-    tcb 8, registered_slot 8, expires_slot 8, bump 1, expires_unix 8."""
-    pda = str(signer_pda(Pubkey.from_string(signer)))
-    if att.get("attested_signer_pda") != pda:
+    """A live AttestedSignerAccount for this key, read with the verifier's ABI (state.rs): discriminator 8, signer 32,
+    enclave_type 1, measurement 48, chip_id_hash 32, tcb 8, registered_slot 8, expires_slot 8, bump 1, expires_unix i64.
+    Live means: the verifier owns it at the canonical PDA and bump, it names this key as Intel TDX, and the cluster's
+    clock is inside its window, as the verifier reads it: registered_slot <= slot <= expires_slot != 0 and
+    0 <= unix_timestamp < expires_unix (a revoked record has expiry 0). No clock snapshot means unverified."""
+    key = Pubkey.from_string(signer)
+    pda, bump = Pubkey.find_program_address([b"attested_signer_v2", bytes(key)], VERIFIER)
+    if att.get("attested_signer_pda") != str(pda):
         return False, f"record names {att.get('attested_signer_pda')}, the key's PDA is {pda}"
-    acc = call("getAccountInfo", [pda, {"encoding": "base64", "commitment": "confirmed"}])["value"]
+    acc = call("getAccountInfo", [str(pda), {"encoding": "base64", "commitment": "confirmed"}])["value"]
     data = base64.b64decode(acc["data"][0]) if acc else b""
-    if not acc or acc["owner"] != str(VERIFIER) or len(data) != 154:
+    if not acc or acc["owner"] != str(VERIFIER) or len(data) != 154 or data[:8] != SIGNER_DISCRIMINATOR or data[145] != bump:
         return False, f"no AttestedSignerAccount at {pda}"
     registered, expires = struct.unpack_from("<QQ", data, 129)
-    ok = data[8:40] == bytes(Pubkey.from_string(signer)) and data[40] == TDX and expires != 0
-    return ok, f"{pda}: TDX measurement {data[41:73].hex()}, registered slot {registered}, expires slot {expires}"
+    (expires_unix,) = struct.unpack_from("<q", data, 146)
+    slot = call("getSlot", [{"commitment": "confirmed"}])
+    now = call("getBlockTime", [slot]) if isinstance(slot, int) else None
+    if not isinstance(now, int):   # no valid cluster clock: never positive
+        return False, f"unverified: no cluster clock (slot {slot}, block time {now}) to check {pda}'s expiry against"
+    ok = (data[8:40] == bytes(key) and data[40] == TDX and expires != 0 and registered <= slot <= expires
+          and 0 <= now < expires_unix)
+    return ok, (f"{pda}: TDX measurement {data[41:73].hex()}, registered slot {registered}, expires slot {expires} "
+                f"(cluster slot {slot}) and unix {expires_unix} (cluster time {now})")

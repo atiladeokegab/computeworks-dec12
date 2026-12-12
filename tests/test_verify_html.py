@@ -55,11 +55,11 @@ def test_pure_js_matches_webcrypto_on_a_real_run():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
-def test_attestation_block_expired_wrong_or_missing_pda_null_clock_and_rpc_error():
+def test_attested_signer_block_passes_build_attests_vector():
     block = HTML.split("// <attested-signer>")[1].split("\n", 1)[1].split("// </attested-signer>")[0]
     vector = (ROOT / "tests" / "verify_attested_signer.vector.mjs").read_text()
     out = subprocess.run(["node", "--input-type=module", "-e", block + vector], capture_output=True, text=True)
-    assert out.returncode == 0 and "attestation cases: all pass" in out.stdout, out.stderr
+    assert out.returncode == 0 and "all checks pass" in out.stdout, out.stderr
 
 
 def test_presentation_only_links_reachable_pages():

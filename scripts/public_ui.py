@@ -177,7 +177,8 @@ class PublicHandler(ui.DemoHandler):
             code, payload = live_run((qs.get("submit") or ["0"])[0] in ("1", "true", "yes"), self.cwd)
             payload["wall_seconds"] = round(time.monotonic() - t0, 1)
             sys.stderr.write(f"live run exit {code} in {payload['wall_seconds']} s\n")
-            if "runs" in payload and code in (0, 3, 4):   # 0 confirmed, 3 dry run held, 4 caught after one payment (sneaky): all real runs worth replaying
+            submitted = (qs.get("submit") or ["0"])[0] in ("1", "true", "yes")
+            if "runs" in payload and submitted and code in (0, 4):   # only on-chain runs replace the replay: 0 confirmed, 4 caught after one payment (sneaky)
                 out = self.cwd / "web" / "traces" / f"live-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.json"
                 out.write_text(json.dumps(payload))
                 self.server.RequestHandlerClass.keywords["trace_file"] = out   # later visitors replay this run
