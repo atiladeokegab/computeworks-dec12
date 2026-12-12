@@ -47,10 +47,25 @@ narrow that gap, `evidence/app-binding.quote.bin` is one fresh Intel TDX quote m
 that slot. **What it does not prove:** the file hashes are software-asserted by root inside the TD, not a measured boot
 of the app (no RTMR was extended). It also proves nothing about what runs after that moment.
 
+**v2, with the private probe set.** `evidence/app-binding-v2.json` and `app-binding-v2.quote.bin` were made the same way at
+14:50:47Z (slot 10100). The TD itself hashed the private spot-check pool, the same way `spotcheck.py` does
+(16 probes, `probe_set_sha256` d1657dc2…), and refused to quote unless the result matched the expected value. Run
+`20261212T144358Z-paidmodel-808bcb` names that hash in all 3 of its signed spot checks. That run also has record #15:
+sneaky paid once, then caught by a secret probe.
+
+`verify_app_binding.py --json ../evidence/app-binding-v2.json --quote ../evidence/app-binding-v2.quote.bin --records <box>/records/20261212T144358Z-paidmodel-808bcb.jsonl --rpc <box>/rpc`
+exits 0 with 21 checks. A run whose records name another hash fails.
+
+**What it proves:** the probes that caught the cheat are the ones the sealed machine held. **What it does not prove:** the
+prompts are secret from providers, not from us. The TD admits our SSH as root, and the pool hash is software-asserted
+like the file hashes.
+
 ## Not yet defended: honest limits
 
 - **Spot checks are probabilistic.** At q = 0.25, a provider that always cheats survives 3 calls with probability 0.75³ ≈ 42%, and survives 11 calls 4.2% of the time (`intentlock/spotcheck.py:9-11`). The live demo checks every call to `sneaky` and labels it as a demo. A sneaky shop is paid for each call before it is caught: one call (0.01 SOL) in `c3c9b3`.
-- **The probe set is not sealed.** The default probes are ModelProof's public reference, so a cheat could whitelist them by content. A private pool (`PAIDMODEL_PRIVATE_PROBES`) is supported, but none is fingerprinted yet. The passport does not commit to its hash, and the probe file is not attested to stay inside the TDX machine (`spotcheck.py:12-15`, marked `shortcut:`).
+- **The probe set is private but not sealed from us.** The default pool is ModelProof's public reference. The live box
+  now uses a private pool, hashed inside the TD and bound into the v2 quote, but our own root SSH can read it. The
+  passport does not commit to its hash yet (`spotcheck.py:12-15`).
 - **Our own validator, not devnet.** The live runs post to our own Solana validator, and every record says so (`"cluster": "own Solana validator, not devnet"`, `chain.py:37`). This includes the verifier program `JfLi…`, the AttestedSignerAccount `9arXR…` and the passport tx. Anyone can check these through the demo's read-only `/rpc`, but not on a public cluster.
 - **The official devnet consumer is a placeholder for TDX.** The organisers' devnet verifier `EKfH…` has no TDX backend policy yet. Their reference consumer `A5cS…` has no TDX path, so it rejects every real enclave. Neither can yet show our key as attested on devnet.
 - **RPC trust.** Verify believes the single RPC it asks. A lying RPC can hide or invent the transactions and the AttestedSignerAccount. Ask a second RPC to cross-check.

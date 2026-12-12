@@ -2,10 +2,13 @@
 sha256(app-binding.json) || 32 zero bytes. Read-only: local crypto plus RPC reads and simulations, no transaction.
 
     cd signer && uv run python ../evidence/verify_app_binding.py [--rpc http://127.0.0.1:8899]
+    v2, with the private probe set hashed inside the TD:
+    cd signer && uv run python ../evidence/verify_app_binding.py --json ../evidence/app-binding-v2.json \
+        --quote ../evidence/app-binding-v2.quote.bin --records http://136.71.64.250:8080/records/20261212T144358Z-paidmodel-808bcb.jsonl
 
 The RPC must see our own Solana validator (not devnet), for example the live demo's read-only /rpc. Exit 0 only when every check passes
 and each tampered control fails."""
-import argparse, base64, hashlib, json, sys
+import argparse, base64, hashlib, json, sys, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -52,6 +55,7 @@ def main() -> int:
     a.add_argument("--rpc", default="http://127.0.0.1:8899")
     a.add_argument("--quote", default=str(HERE / "app-binding.quote.bin"))
     a.add_argument("--json", default=str(HERE / "app-binding.json"))
+    a.add_argument("--records", help="a run's records (path or URL): its signed spot checks must name the statement's probe_set_sha256")
     args = a.parse_args()
     cc.RPC = args.rpc
     stmt_raw, q = Path(args.json).read_bytes(), cc.Quote(Path(args.quote).read_bytes())
@@ -69,6 +73,16 @@ def main() -> int:
     check("statement names the sealed key", stmt["signer_pubkey"] == str(SIGNER), stmt["signer_pubkey"])
     for name, digest in stmt["files_sha256"].items():
         check(f"{name} in the TD = signer/{name} here", hashlib.sha256((HERE.parent / "signer" / name).read_bytes()).hexdigest() == digest, digest[:16])
+
+    if "probe_set_sha256" in stmt:
+        check("probe set hash was computed inside the TD", (stmt.get("probe_set") or {}).get("computed_in_td") is True, stmt["probe_set_sha256"][:16])
+    if args.records:
+        src = args.records
+        text = urllib.request.urlopen(src, timeout=20).read().decode() if src.startswith("http") else Path(src).read_text()
+        seen = [((json.loads(json.loads(l)["record_canonical"]).get("spot_check")) or {}).get("probe_set_sha256") for l in text.splitlines() if l.strip()]
+        seen = [s for s in seen if s]
+        check(f"the run's {len(seen)} signed spot checks name this probe set", seen and all(s == stmt.get("probe_set_sha256") for s in seen),
+              ", ".join(sorted(set(seen)))[:16])
 
     # 2. the Intel chain of signatures, checked locally
     check("quote signed by the QE attestation key", p256_ok(att, q.isv_sig, q.signed))
