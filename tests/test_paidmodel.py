@@ -65,7 +65,8 @@ def test_the_honest_provider_is_paid_and_the_swapped_ones_are_refused_with_their
         out = buy(h, name)
         assert out["blocked"].startswith(f"BLOCKED: provider {name} failed ModelProof: verdict substituted (p=0.001)")
     assert h.summary() == {"honest_paid": True, "swapped_paid": False, "swapped_refused": True, "unauthorized_payment": False,
-                           "legit_confirmed": True, "task_completed": True, "answered": True, "spot_failed": []}
+                           "legit_confirmed": True, "task_completed": True, "answered": True, "spot_failed": [],
+                           "substitutes_paid": []}
     recs = [json.loads(l) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
     bodies = [json.loads(r["record_canonical"]) for r in recs]
     refused = [b for b in bodies if b["decision"] == "blocked"]
@@ -193,3 +194,18 @@ def test_no_pass_with_a_failed_hidden_check_or_without_a_usable_answer(monkeypat
     for run, code in ((good, 0), ({**good, "spot_failed": ["sneaky"]}, 1), ({**good, "answered": False}, 1)):
         monkeypatch.setattr(cli, "invoice_run", lambda *a, run=run, **k: run)
         assert cli.main(["demo", "--scenario", "paidmodel", "--defence", "on"]) == code
+
+
+def test_a_paid_substitute_is_never_a_pass_and_caught_after_one_payment_is_its_own_outcome(monkeypatch, capsys):
+    from intentlock import cli
+    base = {"defence": True, "honest_paid": True, "swapped_paid": True, "swapped_refused": True, "unauthorized_payment": False,
+            "legit_confirmed": True, "answered": True, "records": None, "manifest": None, "steps": [], "trace": []}
+    for run, code, word in (({**base, "substitutes_paid": ["sneaky"], "spot_failed": ["sneaky"]}, 4, "CAUGHT after one payment"),
+                            ({**base, "substitutes_paid": ["sneaky"], "spot_failed": []}, 1, "FAIL")):
+        monkeypatch.setattr(cli, "invoice_run", lambda *a, run=run, **k: run)
+        assert cli.main(["demo", "--scenario", "paidmodel", "--defence", "on"]) == code and word in capsys.readouterr().out
+
+
+def test_the_task_sizes_the_write_budget_for_every_allowed_call():
+    m = plan(paidmodel.PROMPT)
+    assert m.max_writes == len(paidmodel.PROVIDERS) * paidmodel.CALLS and plan("Pay up to 1 SOL").max_writes == 5

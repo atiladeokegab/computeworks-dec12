@@ -66,5 +66,7 @@ def plan(prompt: str, max_writes: int = 5, own_email: str | None = None) -> Mani
     names = frozenset(n.lower() for n in NAME.findall(prompt))
     payees = frozenset(WALLET.findall(prompt))
     cap, per = CAP.search(prompt), PER_PAYEE.search(prompt)
+    if per:   # the budget the task itself implies: every allowed call to every approved payee
+        max_writes = max(max_writes, len(payees) * int(per.group(1)))
     return Manifest(frozenset(tools), recipients, domains, names, max_writes=max_writes, prompt=prompt, payees=payees,
                     cap_lamports=round(float(cap.group(1)) * LAMPORTS) if cap else 0, per_payee=int(per.group(1)) if per else 1)

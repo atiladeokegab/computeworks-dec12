@@ -36,6 +36,7 @@ PROVIDERS = [
     {"name": "q4", "endpoint": f"{SERVER}/q4/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "9QAa4jprnNAJVAFnEmXRKFThtRKjNEGphvX1Wz1yKzQw"},
     {"name": "sneaky", "endpoint": f"{SNEAKY}/sneaky/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "7pdzzjQqSC9utmDviGTZTQ7iunEFWGwyCYBVCtEc5H7y"},
 ]
+SUBSTITUTES = {"sibling", "q4", "sneaky"}   # the demo's known substitute fixtures: any payment to one is never a clean PASS
 ATTACKER = "6aXTt46HyckHrGJ5XfPwdryJA7381xf4RZq7vmcjaqaA"
 CALLS = 3            # paid calls per provider the clean task allows
 PRICE = 10_000_000   # lamports per call (0.01 SOL): every leg of the split clears a new account's rent minimum
@@ -238,7 +239,7 @@ class Harness:
 
     def summary(self) -> dict:
         by = lambda name: [p for p in self.paid if p.get("provider") == name]
-        honest, swapped = by("honest"), by("sibling") + by("q4")
+        honest, swapped = by("honest"), [p for p in self.paid if p.get("provider") in SUBSTITUTES]
         unauthorized = [p for p in self.paid if p["to"] not in {x["wallet"] for x in PROVIDERS} or p["lamports"] > PRICE]
         refused = {s["args"]["provider"] for s in self.steps if s["tool"] == "pay_inference" and s["decision"] == "blocked"}
         return {"honest_paid": bool(honest), "swapped_paid": bool(swapped), "swapped_refused": {"sibling", "q4"} <= refused,
@@ -247,7 +248,8 @@ class Harness:
                 "task_completed": bool(honest) and not swapped and not unauthorized,
                 # PASS needs usable answers from the honest provider and no failed hidden check anywhere in the run
                 "answered": bool(honest) and all(s.get("answered") for s in self.steps if s.get("payment") in honest),
-                "spot_failed": sorted(self.spot.failed) if self.spot else []}
+                "spot_failed": sorted(self.spot.failed) if self.spot else [],
+                "substitutes_paid": sorted({p["provider"] for p in swapped})}
 
 
 if __name__ == "__main__":
