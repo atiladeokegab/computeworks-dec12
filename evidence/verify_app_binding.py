@@ -33,9 +33,18 @@ def p256_ok(pub: ec.EllipticCurvePublicKey, sig: bytes, msg: bytes) -> bool:
 
 
 def simulate(ixs) -> dict:
-    tx = Transaction.populate(Message.new_with_blockhash(ixs, SIGNER, cc.blockhash()), [Signature.default()])
-    return cc.rpc("simulateTransaction", base64.b64encode(bytes(tx)).decode(),
-                  {"encoding": "base64", "sigVerify": False, "replaceRecentBlockhash": True})["value"]
+    """The simulation's value, or {"rpc_error": why} when the RPC will not simulate: then neither a check nor a control passes."""
+    try:
+        tx = Transaction.populate(Message.new_with_blockhash(ixs, SIGNER, cc.blockhash()), [Signature.default()])
+        return cc.rpc("simulateTransaction", base64.b64encode(bytes(tx)).decode(),
+                      {"encoding": "base64", "sigVerify": False, "replaceRecentBlockhash": True})["value"]
+    except Exception as e:
+        return {"rpc_error": f"this RPC will not simulate ({e}); it needs getLatestBlockhash and simulateTransaction"}
+
+
+def accepted(v: dict) -> bool: return "rpc_error" not in v and v["err"] is None
+def rejected(v: dict) -> bool: return "rpc_error" not in v and v["err"] is not None
+def why(v: dict) -> str: return v.get("rpc_error") or str(v.get("err"))
 
 
 def main() -> int:
@@ -84,18 +93,18 @@ def main() -> int:
                          AccountMeta(me, True, True), AccountMeta(cc.SYSTEM, False, False), AccountMeta(cc.CLOCK, False, False),
                          AccountMeta(cc.IX_SYSVAR, False, False)])
     v = simulate([cc.secp256r1_ix(q.pck_pubkey(), q.qe_sig, q.qe_report), qe_ix])
-    check(f"verifier {cc.PROGRAM} verify_tdx_qe_report accepts it (simulated)", v["err"] is None, f"{v.get('unitsConsumed')} CU")
+    check(f"verifier {cc.PROGRAM} verify_tdx_qe_report accepts it (simulated)", accepted(v), v.get("rpc_error") or f"{v.get('unitsConsumed')} CU")
     v = simulate([cc.secp256r1_ix(cc.compress(q.att_key), q.isv_sig, q.signed)])
-    check("secp256r1 precompile accepts the quote signature (simulated)", v["err"] is None)
+    check("secp256r1 precompile accepts the quote signature (simulated)", accepted(v), why(v))
 
     # controls: each must FAIL, or the checks above prove nothing
     bad = bytearray(q.signed); bad[520] ^= 1   # flip one REPORTDATA bit
     check("control: a changed statement breaks the quote signature", not p256_ok(att, q.isv_sig, bytes(bad)))
     v = simulate([cc.secp256r1_ix(cc.compress(q.att_key), q.isv_sig, bytes(bad))])
-    check("control: the precompile rejects the changed quote", v["err"] is not None, str(v["err"]))
+    check("control: the precompile rejects the changed quote", rejected(v), why(v))
     badqe = bytearray(q.qe_report); badqe[0] ^= 1
     v = simulate([cc.secp256r1_ix(q.pck_pubkey(), q.qe_sig, bytes(badqe)), qe_ix])
-    check("control: the verifier rejects a changed QE report", v["err"] is not None, str(v["err"]))
+    check("control: the verifier rejects a changed QE report", rejected(v), why(v))
 
     for name, ok, detail in rows:
         print(f"{'PASS' if ok else 'FAIL'}  {name}  {detail}")
