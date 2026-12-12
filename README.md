@@ -1,5 +1,9 @@
 ![PaidModel. Pay for the model you asked for.](docs/assets/banner.png)
 
+![A real Qwen3-1.7B shop passes the hidden tests and is paid, split three ways; a fake shop fails them and is refused, 0 SOL.](docs/assets/demo.gif)
+
+*The real shop is verified and paid, split three ways; a fake is refused for 0 SOL. Try it in the [live village](http://136.71.64.250:8080/arena) or watch the [replay on GitHub Pages](https://atiladeokegab.github.io/computeworks-dec12/arena.html).*
+
 # PaidModel
 
 **Your agent only pays for the model it was sold.**
