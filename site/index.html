@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&amp;family=Inter:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
 <style>
   /* Tokens and faces are deck v11's: green = ours/passed, gold = the current step. */
-  :root { color-scheme: dark; --bg: #15110C; --ink: #FBF3DC; --body: #D9CBB0; --muted: #9A8A72; --hair: rgba(251,243,220,.14); --ours: #2FBF6C; --high: #F2B632;
+  :root { color-scheme: dark; --bg: #15110C; --ink: #FBF3DC; --body: #D9CBB0; --muted: #9A8A72; --hair: rgba(251,243,220,.14); --ours: #2FBF6C; --high: #F2B632; --risk: #E25555;
     --serif: "Instrument Serif", Georgia, serif; --sans: Inter, "Segoe UI", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; --rail: 56px; }
   * { box-sizing: border-box; margin: 0; }
   html { scroll-behavior: smooth; }
@@ -32,6 +32,8 @@
   .btn { display: inline-block; font: 500 17px/1.2 var(--sans); color: #15110C; background: var(--high); border-radius: 8px; padding: 12px 18px; text-decoration: none; }
   .btn.quiet { background: none; color: var(--ink); outline: 1.5px solid var(--hair); outline-offset: -1.5px; }
   .stage, .shot { display: block; position: relative; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; background: #2d4a22; outline: 1px solid var(--hair); outline-offset: -1px; }
+  #cap { display: none; min-height: 3em; margin: 0; font-size: 18px; color: var(--ink); }
+  @media (max-width: 599px) { .stage { margin: 0 -24px; border-radius: 0; } #cap { display: block; } }  /* phone: village edge to edge, its caption repeated below at a readable size */
   .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
   .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; }
   .film { display: grid; grid-template-columns: 200px 1fr; gap: 20px; align-items: center; padding-top: 8px; padding-bottom: 36px; }
@@ -57,14 +59,23 @@
   .cmd code { display: block; font: 400 12px/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; margin-bottom: 8px; }
   .cmd button { font: 400 14px var(--sans); background: none; border: 0; color: var(--ink); padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .run { font-family: var(--mono); }
-  #arch, #more { border-top: 1px solid var(--hair); padding-top: 40px; padding-bottom: 40px; scroll-margin-top: var(--rail); }
-  #arch h2, #more h2 { margin-bottom: 8px; }
+  #arch, #pays, #more { border-top: 1px solid var(--hair); padding-top: 40px; padding-bottom: 40px; scroll-margin-top: var(--rail); }
+  #arch h2, #pays h2, #more h2 { margin-bottom: 8px; }
   #arch p { max-width: 46em; margin-bottom: 20px; }
   .diagram { overflow-x: auto; } .diagram svg { display: block; width: 100%; height: auto; }
   @media (max-width: 599px) { .diagram svg { width: 900px; } }  /* readable on a phone: the box scrolls sideways */
   #arch .full { margin: 16px 0 0; font-size: 14px; font-weight: 400; }
-  #more dl { display: grid; gap: 14px; max-width: 46em; margin-top: 8px; }
-  #more dd { margin: 2px 0 0; }
+  #pays dl, #more dl { display: grid; gap: 14px; max-width: 46em; margin-top: 8px; }
+  #pays dd, #more dd { margin: 2px 0 0; }
+  #pays .lead { max-width: 46em; margin-bottom: 24px; }
+  .bars { max-width: 46em; margin: 0 0 28px; display: grid; gap: 10px; }
+  .bars div { display: grid; grid-template-columns: 11em 1fr 6.5em; gap: 12px; align-items: center; font-size: 14px; font-weight: 400; color: var(--ink); }
+  .bars div::after { content: ""; grid-column: 2; grid-row: 1; height: 1px; background: var(--hair); }  /* the full scale behind the bar */
+  .bars i { grid-column: 2; grid-row: 1; height: 14px; background: var(--ours); border-radius: 2px; }
+  .bars .short i { background: var(--risk); }
+  .bars b { font-weight: 500; }
+  .bars figcaption { margin-top: 4px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  @media (max-width: 599px) { .bars div { grid-template-columns: 1fr 6.5em; } .bars span { grid-column: 1 / -1; } .bars i, .bars div::after { grid-column: 1; grid-row: 2; } .bars b { grid-row: 2; } }
   footer { padding-top: 16px; padding-bottom: 48px; font-size: 14px; font-weight: 400; display: flex; flex-wrap: wrap; gap: 8px 20px; }
   @media (min-width: 900px) {
     .hero { grid-template-columns: 5fr 7fr; gap: 48px; min-height: calc(100vh - 60px); min-height: calc(100svh - 60px); padding-bottom: 60px; }
@@ -74,16 +85,17 @@
 </style>
 </head>
 <body>
-<header class="wrap top" id="top"><b>PaidModel</b><span class="mono">Own Solana validator, not devnet &middot; live until 19 Dec</span></header>
+<header class="wrap top" id="top"><b>PaidModel</b><span class="mono">Paid on our own Solana validator &middot; anchored on public devnet &middot; live until 19 Dec</span></header>
 <main>
 <section class="hero">
   <div>
     <h1>Your agent only pays for the model it was sold.</h1>
-    <p class="go"><a class="btn" href="#part-1">Start the walkthrough</a> <a class="btn quiet film-link" href="https://atiladeokegab.github.io/computeworks-dec12/film/">Watch the 3-minute film</a></p>
+    <p class="go"><a class="btn" href="#watch">Watch it run &middot; 80 s, no clicks</a> <a class="next" href="#part-1">Start the walkthrough</a> <a class="next film-link" href="https://atiladeokegab.github.io/computeworks-dec12/film/">Watch the 3-minute film</a></p>
   </div>
-  <a class="stage" href="arena.html" aria-label="Open the village replay">
-    <iframe id="live" src="arena.html" title="The village replay, playing" tabindex="-1" loading="eager"></iframe>
+  <a class="stage" id="watch" href="arena.html" aria-label="Open the village replay">
+    <iframe id="live" src="arena.html?autoplay=1" title="The village replay, playing" tabindex="-1" loading="eager"></iframe>
   </a>
+  <p id="cap" aria-hidden="true"></p>
 </section>
 <section class="wrap film" aria-label="The film">
   <a class="shot" href="https://atiladeokegab.github.io/computeworks-dec12/film/" tabindex="-1" aria-hidden="true"><img data-shot="film" alt="A frame of the demo film: the village, a real shop paid 0.01 SOL" width="640" height="360"></a>
@@ -153,6 +165,7 @@
     <p class="say">Each paid call is one transaction: shop, model owner, data owner and a memo of the signed record's sha256.</p>
     <p class="num"><b>0.008 + 0.001 + 0.001 SOL</b> to shop, model owner, data owner</p>
     <p class="tech">one atomic tx: 0.008 / 0.001 / 0.001 + Memo intentlock:v1:&lt;sha256&gt;</p>
+    <p class="tech">Anchored on public devnet: <a href="https://explorer.solana.com/tx/4QvNaM17HhfZgSiAWGpHYBat2RXcDu5CmEBbdg16h4EyxH7ghYBMRbCa4SvcXWhASY1aHmKVpUYXRwFaZFLV8Kc?cluster=devnet">run hash</a> and <a href="https://explorer.solana.com/tx/24pWRJTM4uPe3xJbtB5qBCLwYjCHUesr7jN2cixfpviQk9GKrc4JF1hKo35SGcgwJ1gqrFdVRiUH3K6xHrfcr2vC?cluster=devnet">one paid call, same 3-way split (demo payer key)</a></p>
     <p class="hand">&rarr; paid, with the record pinned on chain</p>
     <p class="go"><a class="btn" id="l-tx" href="tx.html">See every transaction</a> <a class="next" href="#part-6">Next: Verify &darr;</a></p>
   </div>
@@ -274,11 +287,23 @@
 </svg></div>
   <p class="full"><a href="architecture.html">Full diagram</a></p>
 </section>
+<section id="pays" class="wrap" aria-labelledby="hp">
+  <h2 id="hp">Who pays</h2>
+  <p class="lead">Buyers of inference can be sold a cheaper model at the full price. That is procurement fraud, and text outputs alone rarely show it.</p>
+  <figure class="bars">
+    <div><span>Official API</span><i style="width:100%"></i><b>100%</b></div>
+    <div class="short"><span>Third-party providers</span><i style="width:87.1%"></i><b>85.8–87.1%</b></div>
+    <figcaption class="mono">Kimi K2 Thinking, tool-call schema accuracy, same test &middot; <a href="https://github.com/MoonshotAI/K2-Vendor-Verifier">Moonshot K2 Vendor Verifier</a>, results of 2025-11-15</figcaption>
+  </figure>
+  <dl>
+    <div><dt class="mono">The buyer</dt><dd>Agent platforms and routers that resell inference they cannot prove, and GPU and inference marketplaces that want a listing verified against the model owner's passport.</dd></div>
+    <div><dt class="mono">The price</dt><dd>1% of verified spend, as one extra leg in the same payment transaction ($0.0005 minimum per paid call), or $499 a month per verified endpoint. For example, at 1%, a router passing $100M a year of inference through PaidModel pays $1M.</dd></div>
+    <div><dt class="mono">First, then next</dt><dd>First: inference marketplaces that sell agent-to-model calls. Next: mainnet, plus the official TDX policy. <a href="https://github.com/atiladeokegab/computeworks-dec12/blob/main/COMMERCIAL.md">The commercial case, with sources</a></dd></div>
+  </dl>
+</section>
 <section id="more" class="wrap" aria-labelledby="hm">
   <h2 id="hm">More</h2>
   <dl>
-    <div><dt class="mono">Why</dt><dd>Moonshot's <a href="https://github.com/MoonshotAI/K2-Vendor-Verifier">K2 Vendor Verifier</a> found resellers at 85.8–87.1% where the official API scored 100%.</dd></div>
-    <div><dt class="mono">Who pays</dt><dd>1% of verified spend inside the same transaction, or $499 a month per verified endpoint.</dd></div>
     <div><dt class="mono">In production</dt><dd>Mainnet SOL or USDC, the signer attested on the official verifier once it has a TDX policy, and rotating private probe pools.</dd></div>
     <div><dt class="mono">On devnet today</dt><dd>Our sealed key's <a href="https://explorer.solana.com/tx/51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr?cluster=devnet">issue_tdx_challenge</a> on the official verifier succeeded; the official consumer <a href="https://explorer.solana.com/tx/DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe?cluster=devnet">refuses it</a> until the organisers add a TDX policy. The runs on this page are on our own validator.</dd></div>
   </dl>
@@ -311,9 +336,10 @@ if (PAGES) { const o = $("other"); o.href = LIVE + "/"; o.textContent = "Live de
 // Wait for the arena's records (its REC) first: pressing Play before they load throws inside the arena.
 $("live").addEventListener("load", () => { let n = 0; const t = setInterval(() => { try {
   const w = $("live").contentWindow, b = w.document.getElementById("btn-play");
-  if (++n > 40 || !b) return clearInterval(t);
+  if (++n > 40 || !b || w.eval("typeof AUTO !== 'undefined' && AUTO")) return clearInterval(t);   // ?autoplay=1 arena starts itself
   if (w.eval("typeof REC !== 'undefined' && !!REC")) { clearInterval(t); b.click(); }
 } catch (e) { clearInterval(t); /* not same-origin: it shows the village still */ } }, 300); });
+setInterval(() => { try { $("cap").textContent = $("live").contentWindow.document.getElementById("caption").innerText.replace(/\s+/g, " "); } catch (e) {} }, 400);
 function show(run) {
   const id = document.createElement("span"); id.className = "run"; id.textContent = run.split("-").pop(); id.title = run;
   $("run-label").replaceChildren("run ", id);
