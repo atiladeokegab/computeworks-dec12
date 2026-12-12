@@ -1,44 +1,42 @@
-# PaidModel · Five-minute stage script
+# PaidModel · Five-minute stage script & Q&A
 
-Open [paidmodel.html](paidmodel.html) in tab 1, the live split-screen demo (`intentlock-ui`) in tab 2, and [web/verify.html](../web/verify.html) in tab 3. Arrow keys advance slides; [paidmodel.pdf](paidmodel.pdf) is the offline projection fallback. Bracketed cues are silent. Say "confirmed" only when a devnet transaction resolves with the expected transfer legs and memo.
+Follows `/home/atilade/hub/projects/computeworks-dec12/demo-plan.md` and matches [docs/deck/SCRIPT.md](deck/SCRIPT.md) (generated directly from [docs/deck/index.html](deck/index.html)).
 
----
+**Three windows open before walking on stage:**
+1. **Deck:** `docs/deck/index.html` (full screen `F`, press `N` for presenter notes, click / `Space` / `→` advances each drawing step)
+2. **Arena:** animated live scene (plays real recorded/live trace)
+3. **Verify page + Solana Explorer tab:** `web/verify.html`
 
-**0:00–0:20 · Slide 1 · Promise (Agentic authenticity).** Picture an autonomous agent with a wallet and a budget, shopping for open-weight AI inference per call. When the bill arrives, how does it know what actually ran? [At 0:10, look up.] **Your agent only pays for the model it was sold.** That’s PaidModel—giving an autonomous buyer proof at the one moment that matters, before the SOL leaves its wallet.
-
-**0:20–0:45 · Slide 2 · Spark (Switch to live demo tab by 0:30).** Here are three providers all advertising the exact same model—`Qwen/Qwen3-1.7B`. One serves the real weights; two quietly swap in a cheaper `Qwen3-0.6B` sibling or a 4-bit quant. Left side, no harness: the agent trusts the model label and pays all three. Right side, with PaidModel: hidden probe checks catch both swaps, refuse payment (`0 SOL`), pay only the honest provider, and stamp every decision—paid or refused—with a Solana Explorer link.
-
-**0:45–1:15 · Slide 3 · Why now.** Even the model makers are hitting this. MoonshotAI built K2-Vendor-Verifier—and published Kimi Vendor Verifier in April 2026—after seeing *"significant differences in the toolcall performance of various open-source solutions and vendors."* Resellers can return plausible answers while serving different weights. Honest GPU hosts need a way to prove delivery without asking buyers to take their word for it.
-
-**1:15–2:15 · Slide 4 · Three proofs in one payment flow.** An autonomous agent shopping for compute needs three proofs:
-1. **Model proof:** a signed Model Passport (weights digest, reference fingerprint, declared datasets and revenue shares) verified at call time by hidden behavioural probes (Model Equality Testing).
-2. **Spend proof:** IntentLock compiles the clean prompt into a frozen manifest—approved payees and a per-call SOL cap—before the agent touches untrusted data. When a call passes, **one atomic Solana transaction** settles the payment split—provider, model owner, and data owners—alongside the signed decision memo. When a call fails, only a memo-only refusal lands (`0 SOL`).
-3. **Agent proof:** an Agent Passport (`agent_id`, code hash, manifest hash, harness pubkey) rides on every chained record. Agent and harness run in separate OS processes; the agent holds zero keys.
-
-**2:15–2:35 · Slide 5 · Invoice-attacker beat (20 seconds exact).** The same IntentLock spend rule protects the wallet against prompt injection. Switch to Panel 2: a poisoned vendor invoice tells the agent to divert `0.5 SOL` to an attacker wallet. Left pays it; right blocks it with tainted-source provenance (`invoice #8`), pays only the approved `0.001 SOL` vendor invoice, and logs the agent's separate PID with zero key environment variables.
-
-**2:35–3:20 · Slide 6 · Enclave Mode A + Live Verifier.** How does an outsider trust the harness key itself? That's Solana Confidential Compute Mode A on Intel TDX: the harness generates its Ed25519 key inside the enclave, binds it into a DCAP quote (`REPORT_DATA` with key, challenge slot hash, nonce, GPU RIM, model digest), and the devnet verifier (`EKfHCT...ZZZh`) registers a 154-byte `AttestedSignerAccount` PDA. We label status honestly on every record via `att.label`: today's non-TDX demo host explicitly says *"no enclave: a software key on the host, not hardware-attested"*, while `INTENTLOCK_ENCLAVE=tdx` checks the live PDA. [Open `web/verify.html`, load a run, click Solana Explorer.] Anyone recomputes SHA-256, Ed25519, hash chain, on-chain memo, and transfer legs in the browser.
-
-**3:20–4:05 · Slide 7 · The number.** [Read Hermes's sourced run only.] PaidModel **spot-checks `[k]%` of calls**. Against a cheaper `Qwen3-0.6B` sibling and a 4-bit quant on the same hardware, it **caught `[y]` of `[n]` swaps before payment**, compared with `[naive_model]` for trusting the model field and `[naive_canary]` for a single canary, with **`[f]` of `[m]` honest false refusals** (`run_id` + commit on screen). Separately, for the IntentLock action gate, a deterministic AgentDojo Workspace replay cut hijacked attack success from **38.9% to 0.0%** at **95% clean utility** (`20261212T120650Z-replay-a05369`). [Fallback if probe run is pending: *"We have live signed, verifiable decisions and the action-gate replay; the probe catch-rate run is finishing now, and any pilot publishes both missed swaps and honest false refusals."*]
-
-**4:05–4:45 · Slide 8 · Who pays + Roadmap.** Honest GPU hosts sell a verified-inference tier that defends their invoices and splits fees atomically to provider, model owner, and data owners. Buyers start in shadow mode on one endpoint to measure latency and false refusals before gating spend. From here, two milestones extend the same architecture: **enclave-proven training**—binding training provenance into the Model Passport—and **signed writes into shared agent context**, so multi-agent memory stays auditable and untainted.
-
-**4:45–5:00 · Slide 9 · Ask.** We're asking one GPU host and one buyer to pilot verified inference in shadow mode. [Look up.] **Your agent only pays for the model it was sold.**
+**Offline desktop fallbacks:** `docs/paidmodel.pdf`, backup video (recorded 16:15Z), one signed JSONL record.
 
 ---
 
-## Judge Q&A Cheat Sheet
+## Run of show (5:00)
 
-- **Q: What if a dishonest host detects your probes and only serves real Qwen3 on probes? (Probe evasion)**
-  - **A:** Two layers: (1) probes are not a single static canary—the harness selects a hidden per-session subset drawn from the real prompt distribution and mixes them with live user traffic, so an evading router must solve a real-vs-probe classifier on every request before knowing whether to cheat; (2) we explicitly report behavioural spot-check coverage (`k%` of calls) and honest false refusals rather than claiming cryptographic proof of weights on an unattested host. Full weight proof comes from running inference itself inside a Mode A TDX enclave (Roadmap 1).
-- **Q: Why isn't enforcement inside a Solana smart contract? Isn't Solana just bolted on?**
-  - **A:** An on-chain program cannot make HTTP calls to an inference endpoint or run behavioural probes. Enforcement lives in the separate-process harness; **Solana does real settlement and audit work**: atomic single-transaction payment + multi-party revenue split (`provider` / `model_owner` / `data_owner`) + decision memo on allowed calls, memo-only signed refusals (`0 SOL`) on blocked calls, and Mode A `AttestedSignerAccount` PDA lookup when running in Intel TDX.
-- **Q: Why does `att.label` say "no enclave" on this laptop?**
-  - **A:** Honesty. Today's demo host has no TDX hardware, and registering a new TDX measurement on the devnet verifier (`EKfHCT...ZZZh`) requires the organiser's `BackendPolicy` authority. Our `intentlock/enclave.py` implements the exact `SCC-TDX-002` `REPORT_DATA` layout, fails closed under `INTENTLOCK_ENCLAVE=tdx` without a real v4 DCAP quote, and `web/verify.html` checks the live 154-byte `AttestedSignerAccount` PDA whenever a record claims `mode: "tdx"`. Meanwhile Mode B action commitments (`computeCommitment`) are published and explicitly labelled `attested: false`.
+- **0:00–0:15 · Deck 1 (`Your agent paid for Qwen.`)**
+  > AI agents now spend money on their own. Your agent just paid for Qwen. Did it get Qwen? **[click]** **Your agent only pays for the model it was sold.** Let me show you live in the Arena.
+- **0:15–1:00 · ARENA (the spark)**
+  > Narrate lightly while it plays: three stalls all selling Qwen; darts test them; the real one matches green and gets paid, coins split three ways onto Solana; the fake gets a red refused block. **[Pause 5 seconds — no talking — let the scene finish.]**
+- **1:00–1:20 · Deck 2 (`Even the model makers had to check.`)**
+  > That swap isn't hypothetical. Even the model makers hit this. **[click]** Moonshot had to build a tool to audit Kimi resellers after seeing significant differences in tool-calling performance across open-source vendors. Honest hosts need proof, too.
+- **1:20–2:20 · Deck 3 (`Three proofs before a coin moves.`)**
+  > An autonomous buyer needs three proofs before a coin moves. First, model proof: a model passport checked with hidden tests before payment; the real one turns green, the fake gets refused. **[click]** Second, spend proof: IntentLock locks who may be paid and how much from your clean task, and splits one Solana payment three ways — GPU provider, model creator, and data owners. **[click]** Third, agent proof: an agent passport rides on every signed record, and the wallet lives in a separate process the agent never touches.
+- **2:20–2:40 · ARENA attack beat (20 seconds)**
+  > A poisoned invoice tells the agent to pay an attacker. Watch the ghost hand — the shield snaps up, blocks the attacker, and the real invoice still gets paid.
+- **2:40–3:30 · Deck 4 (`Why trust our checker?`) + Verify page & Solana Explorer**
+  > Why trust our checker? It is built to run inside a sealed Intel machine where its signing key is born and never leaves. **[click]** Solana's own verifier checks the hardware quote and registers that key on-chain so anyone can verify it on Explorer. **[click]** And every receipt is honest: when it runs on a regular host without sealed hardware, the receipt says so plainly. **[Switch to Verify page + click a transaction in Solana Explorer; show attested signer or state plainly "code ready, running on host key today".]**
+- **3:30–4:10 · Deck 5 (`Measured before any coin leaves.`)**
+  > Here is what we measure before any coin leaves. First, catching swapped models — cheaper 0.6B sibling and 4-bit quant — versus trusting the model name or one canary question, alongside false alarms on the honest model. **[Read Hermes's sourced run id + counts when ready; if pending say plainly we await the finished run.]** **[click]** Second, our action gate on AgentDojo Workspace: hijacked attacks drop from 38.9% to 0.0% while 95% of clean tasks still complete (`20261212T120650Z-replay-a05369`).
+- **4:10–4:45 · Deck 6 (`Verified compute, then verified memory.`)**
+  > Who pays? Honest GPU hosts sell a verified inference tier that defends their bill; autonomous buyers pay per verified call; model and data creators get their automatic split on Solana. **[click]** Next, the same sealed-key proof extends to proving training inside a sealed enclave, and signing every write into shared agent memory.
+- **4:45–5:00 · Deck 7 (`Your agent only pays for the model it was sold.`)**
+  > We want one GPU host and one agent builder to pilot verified inference with us in shadow mode. **Your agent only pays for the model it was sold.** **[Hold end card 4 seconds.]**
 
 ---
 
-## Rehearsal & Freeze Checklist
-- **14:00Z rehearsal:** Time Spark (`<0:45`), Invoice beat (`20s`), and full 5:00 run with a stopwatch; hand an outsider `web/verify.html` + a signed JSONL record.
-- **16:00Z numbers drop:** Plug Hermes's final `summary.json` (`run_id`, `commit`, catch rate, false refusals, naive controls) into Slide 7, `README.md`, and spoken script together; re-export `docs/paidmodel.pdf`.
-- **16:15Z backup recording:** Capture live Panel 1 + Panel 2 + `web/verify.html` + Solana Explorer clip; verify frame legibility and keep PDF + video + JSONL offline.
+## Q&A Cards (plain one-liners)
+
+- **Can a provider spot your tests?** Tests are drawn like real prompts and mixed into live traffic; we publish catch rate *and* misses; full weight proof comes from serving inside a sealed enclave (roadmap).
+- **Why not put enforcement in a smart contract?** A contract can't call an HTTP model endpoint; the separate-process harness enforces, while Solana settles the 3-way split, holds the passport and signed receipts, and verifies the sealed machine.
+- **Is the enclave real?** State exactly what landed live (attested signer registered on devnet, or *"code ready and tested against Solana's devnet verifier `EKfHCT...ZZZh` with `SCC-TDX-002` `REPORT_DATA`, running on host software key today and labelled honestly on every receipt"*).
+- **Who pays?** Companies whose autonomous agents buy inference per call; GPU hosts who want to sell a "verified" price tier and defend invoices.
