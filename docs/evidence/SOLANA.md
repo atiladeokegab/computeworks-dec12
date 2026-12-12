@@ -29,6 +29,9 @@ Every decision the harness made is signed by `7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYV
 
 ```bash
 uv sync && (cd kit && npm ci)
+# from anywhere, through the demo host's read-only RPC proxy of our validator:
+INTENTLOCK_RPC=http://136.71.64.250:8080/rpc uv run intentlock-chain verify docs/evidence/20261212T135256Z-paidmodel-849fb8.jsonl --expect-signer 7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA --expect-run 20261212T135256Z-paidmodel-849fb8   # exit 0: every record signed, chained and on chain
+# on the validator's own machine:
 INTENTLOCK_RPC=http://127.0.0.1:8899 uv run intentlock-chain verify docs/evidence/20261212T135256Z-paidmodel-849fb8.jsonl --expect-signer 7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA --expect-run 20261212T135256Z-paidmodel-849fb8   # exit 0: every record signed, chained and on chain
 ```
 

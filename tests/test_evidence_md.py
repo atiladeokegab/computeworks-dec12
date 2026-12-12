@@ -18,6 +18,7 @@ def test_local_validator_log_is_labelled_and_leaves_the_devnet_slot(tmp_path):
     assert md.count("paid: provider 8,000,000 lamports") == 3 and md.count("refused, not transferred") == 7
     assert "--expect-signer 7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA --expect-run 20261212T133900Z-paidmodel-dd0a8f" in md
     assert "SnZ4rFjwPaLb7LyjqGSUSogGZJZeAMMobpheCHgnKFFZdmDSxQn5oEsGSBzmbTzyCTFx2HrujrirVjeJnApYbmV" in md
+    assert "INTENTLOCK_RPC=http://136.71.64.250:8080/rpc uv run intentlock-chain verify" in md
     page = (tmp_path / "solana.html").read_text()
     assert "<table>" in page and page.count("<tr>") == 12 and "<th>tx signature</th>" in page
     for raw in ("**", "```", "](", "\\|"):   # no markdown left as literal text

@@ -15,6 +15,7 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "evidence"
 LOCAL_RPC = "http://127.0.0.1:8899"
+PUBLIC_RPC = "http://136.71.64.250:8080/rpc"   # read-only JSON-RPC proxy of the same validator, on the demo host
 LOCAL_LABEL = ("own Solana validator (solana-test-validator 4.4.2), not devnet: devnet faucets were closed on event day; "
                "devnet run added if SOL arrives")
 DEVNET_LABEL = "Solana devnet"
@@ -62,8 +63,8 @@ def table(rows: list[dict], devnet: bool) -> list[list[str]]:
 HEAD = ["#", "tool", "decision", "reason", "tx signature", "Explorer", "transfer legs", "memo (record hash)"]
 
 
-def verify_cmd(rows: list[dict], log: Path, devnet: bool) -> str:
-    rpc = "" if devnet else f"INTENTLOCK_RPC={LOCAL_RPC} "
+def verify_cmd(rows: list[dict], log: Path, devnet: bool, rpc_url: str = LOCAL_RPC) -> str:
+    rpc = "" if devnet else f"INTENTLOCK_RPC={rpc_url} "
     return (f"{rpc}uv run intentlock-chain verify {log.as_posix()} --expect-signer {rows[0]['_rec']['signer']} "
             f"--expect-run {rows[0]['run_id']}   # exit 0: every record signed, chained and on chain")
 
@@ -83,7 +84,11 @@ def md(rows, log, dev_rows, dev_log, note: str | None = None) -> str:
     lines += ["## On-chain actions", "", "| " + " | ".join(HEAD) + " |", "|" + "---|" * len(HEAD)]
     lines += ["| " + " | ".join(c.replace("|", "\\|") if i != 5 or not c else f"[open]({c})" for i, c in enumerate(row)) + " |"
               for row in table(rows, devnet)]
-    lines += ["", "## Reproduce", "", "```bash", "uv sync && (cd kit && npm ci)", verify_cmd(rows, log, devnet), "```", ""]
+    lines += ["", "## Reproduce", "", "```bash", "uv sync && (cd kit && npm ci)"]
+    if not devnet:
+        lines += ["# from anywhere, through the demo host's read-only RPC proxy of our validator:", verify_cmd(rows, log, devnet, PUBLIC_RPC),
+                  "# on the validator's own machine:"]
+    lines += [verify_cmd(rows, log, devnet), "```", ""]
     if not devnet:
         lines += ["The transactions live on our own validator, so Explorer links open only against it "
                   f"(Explorer → custom RPC `{LOCAL_RPC}`); the verify command above is the check.", ""]
