@@ -11,13 +11,14 @@ git fetch -q "$REMOTE"
 declare -A PIN=(
   [zeus/arena]=e4e40511fa0554a8cac22341c8f81b5c31951b46
   [zeus/town3d]=4d59f3b11fbbb36f6646860779a8eaec573548d5
-  [zeus/deck]=a740fbfbb635d22c672f7d326a6d5c7b21de961d
+  [zeus/deck]=73f642214a7dfba748e991e978d87b80a098262b   # main, with deck v12 7aab42f
   [zeus/verifyjs]=99ce5d37ac80aef492aa66994dfe34d4f6aade15
   [zeus/explorer]=67caece2cfa12599707b9d5e1bfae2fafbeb7423
   [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
   [zeus/evidence]=59933e6763e583d6be82183e084b960e46187a24
-  [zeus/landing]=   # empty: the index below. Set it to the cleared zeus/landing SHA to publish its web/index.html instead.
+  [main]=73f642214a7dfba748e991e978d87b80a098262b   # web/architecture.html + .svg (the landing links them)
+  [zeus/landing]=74a0b97f317e4d59b0c676f0ff3f8b83f5e40ffa   # main, with landing c7b46c7; empty: the built-in index below
 )
 # copy <branch> <path in it> <dest dir>: export a file or directory from the branch's pinned commit without checking it out
 copy() { local r=${PIN[$1]}; git merge-base --is-ancestor "$r" "$REMOTE/main" || echo "WARNING: pin $1 ${r:0:7} is not on $REMOTE/main" >&2
@@ -41,6 +42,7 @@ grep -q 'href="index.html"' site/arena.html || echo "WARNING: arena has no link 
 grep -q '8080/arena\\">live box' site/arena.html || echo "WARNING: arena's cannot-reach message is not linked to the live box" >&2
 copy devin2/chain records site
 copy zeus/evidence docs/evidence site
+copy main web/architecture.html site; copy main web/architecture.svg site
 cp docs/paidmodel.html site/   # this branch owns it
 cp -a docs/film site/   # the demo film page and MP4 (this branch owns them)
 # evidence page: scroll its wide tables inside themselves on phones, and link back home
@@ -100,6 +102,8 @@ EOF
 # The landing page from a pinned source, rewritten for Pages; the index above stays if it is unpinned or keeps a box-only path.
 if [ -n "${PIN[zeus/landing]}" ]; then
   copy zeus/landing web/index.html site/.landing
+  git cat-file -e "${PIN[zeus/landing]}:web/img" 2>/dev/null && copy zeus/landing web/img site   # the walkthrough's pictures (img/*.png), if any
+  for js in $(grep -oE 'src="[A-Za-z0-9_-]+\.js"' site/.landing/index.html | cut -d'"' -f2 | sort -u); do copy zeus/landing "web/$js" site; done   # its scripts (walk-shots*.js: the stills as data URIs)
   printf '{"runs":[{"defence":true,"records":{"run_id":"%s","signer":"%s"}}]}\n' "$RUN" "$SIGNER" > site/.landing/run.json
   if python3 scripts/pages_landing.py site/.landing/index.html site/.landing/out.html "$RECORD" "$SIGNER" "$RUN"; then
     mv site/.landing/out.html site/index.html && mkdir -p site/api && mv site/.landing/run.json site/api/run.json
@@ -109,7 +113,9 @@ fi
 
 # Secret scan: refuse to publish keys, .env files or keypair JSON (public wallet addresses are fine).
 bad=$(find site -iname '.env*' -o -iname '*keypair*' -o -iname 'id.json' -o -iname '*.pem' -o -iname '*.key')
-pat='-----BEGIN [A-Z ]*PRIVATE KEY|\bsd_[A-Za-z0-9]{8,}|sk-ant-|\bsk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|\[ *([0-9]{1,3}, *){63}[0-9]{1,3} *\]|(secret_?key|private_?key)["'\'']? *[:=] *["'\''[]'   # a key name followed by a literal value, not tweetnacl's {secretKey:n}
-hits=$(grep -rniEo --exclude='*.mp4' -e "$pat" site | grep -vE ':\[106, *9, *230, *103, *243, *188, *201, *8,'; rc=${PIPESTATUS[0]}; [ $rc -le 1 ] || echo "grep error $rc")   # 106,9,230,103,... is the public SHA-512 IV in verify.html's inlined tweetnacl
+pat='-----BEGIN [A-Z ]*PRIVATE KEY|\bsd_[A-Za-z0-9]{8,}|sk-ant-|\bsk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|\[ *([0-9]{1,3}, *){63}[0-9]{1,3} *\]'   # tokens: case-sensitive, so base64 images (walk-shots.js) do not match AKIA
+names='(secret_?key|private_?key)["'\'']? *[:=] *["'\''[]'   # a key name followed by a literal value, not tweetnacl's {secretKey:n}
+raw=$(grep -rnEo --exclude='*.mp4' -e "$pat" site; r1=$?; grep -rniEo --exclude='*.mp4' -e "$names" site; r2=$?; { [ $r1 -le 1 ] && [ $r2 -le 1 ]; } || echo "grep error $r1 $r2")
+hits=$(grep -vE ':\[106, *9, *230, *103, *243, *188, *201, *8,' <<<"$raw" || true)   # 106,9,230,103,... is the public SHA-512 IV in verify.html's inlined tweetnacl
 if [ -n "$bad$hits" ]; then echo "SECRET SCAN FAILED:" >&2; echo "$bad" >&2; echo "$hits" >&2; exit 2; fi
 echo "secret scan clean"; cat site/SOURCES.txt
