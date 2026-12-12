@@ -74,7 +74,7 @@ function makeChar(o = {}) {
   if (o.hat === 'cone') add(inner, new THREE.ConeGeometry(0.42, 0.34, 10), o.hatColor || 0xd9a441, 0, 2.08, 0);
   const limb = (x, y, len, c) => { const p = new THREE.Group(); p.position.set(x, y, 0); box(p, 0.16, len, 0.16, c, 0, -len / 2, 0); inner.add(p); return p; };
   g.userData = { inner, legs: [limb(-0.15, 0.62, 0.62, 0x3a3a4a), limb(0.15, 0.62, 0.62, 0x3a3a4a)], arms: [limb(-0.44, 1.3, 0.55, body), limb(0.44, 1.3, 0.55, body)], phase: chars.length * 1.7, path: [], speed: o.speed || 3, loop: null, li: 0, onArrive: null };
-  g.scale.setScalar(o.s || 1); chars.push(g); return g;
+  g.scale.setScalar((o.s || 1) * 1.45); chars.push(g); return g;
 }
 function stepChar(ch, dt) {
   const u = ch.userData; let walking = false;
@@ -109,8 +109,8 @@ provs.forEach((p, i) => {
   box(g, 2, 0.9, 0.7, 0x9c6b43, 1.9, 0.65, 1.3); cyl(g, 0.42, 0.32, 0.45, 0x444b57, 1.9, 1.33, 1.3);
   const orb = ball(g, 1, new THREE.MeshBasicMaterial({ color: 0xffd76a }), 1.9, 1.8, 1.3); orb.scale.setScalar(0.01);
   const scan = box(g, 0.1, SH - 0.3, SD - 0.6, new THREE.MeshBasicMaterial({ color: 0x38c8ff, transparent: true, opacity: 0.4 }), 0, SH / 2 + 0.2, 0); scan.visible = false; scan.userData.noShadow = true;
-  const keeper = makeChar({ body: col, hat: 'cap' }); keeper.position.set(1.9, 0.2, 0.3); g.add(keeper);
-  const workers = [0, 1].map(k => { const w = makeChar({ body: 0x8892a6, hat: 'cone', hatColor: 0xf2b134, s: 0.8, speed: 1.6 }); w.position.set(-2.4 + k, 0.2, 0.2 + k * 1.2); w.userData.loop = [[-2.5, 0.2 + k * 1.2], [0.6, 0.2 + k * 1.2]]; w.userData.li = k; g.add(w); return w; });
+  const keeper = makeChar({ body: col, hat: 'cap', s: 0.8 }); keeper.position.set(1.9, 0.2, 0.3); g.add(keeper);
+  const workers = [0, 1].map(k => { const w = makeChar({ body: 0x8892a6, hat: 'cone', hatColor: 0xf2b134, s: 0.62, speed: 1.6 }); w.position.set(-2.4 + k, 0.2, 0.2 + k * 1.2); w.userData.loop = [[-2.5, 0.2 + k * 1.2], [0.6, 0.2 + k * 1.2]]; w.userData.li = k; g.add(w); return w; });
   const light = new THREE.PointLight(0xffe2a8, 0, 14); light.position.set(0, 3.2, 0.6); g.add(light);
   shops[p.name] = { g, front, open: 0, openT: 0, cooking: false, cook: 0, dark: false, leds, orb, scan, scanT: -1, keeper, workers, light, stamp: makeStamp(x, SH + 5.2, -10), x, p, calls: 0 };
 });
@@ -127,12 +127,12 @@ const dOwner = makeChar({ body: 0xc86aa0, skin: 0xc68e5e }); dOwner.position.set
 // docs board, guard, the stranger from the poisoned doc, townsfolk
 const board = new THREE.Group(); board.position.set(-5, 0, 13.4); scene.add(board); for (const s of [-1, 1]) cyl(board, 0.1, 0.1, 2.4, 0x8a5a3a, s * 1.2, 1.2, 0, 6);
 sign(board, ['DOCS'], 2.6, 1.5, 0, 1.75, -0.08).rotation.y = Math.PI; const note = box(board, 0.45, 0.5, 0.05, 0xff6b5e, -1, 1.25, -0.14);
-const guard = makeChar({ body: 0x5b6c8f, hat: 'helmet', s: 1.15 }); guard.position.set(1.7, 0, 13.6); scene.add(guard);
-const stranger = makeChar({ body: 0x7b3fa0, hat: 'top', s: 1.05 }); stranger.position.set(0.3, 0, 21); stranger.rotation.y = Math.PI; scene.add(stranger);
+const guard = makeChar({ body: 0x5b6c8f, hat: 'helmet', s: 1 }); guard.position.set(1.7, 0, 13.6); scene.add(guard);
+const stranger = makeChar({ body: 0x7b3fa0, hat: 'top', s: 1 }); stranger.position.set(0.3, 0, 21); stranger.rotation.y = Math.PI; scene.add(stranger);
 const gateStamp = makeStamp(0, 7, 15.4);
 [[0x5aa0c8, [[-9, 1], [-9, 8], [-3, 9]]], [0xd98c5f, [[8, 9], [8, 0], [3, -2]]], [0x7fb069, [[-14, -4.6], [14, -4.4]]], [0xc9b037, [[11, 4], [5, 8], [10, 10]]], [0xb56576, [[-6, 6], [5, 5.5]]]]
   .forEach(([c, loop], i) => { const f = makeChar({ body: c, s: 0.85, speed: 1.3 + i * 0.15, skin: i % 2 ? 0xc68e5e : 0xf2c9a0, hat: i % 3 ? null : 'cone' }); f.position.set(loop[0][0], 0, loop[0][1]); f.userData.loop = loop; scene.add(f); });
-const agent = makeChar({ body: 0x2f6fe0, robot: true, s: 1.3, speed: 6.5 }); agent.position.set(0, 0, 9.5); agent.rotation.y = Math.PI; scene.add(agent);
+const agent = makeChar({ body: 0x2f6fe0, robot: true, s: 1.1, speed: 6.5 }); agent.position.set(0, 0, 9.5); agent.rotation.y = Math.PI; scene.add(agent);
 scene.traverse(o => { if (o.isMesh && !o.userData.noShadow && !(o.material && o.material.isMeshBasicMaterial)) { o.castShadow = o !== ground && o !== plaza; o.receiveShadow = true; } });
 
 // ---------- overlay: speech bubbles and coin labels (HTML, so text stays sharp) ----------
@@ -213,10 +213,10 @@ function act(b) {
   at(0.5, 'k', () => { if (st.f.first && c.passport) say(sh.keeper, c.passport.model_id + ', coming up', 2.2); });
   at(cook, 'p', () => { sh.cooking = false; if (v && !spotOnly) { sh.scanT = 0; say(agent, 'hidden probe: ' + v.queries + ' queries', 1.6, 'sys'); } });
   at(T, 'v', () => { receipt(b);
-    if (b.kind === 'paid') { stamp(sh.stamp, 'VERIFIED', '#1d7a3c'); setCam(...MID); const tx = c.payment.tx || (b.rec.solana && b.rec.solana.tx);
+    if (b.kind === 'paid') { stamp(sh.stamp, 'VERIFIED', '#1d7a3c'); if (st.f.first) setCam([(BANK.x + sh.x) / 2, 15, 19], [(BANK.x + sh.x) / 2 + 2, 3, -2]); else setCam(...MID); const tx = c.payment.tx || (b.rec.solana && b.rec.solana.tx);
       cap('Verified, so one Solana transaction pays the shop, the model owner and the data owner.'); say(banker, 'signed in TDX · tx ' + short(tx), 3.6, 'sys');
       c.payment.legs.forEach((l, k) => { const to = l.role === 'provider' ? new THREE.Vector3(sh.x, 2.2, -8) : l.role === 'model_owner' ? MODEL : DATA;
-        flyCoins(BANK, to, Math.max(1, Math.round(l.lamports / 1e6)), k * 0.25, () => tag('flt', '+' + SOL(l.lamports) + ' SOL', to.clone(), 2.2, 2.6, 0.7)); });
+        flyCoins(BANK, to, Math.max(1, Math.round(l.lamports / 1e6)), k * (st.f.first ? 0.9 : 0.25), () => tag('flt', '+' + SOL(l.lamports) + ' SOL', to.clone(), 2.2, 2.6, 0.7)); });
     } else if (b.kind === 'refused') { stamp(sh.stamp, 'REFUSED', '#b3261e'); cap('The probe says the model was swapped. Refused: 0 SOL. The keeper is shown out past the guard.');
       if (!sh.keeperOut) say(sh.keeper, 'verdict ' + v.verdict + ', p=' + Number(v.p_value).toPrecision(2), 3, 'bad'); tag('flt', '0 SOL', new THREE.Vector3(sh.x, 0.4, -5.6), 2.2, 2.4, 0.5); st.f.kick = 1;
     } else { stamp(sh.stamp, 'CAUGHT', '#b3261e'); const sc = c.spot_check;
@@ -224,12 +224,27 @@ function act(b) {
       if (!sh.keeperOut) say(sh.keeper, sc ? sc.matched_prefix + ' of ' + sc.ref_tokens + ' tokens matched' : c.reason, 3.2, 'bad'); else tag('flt', '0 SOL', new THREE.Vector3(sh.x, 0.4, -5.6), 2.2, 2.4, 0.5); st.f.kick = 1; }
   });
   at(T + 1.4, 'x', () => { if (st.f.kick) { kickOut(sh); setCam(...MID); } });
-  at(T + (b.kind === 'paid' ? 3.6 : st.f.first || !sh.keeperOut ? 4.2 : 2.2), 'z', endBeat);
+  if (b.kind === 'paid' && st.f.first) { at(T + 1.7, 'o', () => setCam([9, 13, 21], [15, 2, 3])); at(T + 4, 'm', () => setCam(...MID)); }   // then the owners' share, then back out
+  at(T + (b.kind === 'paid' ? (st.f.first ? 5.4 : 3.6) : st.f.first || !sh.keeperOut ? 4.2 : 2.2), 'z', endBeat);
+}
+// Opening beat: the same agent with the harness off (the trace's defence:false run). A dry run: nothing was sent.
+const OFFT = 'traces/paidmodel-live-20261212T135256Z-paidmodel-849fb8-src-devin2-chain-b136a56.json';
+let OFF = R.off; if (!OFF && !Q.get('nointro')) try { OFF = V.parseTrace(await (await fetch(OFFT)).json()).off; } catch (e) { OFF = null; }
+const offPaid = Q.get('nointro') ? [] : (OFF || []).filter(b => b.c.payment && b.c.decision === 'allowed');
+function intro() {
+  at(0, 'a', () => { setCam(...OVER); cap('Without PaidModel (dry run, no SOL sent): the same agent pays whoever asks, fakes and a stranger included.');
+    const by = {}; let d = 0, tot = 0; offPaid.forEach(b => { const o = by[b.provider] = by[b.provider] || { lam: 0 }; o.lam += b.c.payment.lamports; });
+    for (const k in by) { const sh = shops[k], to = sh ? new THREE.Vector3(sh.x, 2.2, -7) : new THREE.Vector3(stranger.position.x, 1.5, stranger.position.z); tot += by[k].lam;
+      flyCoins(BANK, to, Math.max(1, Math.round(by[k].lam / 1e7)), 0.8 + d++ * 0.6, () => tag('flt', '+' + SOL(by[k].lam) + ' SOL' + (sh ? '' : ' to ' + k), to.clone(), 2.4, 4, 0.3)); }
+    $('card').className = 'bad'; $('ct').textContent = 'without PaidModel · dry run'; $('ch').textContent = 'Would pay ' + SOL(tot) + ' SOL'; $('cs').textContent = offPaid.length + ' payments, nobody checked'; $('cw').textContent = 'dry run, no SOL sent'; });
+  at(7.5, 'r', () => { cap('Now the same agent with PaidModel on. This run is real and signed.'); $('card').className = ''; $('ct').textContent = 'receipt'; $('ch').textContent = 'No call yet'; $('cs').textContent = ''; $('cw').textContent = ''; });
+  at(9.5, 'z', endBeat);
 }
 let clock = 0;
 function tick(dt) {
   const s = st.paused ? 0 : dt; clock += s;
-  if (!st.paused && st.pending && !st.done) startBeat(st.i + 1);
+  if (!st.paused && st.pending && !st.done) { if (offPaid.length && !st.introDone) { st.introDone = true; st.pending = false; st.phase = 'intro'; st.t = 0; st.f = {}; } else startBeat(st.i + 1); }
+  if (st.phase === 'intro') { st.t += s; intro(); }
   if (st.phase === 'act') { st.t += s; act(R.beats[st.i]); }
   for (const ch of chars) stepChar(ch, s);
   for (const k in shops) { const sh = shops[k]; sh.open += (sh.openT - sh.open) * Math.min(1, s * 4); sh.front.scale.y = Math.max(0.04, 1 - sh.open); sh.light.intensity = sh.dark ? 0 : sh.open * 28;
@@ -248,11 +263,11 @@ function step() { if (st.done) return; st.step = true; setPaused(false); }
 $('play').onclick = toggle; $('step').onclick = step;
 addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && e.key === ' ') return; if (e.key === 'p' || e.key === 'P' || e.key === ' ') { e.preventDefault(); toggle(); } else if (e.key === 'ArrowRight') { e.preventDefault(); step(); } });
 // ?beat=N&t=S jumps straight to a moment (N is the beat index, or "end"): how the screenshots are taken, and a quick way to rehearse.
-if (Q.get('beat') != null) { const want = Q.get('beat') === 'end' ? Infinity : +Q.get('beat'), tt = +(Q.get('t') || 0); setPaused(false); let n = 0;
-  while (n++ < 60000 && !st.done && !(st.i === want && st.phase === 'act' && st.t >= tt)) tick(0.04);
-  setPaused(true); for (let j = 0; j < 80; j++) tick(0.05); }
+if (Q.get('beat') != null) { const want = Q.get('beat') === 'end' ? Infinity : Q.get('beat') === 'intro' ? -1 : +Q.get('beat'), tt = +(Q.get('t') || 0); setPaused(false); let n = 0;
+  while (n++ < 60000 && !st.done && !(st.i === want && st.phase === (want < 0 ? 'intro' : 'act') && st.t >= tt)) tick(0.04);
+  document.documentElement.dataset.storySeconds = Math.round(clock); setPaused(true); for (let j = 0; j < 80; j++) tick(0.05); }
 else if (Q.get('autoplay')) setPaused(false);
 let last = performance.now(), fN = 0, fT = 0;
 function frame(now) { const dt = Math.min(0.1, (now - last) / 1000); last = now; tick(dt); renderer.render(scene, camera);
-  fN++; fT += dt; if (fT >= 1) { window.__fps = Math.round(fN / fT); if (Q.get('fps')) $('fps').textContent = window.__fps + ' fps'; fN = 0; fT = 0; } requestAnimationFrame(frame); }
+  fN++; fT += dt; if (fT >= 1) { window.__fps = Math.round(fN / fT); if (Q.get('fps')) $('fps').textContent = window.__fps + ' fps · ' + Math.round(clock) + ' s of story'; fN = 0; fT = 0; } requestAnimationFrame(frame); }
 window.__town = { st, R }; requestAnimationFrame(frame);
