@@ -11,11 +11,11 @@ git fetch -q "$REMOTE"
 declare -A PIN=(
   [zeus/arena]=38b229291c184a48e10bb982265f8b00c81d41a3
   [hephaestus/docs]=c53e17441ffd8ef78b64c1b513e6280977642c09
-  [zeus/verifyjs]=af3122853db07e0895ff115fabee9a075795c05f
+  [zeus/verifyjs]=71381afe2d5b942380bea2918fd7a2b0b0240816
   [zeus/explorer]=994aa6e976fbc32799f315c0952b696d2134b676
-  [zeus/attestview]=5356e01ddced9e40ea1c3c618bfcd0f51c62a999
+  [zeus/attestview]=37582288039eb971d9aef77f3368ae4aa7c3607e
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
-  [zeus/evidence]=f0672fd0baa3679e94a14bf0e9f9d96621a8079f
+  [zeus/evidence]=ae3d93a3cbf8ee18c104a1f76269a88d78119497
 )
 # copy <branch> <path in it> <dest dir>: export a file or directory from the branch's pinned commit without checking it out
 copy() { local r=${PIN[$1]}; git merge-base --is-ancestor "$r" "$REMOTE/main" || echo "WARNING: pin $1 ${r:0:7} is not on $REMOTE/main" >&2
