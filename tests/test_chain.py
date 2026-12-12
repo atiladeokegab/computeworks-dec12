@@ -215,3 +215,21 @@ def test_a_rate_limited_rpc_is_retried_then_fails_cleanly(monkeypatch, tmp_path,
             chain.rpc("getSlot", [], url=url)
     finally:
         srv.shutdown()
+
+
+def test_verify_reads_a_public_records_url_and_checks_against_the_given_rpc(tmp_path, monkeypatch, capsys):
+    import threading
+    from http.server import HTTPServer, SimpleHTTPRequestHandler
+    kp, led, _, recs = ledger_run(tmp_path)
+    handler = lambda *a, **k: SimpleHTTPRequestHandler(*a, directory=str(tmp_path), **k)
+    srv = HTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    seen = []
+    monkeypatch.setattr(chain, "rpc", lambda m, p, url=None: seen.append(url) or None)
+    try:
+        code = chain.main(["verify", f"http://127.0.0.1:{srv.server_port}/r.jsonl", "--rpc", "http://rpc.example:8080/rpc",
+                           "--expect-signer", str(kp.pubkey()), "--expect-run", "run-1"])
+    finally:
+        srv.shutdown()
+    out = capsys.readouterr().out
+    assert code == 1 and "PASS  #1 allowed read_email signature" in out and "checked against http://rpc.example:8080/rpc" in out
