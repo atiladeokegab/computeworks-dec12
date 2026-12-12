@@ -44,9 +44,9 @@ Model makers themselves have had to audit resellers. MoonshotAI built [K2-Vendor
 
 - **Separate-process isolation:** `intentlock/paidmodel.py` and `intentlock/invoices.py` spawn the agent with a bare environment (`0` key/secret env vars); only the harness holds the signing/wallet key.
 - **Solana doing real work:** Allowed calls build the SOL transfer (and split legs) plus the signed decision memo into the **same Solana transaction** (today on our own validator, not devnet; see the label above) via [ComputeWorks_SolanaKit](PROVENANCE.md) (MIT / Apache-2.0). Blocked calls move `0 SOL` and anchor a memo-only refusal. Enforcement happens in the harness; Solana settles value and preserves immutable receipts.
-- **Confidential Compute Mode A (`intentlock/enclave.py`):** Every record names the Solana devnet verifier (`EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh`) and the signing key's 154-byte `AttestedSignerAccount` PDA (`["attested_signer_v2", pubkey]`).
+- **Confidential Compute Mode A (`intentlock/enclave.py`):** Every record names the confidential-compute verifier program (`JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi` in the evidence run, deployed on our own Solana validator, not devnet) and the signing key's 154-byte `AttestedSignerAccount` PDA (`["attested_signer_v2", pubkey]`).
   - On a non-TDX host (`INTENTLOCK_ENCLAVE` unset), every record states honestly via `att.label`: `"no enclave: a software key on the host, not hardware-attested"`.
-  - Under `INTENTLOCK_ENCLAVE=tdx`, the harness binds its key, challenge slot hash/nonce, GPU RIM, and model digest into a v4 Intel TDX DCAP quote (`SCC-TDX-002` `REPORT_DATA`) and fails closed if no quote source exists; `intentlock-chain verify` and `web/verify.html` verify the live PDA on devnet. Submitting a quote into `BackendPolicy` requires organiser authority.
+  - Under `INTENTLOCK_ENCLAVE=tdx`, the harness binds its key, challenge slot hash/nonce, GPU RIM, and model digest into a v4 Intel TDX DCAP quote (`SCC-TDX-002` `REPORT_DATA`) and fails closed if no quote source exists; `intentlock-chain verify` and `web/verify.html` check the live PDA on the chain they read (today our own Solana validator, not devnet). Submitting a quote into `BackendPolicy` requires organiser authority.
   - Mode B compiled-action commitments (`computeCommitment`) are recorded and labelled `attested: false` (per the sponsor kit README, devnet Mode B attestation is not live today).
 
 ## Run it locally
@@ -65,14 +65,14 @@ uv sync --locked && (cd kit && npm ci --no-audit --no-fund)
 uv run intentlock demo --scenario invoice --sign
 ```
 
-Exit codes: `0` the gate held and the payment confirmed on devnet (needs `--live` and a funded wallet), `3` the gate held in a dry run (nothing submitted), `1` the story failed.
+Exit codes: `0` the gate held and the payment confirmed on chain (needs `--live`, a funded wallet and an RPC; ours is our own Solana validator, not devnet), `3` the gate held in a dry run (nothing submitted), `1` the story failed.
 
 More:
 
 ```sh
-uv run pytest -q                                                   # offline tests (ModelProof and devnet mocked)
+uv run pytest -q                                                   # offline tests (ModelProof and the chain mocked)
 uv run intentlock demo --scenario email --defence both             # poisoned inbox, without and with the gate (exit 0)
-uv run intentlock-chain verify --expect-run <run_id> records/<run_id>.jsonl   # re-check a signed, devnet-posted log: exit 0 only when every record is on chain (or open web/verify.html)
+uv run intentlock-chain verify --expect-run <run_id> records/<run_id>.jsonl   # re-check a signed, on-chain log (INTENTLOCK_RPC picks the validator): exit 0 only when every record is on chain (or open web/verify.html)
 uv run intentlock-ui                                               # split-screen demo UI on http://127.0.0.1:8765/
 
 # PaidModel: three providers all claim Qwen/Qwen3-1.7B; the harness pays only the one ModelProof verifies.
@@ -82,7 +82,7 @@ uv run intentlock-ui                                               # split-scree
 uv run intentlock demo --scenario paidmodel --sign
 ```
 
-The harness makes its own devnet key on first run (`INTENTLOCK_KEY`, default `~/.config/hub/modelproof-devnet.json`); set `INTENTLOCK_KEY` to keep it elsewhere. `modelproof/` is ModelProof, the verifier, as its own uv project (its history is kept; set `MODELPROOF_DIR` to use another checkout).
+The harness makes its own key on first run (`INTENTLOCK_KEY`, default `~/.config/hub/modelproof-devnet.json`); set `INTENTLOCK_KEY` to keep it elsewhere. `modelproof/` is ModelProof, the verifier, as its own uv project (its history is kept; set `MODELPROOF_DIR` to use another checkout).
 
 ## Results and limits
 
@@ -96,4 +96,4 @@ The harness makes its own devnet key on first run (`INTENTLOCK_KEY`, default `~/
 1. **Enclave-proven training:** Bind confidential enclave training provenance (`model_digest` + dataset hashes) directly into Mode A TDX `REPORT_DATA` and the Model Passport, replacing self-declared training metadata.
 2. **Signed writes into shared agent context:** Stamp every write into multi-agent shared memory with an Agent Passport, IntentLock taint provenance, and harness signature so downstream agents verify what wrote their context.
 
-**Pilot request.** We are looking for one GPU host and one inference buyer to pilot verified inference in shadow mode on a single endpoint and reconcile receipts on Solana devnet.
+**Pilot request.** We are looking for one GPU host and one inference buyer to pilot verified inference in shadow mode on a single endpoint and reconcile receipts on Solana.
