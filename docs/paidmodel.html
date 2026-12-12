@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PaidModel · ComputeWorks</title>
+<style>
+:root { --ink:#101a31; --soft:#44536b; --blue:#2149c8; --sky:#dfebff; --line:#bfccdc; --good:#15553b; --bad:#942e39; }
+* { box-sizing:border-box }
+body { margin:0; background:#080e19; color:var(--ink); font-family:Inter,"Segoe UI",Arial,sans-serif }
+main { min-height:100vh; display:grid; place-items:center }
+.slide { width:min(100vw,177.7778vh); aspect-ratio:16/9; display:none; position:relative; container-type:inline-size; overflow:hidden; background:#f5f7fa }
+.slide.active,.slide:target { display:block }
+body.js .slide:not(.active) { display:none }
+.frame { position:absolute; inset:0; padding:4% 6%; display:flex; flex-direction:column }
+header { display:flex; align-items:center; justify-content:space-between; gap:1em; font-size:1.3cqw; font-weight:650; color:var(--soft) }
+.brand { color:inherit; display:inline-flex; gap:.45em; align-items:center }
+.brand:before { content:""; width:.8em; height:.8em; border:.25em solid currentColor; border-right-style:double; transform:skewY(-12deg) }
+h1,h2,p,blockquote { margin:0 }
+h1 { font-size:7.8cqw; letter-spacing:-.069em; line-height:.97; font-weight:670 }
+h2 { margin:.52em 0 .42em; font-size:4.8cqw; line-height:1.03; letter-spacing:-.058em; font-weight:650 }
+.lead { font-size:2.23cqw; line-height:1.34; color:var(--soft); max-width:85% }
+.small { font-size:1.46cqw; line-height:1.4; color:var(--soft) }
+footer { margin-top:auto; border-top:1px solid var(--line); padding-top:1.1%; font-size:1.15cqw; color:var(--soft); display:flex; justify-content:space-between; gap:1em }
+a { color:inherit; text-underline-offset:.18em }
+.cover { background:#112452; color:white }
+.cover header,.cover footer,.cover .small { color:#bbd1ff; --line:#4e6593 }
+.cover .body { margin:auto 0 }
+.cover .body p { font-size:2.2cqw; line-height:1.35; color:#bbd1ff }
+.cover h1 { max-width:92%; margin:.15em 0 .38em }
+.compare { border-collapse:collapse; width:100%; margin:1.2% 0 1.5%; text-align:left; font-size:2cqw; border-block:2px solid var(--ink) }
+.compare th,.compare td { padding:1.5% 1.2%; border-bottom:1px solid var(--line); line-height:1.15 }
+.compare thead th { font-size:1.4cqw; color:var(--soft); font-weight:600 }
+.good { color:var(--good) } .bad { color:var(--bad) }
+.quote { font-size:4cqw; line-height:1.16; letter-spacing:-.045em; border-left:.48cqw solid var(--blue); padding-left:3%; max-width:93%; margin:2% 0 }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:4%; margin:2% 0 }
+.grid>div,.evidence { border-top:.28cqw solid var(--blue); padding-top:1.6% }
+.grid h3 { font-size:2.6cqw; letter-spacing:-.04em; margin:0 0 .35em }
+.grid p { font-size:1.8cqw; line-height:1.4; color:var(--soft) }
+.evidence { font-size:1.7cqw; line-height:1.4 }
+.mono { font:500 1.64cqw/1.45 "Courier New",monospace; font-variant-numeric:tabular-nums }
+.strong { color:var(--blue) }
+.results { background:#e6efff }
+.results .number { font-size:4.1cqw; line-height:1.08; letter-spacing:-.05em; margin:2% 0; max-width:90% }
+.rail { display:grid; grid-template-columns:1fr 1.95fr 1.55fr; gap:2%; padding:1.2% .3%; border-bottom:1px solid var(--line); align-items:center; font-size:1.74cqw }
+.rail b { font-weight:640 }
+.controls { position:fixed; bottom:1vh; left:50%; transform:translateX(-50%); display:flex; gap:.6em; align-items:center; padding:.28em .65em; border-radius:1em; background:#101a31; color:white; font:13px system-ui,sans-serif; opacity:.06 }
+.controls:focus-within,.controls:hover { opacity:1 }
+button { cursor:pointer; font:inherit; color:white; border:0; border-radius:4px; background:transparent; padding:.25em .6em }
+@media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto } }
+@page { size:13.333333in 7.5in; margin:0 }
+@media print {
+ html,body,main { margin:0; padding:0; display:block; background:white; min-height:0 }
+ body .slide,body.js .slide:not(.active) { display:block; width:13.333333in; height:7.5in; break-after:page; -webkit-print-color-adjust:exact; print-color-adjust:exact }
+ .slide:last-child { break-after:auto } .controls { display:none }
+}
+</style>
+</head>
+<body><main>
+<section id="promise" class="slide cover active" aria-label="Opening promise"><div class="frame">
+<header><span class="brand">PaidModel</span><span>ComputeWorks · Verifiable AI Agents</span></header>
+<div class="body"><p>Inference, paid per call.</p><h1>Your agent only pays for the model it was sold.</h1><p>A model spot-check with a payment decision attached.</p></div>
+<footer><span>Solana devnet</span><span>GPU host × inference buyer</span></footer></div></section>
+
+<section id="prototype" class="slide" aria-label="Quality of prototype"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Quality of prototype</span></header>
+<h2>Same label. Two payment decisions.</h2>
+<p class="lead">Both providers advertise Qwen3. One serves the reference model. The other serves a cheaper sibling.</p>
+<table class="compare"><thead><tr><th>Decision on a sampled call</th><th>Reference provider</th><th>Substituted provider</th></tr></thead>
+<tbody><tr><th>Trust the API label</th><td>Authorise</td><td>Authorise</td></tr><tr><th>Check before paying</th><td class="good">Match → authorise</td><td class="bad">Mismatch → withhold</td></tr></tbody></table>
+<p class="small">Policy walkthrough. The signed invoice demo already contains one refused and one authorised payment request. Model settlement awaits a confirmed run.</p>
+<footer><span>Stage comparison · expected outcomes</span></footer></div></section>
+
+<section id="importance" class="slide" aria-label="Real-world importance"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Real-world importance</span></header>
+<h2>The model maker had to check.</h2>
+<blockquote class="quote">“significant differences in the toolcall performance of various open-source solutions and vendors”</blockquote>
+<p class="lead">MoonshotAI published K2 Vendor Verifier. Buyers and honest hosts have the same question when an invoice arrives.</p>
+<footer><a href="https://github.com/MoonshotAI/K2-Vendor-Verifier">Source · MoonshotAI, K2 Vendor Verifier</a></footer></div></section>
+
+<section id="originality" class="slide" aria-label="Originality"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Originality</span></header>
+<h2>The check has a consequence.</h2>
+<p class="lead">The agent requests inference. A separate harness holds the wallet and decides whether to release the fee.</p>
+<div class="grid"><div><h3 class="good">Authorise</h3><p>Approved payee and amount. If sampled, the response passes. Submit the transfer and decision memo together.</p></div><div><h3 class="bad">Withhold</h3><p>A failed check or an unapproved payee stops the transfer. A signed refusal can be posted in a memo-only transaction.</p></div></div>
+<p class="evidence">Invoice example · A new payee appears in the document. The harness refuses it and authorises the approved invoice.</p>
+<footer><span>Enforcement in the harness · settlement and evidence on Solana</span></footer></div></section>
+
+<section id="depth" class="slide" aria-label="Technical and research depth"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Technical and research depth</span></header>
+<h2>Hand the receipt to the buyer.</h2>
+<div class="rail"><b>Local signature</b><span>Recompute the digest</span><span>Verify the signer</span></div>
+<div class="rail"><b>Decision chain</b><span>Match the previous digest</span><span>Check the policy hash</span></div>
+<div class="rail"><b>Devnet transfer</b><span>Inspect recipient and amount</span><span>Match the memo</span></div>
+<p class="evidence" style="margin-top:2%"><b>Available now</b> · Three signed invoice decisions. The bundled record has no transaction ID. Hardware attestation is unavailable.</p>
+<footer><a href="evidence/invoice-decisions.jsonl">Evidence · 20261212T122916Z-invoice-a32223</a></footer></div></section>
+
+<section id="result" class="slide results" aria-label="Benchmark evidence"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Model substitution benchmark</span></header>
+<h2>Count misses and false refusals.</h2>
+<p class="number">Spot-checks <b>[k]%</b> of calls.<br>Caught <b>[y] of [n]</b> swaps before payment.</p>
+<table class="compare"><thead><tr><th>Same hardware and call set</th><th>Label-only control</th><th>PaidModel</th></tr></thead>
+<tbody><tr><th>Swaps caught / all swaps</th><td>[baseline count]</td><td>[y] / [n]</td></tr><tr><th>Honest calls refused / all honest</th><td>[baseline count]</td><td>[f] / [m]</td></tr></tbody></table>
+<footer><span>Rehearsal slots · awaiting measured run, model IDs and commit</span><span>Behavioural spot-check</span></footer></div></section>
+
+<section id="commercial" class="slide" aria-label="Commercial or deployment potential"><div class="frame">
+<header><span class="brand">PaidModel</span><span>Commercial or deployment potential</span></header>
+<h2>Start with one host and one buyer.</h2>
+<div class="grid"><div><h3>The GPU host</h3><p>Offers a verified inference tier. Uses receipts to reconcile what was delivered and resolve billing questions.</p></div><div><h3>The buyer</h3><p>Sets the model, checking budget and spending cap. Pays per authorised call and can audit a refusal.</p></div></div>
+<p class="evidence"><b>Pilot acceptance</b> · Run beside one endpoint in shadow mode. Measure missed swaps, honest refusals and added latency. Reconcile the devnet receipts together.</p>
+<footer><span>Proposed pilot · no production revenue claim</span></footer></div></section>
+
+<section id="ask" class="slide cover" aria-label="Pilot invitation"><div class="frame">
+<header><span class="brand">PaidModel</span><span>GPU host pilot</span></header>
+<div class="body"><p>Pilot verified inference with one buyer.</p><h1>Your agent only pays for the model it was sold.</h1></div>
+<footer><span>One endpoint · one agreed model · one settlement policy</span><a href="../README.md">PaidModel</a></footer></div></section>
+</main>
+<nav aria-label="Slide navigation" class="controls"><button aria-label="Previous slide" id="prev">←</button><span id="position" aria-live="polite"></span><button aria-label="Next slide" id="next">→</button></nav>
+<script>
+const slides = Array.from(document.querySelectorAll('.slide'));
+document.body.classList.add('js');
+let index = 0;
+function show(n) {
+  index = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((slide, i) => slide.classList.toggle('active', i === index));
+  document.getElementById('position').textContent = (index + 1) + ' / ' + slides.length;
+  history.replaceState(null, '', '#' + slides[index].id);
+}
+function fromHash() { show(Math.max(0, slides.findIndex(slide => '#' + slide.id === location.hash))); }
+window.addEventListener('hashchange', fromHash);
+document.getElementById('prev').onclick = () => show(index - 1);
+document.getElementById('next').onclick = () => show(index + 1);
+document.addEventListener('keydown', e => {
+  if (['ArrowRight','PageDown',' '].includes(e.key)) { e.preventDefault(); show(index + 1); }
+  if (['ArrowLeft','PageUp'].includes(e.key)) { e.preventDefault(); show(index - 1); }
+  if (e.key === 'Home') show(0);
+  if (e.key === 'End') show(slides.length - 1);
+});
+fromHash();
+</script></body></html>

@@ -1,0 +1,28 @@
+# PaidModel · Five-minute stage script
+
+Open the [slides](paidmodel.html) and keep the verifier in a second tab. Arrow keys advance. The [PDF](paidmodel.pdf) is the projection fallback. Bracketed directions are silent. Use “confirmed” only when the receipt resolves on devnet and contains the expected instructions. Until the model run is signed off, use the fallback sentence in the results beat.
+
+**0:00–0:22 · Slide 1 · Promise.** You run a GPU host. We agree on the model. When the bill arrives, how can either of us check what ran? [At 0:10, look up.] Your agent only pays for the model it was sold. That’s the promise. We test it by giving the buyer a choice at the one moment that counts, while it still holds the money.
+
+**0:22–0:52 · Slide 2 · Spark.** [Show the two outcomes by 0:35.] Here are two providers with the same model name on the label. One serves the reference. The other serves a cheaper sibling. A buyer that trusts the label approves both. Watch what changes when a sampled response disagrees with the reference. The harness can withhold that payment and still authorise the matching provider. [Show the paired run. If using the slide alone, say “These are the two decisions we are testing.” Leave the outcomes visible for five seconds.]
+
+**0:52–1:22 · Slide 3 · Why now.** The people who make the models are already investigating this problem. Moonshot published K2 Vendor Verifier after seeing differences in tool-calling performance across vendors. A buyer can receive a plausible answer and still have grounds to question the service. Equally, an honest host needs a way to resolve that question without asking the buyer to take its word for it. [Point to the linked Moonshot source.]
+
+**1:22–2:27 · Slide 4 · Follow the payment.** I start with a purchase order. It names the model, approved vendor wallet and cap. My agent can request work. The harness is a separate process that holds the key. On a sampled call, it compares responses to a reference under agreed settings. That gives it evidence for a decision, with a chance of error in both directions. Follow the allowed path: the intended devnet transaction carries the payment and a memo committing to the decision. Follow the refused path: a memo records the refusal and there is no vendor transfer in that transaction. The harness enforces the rule. Solana moves the money and gives both parties the same transaction to inspect. [Trace each path. Pause for the transfer/receipt view.]
+
+**2:27–2:45 · Slide 4 · Invoice check, 18 seconds.** The same wallet rule matters when an agent reads invoices. This invoice asks for a different payee. The signed record says “blocked.” The approved invoice reaches an “allowed” decision. The agent can read both invoices. Only the harness can authorise payment. [Return to inference.]
+
+**2:45–3:46 · Slide 5 · Give the judge the receipt.** [Open verifier.] Pick a record. Here’s the signature, here’s the digest and here’s the earlier decision it links to. A changed record fails that check. For a posted payment, open the transaction on Explorer and read the recipient, amount and memo together. For a refusal, look for the decision memo without a transfer. [If only the bundled file is available, say “This file verifies locally. It has no transaction ID, so it establishes an authorisation decision only.”] The signature tells you which harness took responsibility. It cannot identify the weights inside the provider’s machine. We publish the action commitment a future attestation could bind, and label hardware attestation as unavailable. [Hold the verifier for inspection.]
+
+**3:46–4:24 · Slide 6 · The number.** [Use Hermes’s sourced run only.] PaidModel spot-checks **[k]% of calls**. On this workload it **caught [y] of [n] swaps before payment**. It also refused **[f] of [m] honest calls**. Here are the misses, the control that trusted the model field, and the run ID so you can check the denominators. Sampling trades checking cost for coverage. [Fallback if the run is pending: “We have independently checkable signed decisions. We don’t yet have a measured swap-detection rate. The two outcomes a pilot must publish are missed swaps and false refusals.”]
+
+**4:24–4:50 · Slide 7 · Who pays.** A GPU host can offer this to a buyer who already pays per call. The host gets a way to defend its invoice. The buyer gets a spending rule and evidence for a dispute. Start in shadow mode on one endpoint. Agree on the model and checking budget, measure the overhead and false refusals, and reconcile receipts on devnet before any real money is at stake.
+
+**4:50–5:00 · Slide 8 · Ask.** We’re asking a GPU host to pilot verified inference. [Look up.] Your agent only pays for the model it was sold.
+
+## Rehearsal and recording
+
+- At the 14:00 UTC rehearsal, time the first comparison and the invoice interruption with a stopwatch. Give someone outside the build the signed file and ask what they can verify.
+- At the 14:37 cut, use the invoice harness alone if the paired model demo cannot run. Keep the invoice and model results labelled separately. A failed bridge or missing transaction stays an unconfirmed payment.
+- At 16:00, take the benchmark counts and immutable run reference from Hermes. Recompute both rates, check the honest control, replace all spoken slots and update the deck and README together.
+- By 16:15, capture the working path plus a quiet backup take. Replay the exported file with sound. Stop on the model comparison, the transaction amount/recipient, the recorded refusal and the final ask. Check legibility at projector size and keep the PDF, video and signed log available offline.
