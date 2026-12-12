@@ -34,5 +34,3 @@ jobs:
           code=$?
           echo "exit $code"
           test "$code" -eq 3
-      - name: Verify the committed signed decision log
-        run: uv run --no-sync intentlock-chain verify docs/evidence/invoice-decisions.jsonl

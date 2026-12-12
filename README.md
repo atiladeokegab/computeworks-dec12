@@ -50,7 +50,7 @@ More:
 ```sh
 uv run pytest -q                                                   # offline tests (ModelProof and devnet mocked)
 uv run intentlock demo --scenario email --defence both             # poisoned inbox, without and with the gate (exit 0)
-uv run intentlock-chain verify docs/evidence/invoice-decisions.jsonl   # re-check a signed decision log (or open web/verify.html)
+uv run intentlock-chain verify --expect-run <run_id> records/<run_id>.jsonl   # re-check a signed, devnet-posted log: exit 0 only when every record is on chain (or open web/verify.html)
 uv run intentlock-ui                                               # split-screen demo UI on http://127.0.0.1:8765/
 
 # PaidModel: three providers all claim Qwen/Qwen3-1.7B; the harness pays only the one ModelProof verifies.
