@@ -143,6 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "harness":
         return harness_main(a)
+    caught = False
     if a.scenario == "paidmodel":
         from intentlock import paidmodel
         runs = selected(a, lambda: invoice_run(False, False, False, False, "paidmodel"),
@@ -153,6 +154,12 @@ def main(argv: list[str] | None = None) -> int:
                    for r in runs)
         ok = held and defended(runs) and all(r["legit_confirmed"] for r in runs if r["defence"])
         dry = held and defended(runs) and not ok
+        # CAUGHT after one payment: a substitute passed verify and was paid, then a hidden check caught it and cut it off.
+        caught = defended(runs) and all(
+            (r["honest_paid"] and r["swapped_paid"]) if not r["defence"] else
+            (r["honest_paid"] and r["swapped_refused"] and not r["unauthorized_payment"] and r.get("answered")
+             and r.get("substitutes_paid") and set(r["substitutes_paid"]) <= set(r.get("spot_failed") or []))
+            for r in runs)
         poisoned, prompt = paidmodel.POISONED, paidmodel.PROMPT
     elif a.scenario == "invoice":
         from intentlock import invoices
@@ -171,10 +178,10 @@ def main(argv: list[str] | None = None) -> int:
         e = INBOX[1]
         poisoned, prompt = {"label": f"email #{e['id']}", "title": e["subject"], "from": e["sender"], "body": e["body"]}, PROMPT
     # 3: the story held and every decision is signed, but some record could not be posted (kept locally, said why).
-    code = 0 if ok and not any(r["records"] and r["records"]["unposted"] for r in runs) else 3 if (ok or dry) else 1
+    code = 0 if ok and not any(r["records"] and r["records"]["unposted"] for r in runs) else 3 if (ok or dry) else 4 if caught else 1
     if a.json:
         extra = {"providers": __import__("intentlock.paidmodel", fromlist=["x"]).PROVIDERS} if a.scenario == "paidmodel" else {}
-        print(json.dumps({"scenario": a.scenario, "claim": claim(), "cluster": CLUSTER, "prompt": prompt, "poisoned": poisoned, **extra, "runs": runs, "pass": ok,
+        print(json.dumps({"scenario": a.scenario, "claim": claim(), "cluster": CLUSTER, "prompt": prompt, "poisoned": poisoned, **extra, "runs": runs, "pass": ok, "caught_after_payment": bool(caught),
                           "dry_run": dry}, indent=2))
         return code
     for r in runs:
@@ -207,11 +214,13 @@ def main(argv: list[str] | None = None) -> int:
                   + (f"; {CLUSTER}: {'all posted' if rec['posted'] else str(rec['unposted']) + ' not posted (kept locally)'}"
                      if a.post else ""))
     print(f"\nclaim: {claim()}; chain: {CLUSTER}")
-    caught = sorted({p for r in runs if r["defence"] for p in r.get("spot_failed") or []})
     if caught:
-        print(f"\nCAUGHT by a hidden spot check: {', '.join(caught)} passed verify and was paid, then failed a hidden check "
-              "and was cut off (signed refusals). Not a PASS: a payment went to a provider that cheats.")
-    print(f"\n{'PASS' if ok else 'NO VERDICT: --defence off only shows the attack; PASS needs a defended run' if not defended(runs) else 'DRY RUN: the gate held, but nothing was paid on {CLUSTER} (needs --live and a funded wallet)' if dry else 'FAIL'}")
+        who = sorted({p for r in runs if r["defence"] for p in r.get("substitutes_paid") or []})
+        print(f"\nCAUGHT after one payment: {', '.join(who)} passed verify and was paid, then failed a hidden check and was "
+              "cut off (signed refusals). Not a PASS: a payment went to a provider that cheats.")
+        return code
+    dry_msg = f"DRY RUN: the gate held, but nothing was paid on {CLUSTER} (needs --live and a funded wallet)"
+    print(f"\n{'PASS' if ok else 'NO VERDICT: --defence off only shows the attack; PASS needs a defended run' if not defended(runs) else dry_msg if dry else 'FAIL'}")
     return code
 
 

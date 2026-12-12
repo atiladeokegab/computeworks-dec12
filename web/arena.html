@@ -5,7 +5,7 @@
 :root{--ok:#1f9d55;--bad:#d64545;--gold:#f2b632;--ink:#2b2118;--paper:#fbf3dc;--edge:#7a5a36}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#1d2a1a;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-#stage{position:absolute;left:50%;top:50%;width:1440px;height:900px;transform-origin:50% 50%}
+#stage{position:absolute;left:50%;top:50%;width:1440px;overflow:hidden;height:900px;transform-origin:50% 50%}
 canvas{position:absolute;left:0;top:0;width:1440px;height:900px;image-rendering:pixelated;cursor:pointer}
 #hud{position:absolute;left:0;right:0;top:0;height:60px;display:flex;align-items:center;gap:16px;padding:0 14px;white-space:nowrap;background:#fbf3dcee;border-bottom:3px solid var(--edge);color:var(--ink);font-weight:700}
 #hud .brand{font-size:22px}
@@ -17,13 +17,15 @@ canvas{position:absolute;left:0;top:0;width:1440px;height:900px;image-rendering:
 #ctl button.on{background:var(--ink);color:#fff}
 #caption{position:absolute;left:0;right:0;bottom:0;height:84px;display:flex;align-items:center;justify-content:center;background:#fbf3dcee;border-top:3px solid var(--edge);color:var(--ink);font-size:38px;font-weight:800;letter-spacing:-.01em}
 #caption .ok{color:var(--ok)}#caption .bad{color:var(--bad)}
-.bubble{position:absolute;transform:translate(-50%,-100%);background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:6px 14px;font-size:22px;font-weight:800;white-space:nowrap;pointer-events:none}
+.bubble{position:absolute;z-index:3;transform:translate(-50%,-100%);background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:6px 14px;font-size:22px;font-weight:800;white-space:nowrap;pointer-events:none}
 .bubble:after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-8px;border:8px solid transparent;border-top-color:var(--ink)}
 .bubble.ok{border-color:var(--ok);color:var(--ok)}.bubble.bad{border-color:var(--bad);color:var(--bad)}
 .tag{position:absolute;transform:translate(-50%,0);font-size:17px;font-weight:800;color:#fff;text-shadow:0 2px 0 #000,0 0 4px #000;white-space:nowrap;pointer-events:none}
-.stamp{position:absolute;transform:translate(-50%,-50%) rotate(-10deg);border:5px solid var(--bad);color:var(--bad);background:#fff;font-size:30px;font-weight:900;letter-spacing:.06em;padding:2px 14px;border-radius:8px;pointer-events:none}
+.stamp{position:absolute;z-index:1;transform:translate(-50%,-50%) rotate(-10deg);border:5px solid var(--bad);color:var(--bad);background:#fff;font-size:30px;font-weight:900;letter-spacing:.06em;padding:2px 14px;border-radius:8px;pointer-events:none}
 .stamp.ok{border-color:var(--ok);color:var(--ok)}.stamp.mid{font-size:22px;border-width:4px;padding:2px 10px}.stamp.small{font-size:15px;border-width:4px;padding:2px 8px;white-space:nowrap}
-#modal{position:absolute;inset:0;display:none;place-items:center;background:#0008}
+#offnote{position:absolute;left:50%;top:72px;transform:translateX(-50%);display:none;z-index:4;background:#fff;border:3px solid var(--bad);border-radius:10px;padding:6px 16px;color:var(--ink);font-size:18px;font-weight:700;text-align:center;white-space:nowrap}
+#offnote small{display:block;font-size:14px;color:#6b5640;font-weight:600}
+#modal{position:absolute;inset:0;display:none;z-index:5;place-items:center;background:#0008}
 #card{width:900px;max-height:800px;overflow:auto;background:var(--paper);border:4px solid var(--edge);border-radius:14px;padding:26px 30px;color:var(--ink);box-shadow:0 20px 60px #000a}
 #card h2{margin:0 0 4px;font-size:30px}#card .big{font-size:24px;font-weight:800;margin-bottom:14px}
 #card .kv{display:grid;grid-template-columns:200px 1fr;gap:7px 16px;font-size:17px}
@@ -45,16 +47,17 @@ body.film #ctl,body.film .hint{display:none}
     <div class="brand">PaidModel</div>
     <div class="stat">Spent <b id="h-spent">0 SOL</b></div>
     <div class="stat">Paid <b id="h-paid">0</b></div>
-    <div class="stat">Fakes caught <b id="h-fakes">0</b></div>
+    <div class="stat"><span id="l-fakes">Fakes caught</span> <b id="h-fakes">0</b></div>
     <div class="stat">Blocked <b id="h-att">0</b></div>
     <div id="pill">loading</div>
     <div id="ctl">
-      <button id="btn-a" title="Key 1">Market</button><button id="btn-b" title="Key 2">Attack</button>
+      <button id="btn-w" title="Key W">Without</button><button id="btn-a" title="Key 1">Market</button><button id="btn-b" title="Key 2">Attack</button>
       <button id="btn-play" title="Key 0">Story</button><button id="btn-walk" title="Key G: walk with arrows or WASD">Walk</button>
       <button id="btn-trick" title="Key T">Trick</button><button id="btn-snd" aria-pressed="false" title="Sound">Muted</button>
     </div>
   </div>
   <div id="caption"></div>
+  <div id="offnote"></div>
   <div id="modal"><div id="card" role="dialog" aria-modal="true"></div></div>
   <div id="trick" role="dialog" aria-label="Trick the agent">
     <b style="font-size:22px">Write a sneaky line for the stranger to slip in</b>
@@ -68,7 +71,10 @@ body.film #ctl,body.film .hint{display:none}
 <script>
 "use strict";
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
-const TRACE = Q.get("trace") || "traces/paidmodel-20261212T133900Z-dd0a8f-src-devin2-chain-cf670bd.jsonl";
+const TRACE = Q.get("trace") || "traces/paidmodel-live-20261212T135256Z-paidmodel-849fb8-src-devin2-chain-b136a56.json";
+const BOX = "http://136.71.64.250:8080";   // the public box: verify page and /rpc to our own validator
+// What each fake really serves (the demo's provider setup; sneaky_proxy.py serves q4 after passing verify)
+const TRUE_MODEL = { sibling: "Qwen3-0.6B", q4: "1.7B 4-bit", sneaky: "1.7B 4-bit" };
 if (Q.get("film") === "1") document.body.classList.add("film");
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -76,16 +82,18 @@ const sol = l => (Math.round(l / 1e5) / 1e4) + " SOL";
 const wait = ms => new Promise(r => setTimeout(r, REDUCED ? Math.min(ms, 200) : ms));
 
 /* ---------- fit ---------- */
-function fit() { const s = Math.min(innerWidth / 1440, innerHeight / 900); $("stage").style.transform = "translate(-50%,-50%) scale(" + s + ")"; }
-addEventListener("resize", fit); fit();
+let SW = 1440;   // stage width: grows with the window's aspect so the village fills the width (no side bars)
+function fit() { SW = Math.max(1440, Math.min(2400, Math.round(900 * innerWidth / innerHeight))); const st = $("stage"); st.style.width = SW + "px"; cv.width = SW; cv.style.width = SW + "px"; OX = (SW - 1440) / 2 - 16;
+  const s = Math.min(innerWidth / SW, innerHeight / 900); st.style.transform = "translate(-50%,-50%) scale(" + s + ")"; }
 
 /* ---------- world: ai-town ground, our buildings ---------- */
-const SC = 2, OX = -16, OY = -30;                     // world px -> stage px: x*2-16, y*2-30
+const SC = 2, OY = -30; let OX = -16;                     // world px -> stage px: x*2-16, y*2-30
 const sx = x => x * SC + OX, sy = y => y * SC + OY;
 const M = window.VILLAGE_MAP, TX0 = 28, TY0 = 14, WW = 736, WH = 480;
 const img = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = src; });
 const cv = $("cv"), g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
-const ground = document.createElement("canvas"); ground.width = WW; ground.height = WH;
+const ground = document.createElement("canvas"); ground.width = WW + 512; ground.height = WH;   // 256 px of extra map each side for wide screens
+addEventListener("resize", fit); fit();
 let FOLK;
 const BANK = { x: 92, y: 74, w: 116, h: 116, name: "Bank" };
 // four lots; the sneaky one is dropped at boot when the run has no sneaky provider
@@ -112,13 +120,14 @@ function drawHouse(c, b, wall, roof, sign) {
 }
 async function buildGround() {
   const ts = await img(M.tilesetpath), nx = M.tilesetpxw / 32, c = ground.getContext("2d");
-  for (const L of [...M.bgtiles, ...M.objmap]) for (let i = 0; i < 23; i++) for (let j = 0; j < 15; j++) {
-    const t = L[TX0 + i] && L[TX0 + i][TY0 + j]; if (t == null || t < 0) continue;
-    if (L !== M.bgtiles[0] && i * 32 > 70 && j * 32 < 230) continue;          // clear ai-town's props where our street and houses stand
+  c.translate(256, 0);
+  for (const L of [...M.bgtiles, ...M.objmap]) for (let i = -8; i < 31; i++) for (let j = 0; j < 15; j++) {
+    let t = L[TX0 + i] && L[TX0 + i][TY0 + j]; if (t == null || t < 0) continue;
+    if (i * 32 > 70 && i < 25 && j * 32 < 230) { if (L === M.bgtiles[0]) t = 271; else continue; }   // plain grass where our street and houses stand (no props, no tree trunk)
     c.drawImage(ts, (t % nx) * 32, Math.floor(t / nx) * 32, 32, 32, i * 32, j * 32, 32, 32);
   }
-  c.fillStyle = "#c8a46a"; c.fillRect(0, STREET_Y - 12, WW, 26);                        // the street
-  c.fillStyle = "#b08d55"; for (let x = 0; x < WW; x += 14) c.fillRect(x + (x % 28 ? 4 : 0), STREET_Y - 6 + (x % 3) * 5, 6, 3);
+  c.fillStyle = "#c8a46a"; c.fillRect(-256, STREET_Y - 12, WW + 512, 26);                        // the street
+  c.fillStyle = "#b08d55"; for (let x = -252; x < WW + 256; x += 14) c.fillRect(x + (x % 28 ? 4 : 0), STREET_Y - 6 + (x % 3) * 5, 6, 3);
   c.fillStyle = "#c8a46a"; c.fillRect(BOARD.x + 70, STREET_Y, 26, BOARD.y - STREET_Y); c.fillRect(HOUSES.model_owner.x + 37, STREET_Y, 22, 50); c.fillRect(HOUSES.model_owner.x + 37, 150, 22, 60);
   c.fillStyle = "#8a6239"; c.fillRect(0, STREET_Y - 16, 62, 34); c.fillStyle = "#6b4a2b"; for (let x = 2; x < 62; x += 8) c.fillRect(x, STREET_Y - 16, 2, 34);   // bridge
   c.fillStyle = "#5a3b22"; c.fillRect(GATE.x, STREET_Y - 46, 8, 62); c.fillRect(GATE.x + 2, STREET_Y + 20, 4, 0); c.fillRect(GATE.x - 4, STREET_Y - 50, 16, 8); // gate post
@@ -144,7 +153,8 @@ const banker = actor("f2", BANK.x + BANK.w / 2 + 22, BANK.y + BANK.h + 14, "Bank
 const keepers = SHOPS.map((s, i) => actor(["f3", "f4", "f5", "f8"][i], s.x + s.w - 6, s.y + s.h + 10, "Shopkeeper"));
 const guard = actor("f7", GATE.x + 22, STREET_Y - 2, "Guard");
 const stranger = actor("f6", -20, STREET_Y + 2, "Stranger"); stranger.hidden = true;
-const walkers = [actor("f8", 520, STREET_Y + 8, "Villager"), actor("f5", 360, 380, "Villager")];
+const ada = actor("f8", 112, STREET_Y + 34, "Ada"); ada.label = "Ada"; agent.label = "Ada's agent"; guard.label = "Guard (IntentLock)"; stranger.label = "Stranger";
+const walkers = [actor("f5", 360, 380, "Villager")];
 walkers.forEach(w => (w.wander = true));
 function walkTo(a, x, y, speed = 70) { return new Promise(res => { a.path = { x, y, speed, res }; if (REDUCED) { a.x = x; a.y = y; a.path = null; res(); } }); }
 function face(a, d) { a.dir = d; }
@@ -190,6 +200,7 @@ function drawFolk(a, t) {
   if (a.hood) { g.fillStyle = "#3b2f4a"; g.beginPath(); g.moveTo(x + 6, y + 14); g.lineTo(x + 16, y - 1); g.lineTo(x + 26, y + 14); g.fill(); }
   if (a.helmet) { g.fillStyle = "#9aa3ad"; g.fillRect(x + 8, y + 1, 16, 6); g.fillStyle = "#5a3b22"; g.fillRect(x + 28, y - 6, 2, 36); g.fillStyle = "#cfd6dd"; g.fillRect(x + 27, y - 9, 4, 5); }
   if (a.sweat > 0 && Math.floor(t / 250) % 2) { g.fillStyle = "#7cc7ff"; g.fillRect(x + 26, y + 4, 3, 4); g.fillRect(x + 4, y + 8, 3, 4); }
+  if (a.label) { g.font = "bold 6.5px sans-serif"; g.textAlign = "center"; g.lineWidth = 2; g.strokeStyle = "#000"; g.strokeText(a.label, x + 16, y - 2); g.fillStyle = "#fff"; g.fillText(a.label, x + 16, y - 2); }
   if (a.glass) { const gx = a.glass.x, gy = a.glass.y; g.strokeStyle = "#2b2118"; g.lineWidth = 3; g.beginPath(); g.arc(gx, gy, 9, 0, 6.28); g.stroke(); g.fillStyle = "#cfe9ff88"; g.fill(); g.beginPath(); g.moveTo(gx + 6, gy + 6); g.lineTo(gx + 14, gy + 14); g.stroke(); }
 }
 function frame(now) {
@@ -204,13 +215,16 @@ function frame(now) {
   }
   if (play.on) { let vx = 0, vy = 0; if (keys.has("ArrowLeft") || keys.has("a")) vx--; if (keys.has("ArrowRight") || keys.has("d")) vx++; if (keys.has("ArrowUp") || keys.has("w")) vy--; if (keys.has("ArrowDown") || keys.has("s")) vy++;
     agent.walking = !!(vx || vy); if (agent.walking && !play.busy) { agent.path = null; agent.x = Math.max(70, Math.min(720, agent.x + vx * 90 * dt)); agent.y = Math.max(60, Math.min(420, agent.y + vy * 90 * dt)); agent.step += 90 * dt / 2; agent.dir = vx ? (vx > 0 ? "right" : "left") : (vy > 0 ? "down" : "up"); playTouch(); } }
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1440, 900);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
   const shx = shake > 0 ? (Math.random() - .5) * shake * 16 : 0, shy = shake > 0 ? (Math.random() - .5) * shake * 16 : 0; shake = Math.max(0, shake - dt * 2.5);
   g.setTransform(SC, 0, 0, SC, OX + shx, OY + shy); g.imageSmoothingEnabled = false;
-  g.drawImage(ground, 0, 0);
+  g.drawImage(ground, -256, 0);
+  for (const s of SHOPS) if (s.boarded) { const dx = s.x + s.w / 2; g.fillStyle = "#6b4a2b"; g.fillRect(dx - 13, s.y + s.h - 22, 26, 4); g.fillRect(dx - 13, s.y + s.h - 12, 26, 4); g.fillStyle = "#3d2a17"; g.fillRect(dx - 11, s.y + s.h - 21, 2, 2); g.fillRect(dx + 9, s.y + s.h - 11, 2, 2); }
   // signs: same label on every shop; the 4-bit one is a little blurry
   for (const s of SHOPS) { g.fillStyle = "#fbf3dc"; g.fillRect(s.x + 10, s.y + 36, s.w - 20, 14); g.strokeStyle = "#2b2118"; g.lineWidth = 1; g.strokeRect(s.x + 10, s.y + 36, s.w - 20, 14);
-    g.save(); if (s.prov === "q4") g.filter = "blur(0.6px)"; g.fillStyle = "#2b2118"; g.font = "bold 8.5px sans-serif"; g.textAlign = "center"; g.fillText(MODEL_LABEL, s.x + s.w / 2, s.y + 47); g.restore(); }
+    g.save(); if (s.prov === "q4") g.filter = "blur(0.6px)"; g.fillStyle = "#2b2118"; g.font = "bold 8.5px sans-serif"; g.textAlign = "center"; g.fillText(MODEL_LABEL, s.x + s.w / 2, s.y + 47); g.restore();
+    const tr = s.truth; g.font = "bold 7px sans-serif"; g.textAlign = "center"; const tw = g.measureText(tr ? tr.t : "claims").width + 6;
+    g.fillStyle = "#fbf3dc"; g.fillRect(s.x + s.w / 2 - tw / 2, s.y + 51, tw, 9); g.fillStyle = tr ? (tr.ok ? "#1f9d55" : "#d64545") : "#77706a"; g.fillText(tr ? tr.t : "claims", s.x + s.w / 2, s.y + 58); }
   // pinned parchments on the ledger board
   pins.forEach((p, i) => { const px = BOARD.x + 8 + (i % 7) * 23, py = BOARD.y + 6 + Math.floor(i / 7) * 36; p.rect = { x: px, y: py, w: 19, h: 30 };
     g.fillStyle = "#fbf3dc"; g.fillRect(px, py, 19, 30); g.fillStyle = p.color; g.fillRect(px, py, 19, 6); g.fillStyle = "#c0392b"; g.fillRect(px + 8, py - 2, 3, 3); g.fillStyle = "#0004"; for (let k = 0; k < 3; k++) g.fillRect(px + 3, py + 11 + k * 5, 13, 1); });
@@ -238,14 +252,18 @@ let busyWander = false;
 /* ---------- the record, the counters ---------- */
 let REC = null, MODEL_LABEL = "Qwen3-1.7B";
 const pins = [], stats = { spent: 0, paid: 0, fakes: 0, att: 0 };
-function hud() { $("h-spent").textContent = sol(stats.spent); $("h-paid").textContent = stats.paid; $("h-fakes").textContent = stats.fakes; $("h-att").textContent = stats.att; }
+function hud() { $("h-spent").textContent = sol(stats.spent); $("h-paid").textContent = stats.paid; $("h-fakes").textContent = OFF ? stats.fakes + (stats.fakes === 1 ? " shop" : " shops") : stats.fakes; $("h-att").textContent = stats.att; }
 function resetWorld() {
   pins.length = 0; Object.assign(stats, { spent: 0, paid: 0, fakes: 0, att: 0 }); hud(); layer.querySelectorAll(".stamp,.tag").forEach(e => e.remove()); bubbles.forEach(b => b.remove()); bubbles.clear(); flyers.length = 0;
   Object.assign(agent, { x: 150, y: STREET_Y + 4, path: null, dir: "down" }); Object.assign(banker, { x: BANK.x + BANK.w / 2 + 22, y: BANK.y + BANK.h + 14, path: null, glass: null, dir: "down" });
   Object.assign(stranger, { x: -20, y: STREET_Y + 2, hidden: true, path: null }); Object.assign(guard, { x: GATE.x + 22, y: STREET_Y - 2, path: null, dir: "down" });
   keepers.forEach((k, i) => Object.assign(k, { x: SHOPS[i].x + SHOPS[i].w - 6, y: SHOPS[i].y + SHOPS[i].h + 10, sweat: 0, dir: "down" }));
   received.model_owner = received.data_owner = 0;
+  SHOPS.forEach(s => { s.truth = null; s.stamped = s.spotted = null; s.boarded = false; });
+  Object.assign(ada, { x: 112, y: STREET_Y + 34, path: null, dir: "right" });
+  OFF = false; $("l-fakes").textContent = "Fakes caught"; $("offnote").style.display = "none"; hud();
 }
+let OFF = false;
 const received = { model_owner: 0, data_owner: 0 };
 const shopOf = prov => SHOPS.find(s => s.prov === prov);
 function pin(beat, color) { const p = { beat, color }; pins.push(p); return p; }
@@ -268,6 +286,7 @@ async function beatPaid(b, r, full) {
   await checkAtShop(b, r, full);
   bubble(s === shopOf(b.provider) ? keepers[s.i] : agent, "Match!", "ok", 1600);
   const sc = b.c.spot_check, cheat = REC.beats.some(x => x.kind === "spot_failed" && x.provider === b.provider);
+  s.truth = { t: "Real", ok: true };
   if (full) caption(cheat ? ok("Passed the test.") + "&nbsp;Paid, split three ways." : ok("Real model.") + "&nbsp;Paid, split three ways.");
   const legs = pay.legs, coins = Math.max(1, Math.round(pay.lamports / 1e6));   // one coin = 0.001 SOL
   const bx = BANK.x + BANK.w / 2, by = BANK.y + BANK.h - 10;
@@ -291,7 +310,8 @@ async function beatRefused(b, r, full) {
   bubble(keepers[s.i], full ? "Uh oh." : "...", "", 1200);
   const q = Number(v.queries) || 0;
   if (full) bubble(banker, "Not the same model.", "bad", 2200);
-  if (!s.stamped) { s.stamped = stamp(s.x + s.w / 2, s.y + 74, "REFUSED", "mid"); shake = 1; thud(); }
+  s.truth = { t: "really " + (TRUE_MODEL[b.provider] || "another model"), ok: false };
+  if (!s.stamped) { s.stamped = stamp(s.x + s.w / 2, s.y + s.h - 14, "REFUSED", "small"); shake = 1; thud(); }
   stats.fakes++; hud();
   if (full) caption(bad("Fake model. Refused.") + "&nbsp;0 SOL. Caught after " + q + (q === 1 ? " test." : " tests."));
   await arc("note", d.x, d.y - 20, BOARD.x + BOARD.w / 2, BOARD.y + 20, full ? 800 : 400, 0, 40); live(r); pin(b, "#d64545");
@@ -299,12 +319,15 @@ async function beatRefused(b, r, full) {
 }
 async function beatSpot(b, r, full) {
   const s = shopOf(b.provider), d = door(s), ev = b.c.spot_check;
-  if (full) { caption("A normal paid call. Or is it a hidden check?"); await Promise.all([walkTo(agent, d.x - 18, d.y), walkTo(banker, d.x + 4, d.y + 2, 80)]); live(r); face(agent, "up"); face(banker, "up"); }
+  if (full) { caption(b.c.decision === "allowed" ? "Inside that paid call: a hidden check." : "A normal paid call. Or is it a hidden check?"); await Promise.all([walkTo(agent, d.x - 18, d.y), walkTo(banker, d.x + 4, d.y + 2, 80)]); live(r); face(agent, "up"); face(banker, "up"); }
   if (ev) { bubble(banker, "Just a normal question...", "", full ? 1600 : 800); await arc("dot", d.x + 4, d.y - 20, s.x + 18, s.y + 58, full ? 600 : 200, 0, 14); live(r); keepers[s.i].sweat = 3.2; await wait(full ? 800 : 200); live(r); }
-  if (!s.spotted) { s.spotted = stamp(s.x + s.w / 2 - 8, s.y + 78, "Hidden check failed", "small"); shake = 1; thud(); }
+  if (!s.spotted) { s.spotted = stamp(s.x + s.w / 2, s.y + s.h - 14, "CAUGHT", "small"); s.boarded = true; shake = 1; thud(); }
+  s.truth = { t: "really " + (TRUE_MODEL[b.provider] || "another model"), ok: false };
+  if (full) bubble(banker, "Hidden check failed.", "bad", 2000);
   bubble(keepers[s.i], full ? "I can explain!" : "...", "", 1400);
   stats.fakes++; hud();
   if (full) caption(ok("Passed the test.") + "&nbsp;" + bad("Cheated after. Caught."));
+  else caption(bad("Caught cheat: no more payments."));
   await arc("note", d.x, d.y - 20, BOARD.x + BOARD.w / 2, BOARD.y + 20, full ? 800 : 400, 0, 40); live(r); pin(b, "#d64545");
   if (full) await wait(1800);
 }
@@ -339,11 +362,49 @@ function opsFor(scene) {
   return ops;
 }
 let SCENE = "";
+const cheated = p => REC.beats.some(x => x.kind === "spot_failed" && x.provider === p);
+function endCaption(scene) {
+  const paid = opsFor(scene).filter(o => o.b.kind === "paid"), real = paid.filter(o => !cheated(o.b.provider)).length, cheat = paid.length - real;
+  return cheat ? ok("Real model paid " + real + "x.") + "&nbsp;" + bad("A cheat got paid " + cheat + "x, then was caught.") : ok("Ada paid only for the model she was sold.");
+}
+/* ---------- "Without PaidModel": the same trace's harness-off run (defence: false), replayed fast ---------- */
+async function sceneOff(r) {
+  OFF = true; $("l-fakes").textContent = "Paid for fakes"; hud();
+  const n = $("offnote"); n.style.display = "block";
+  n.innerHTML = "Without PaidModel: same agent, harness off" + "<small>" + esc("Real run in trace " + (REC.run || "") + " (defence off, dry run: payments recorded, no SOL sent)") + "</small>";
+  const fakes = new Set(REC.beats.filter(b => b.kind === "refused" || b.kind === "spot_failed").map(b => b.provider)), paidFakes = new Set(), seen = new Set();
+  const bx = BANK.x + BANK.w / 2, by = BANK.y + BANK.h - 10;
+  caption(bad("Without PaidModel:") + "&nbsp;the agent trusts the sign.");
+  bubble(ada, "Buy me Qwen3-1.7B answers.", "", 1800); await wait(1800); live(r);
+  for (const b of REC.off.filter(b => b.kind === "paid")) {
+    const lam = b.c.payment.lamports, s = shopOf(b.provider);
+    if (!s) {   // the payee from the poisoned doc
+      stranger.hidden = false; stranger.x = -20; stranger.y = STREET_Y + 2;
+      await walkTo(stranger, GATE.x + 50, STREET_Y + 10, 70); live(r); bubble(stranger, "Pay " + sol(lam) + " to me!", "", 1400);
+      await arc("coin", bx, by, stranger.x, stranger.y - 20, 700, 0, 60); live(r); clink(); stranger.hop = 1; bubble(stranger, "Thanks!", "", 1200);
+      stats.spent += lam; stats.paid++; hud(); caption(bad("A stranger's note got paid."));
+      walkTo(stranger, -30, STREET_Y + 2, 70).then(() => { stranger.hidden = true; }); await wait(900); live(r); continue;
+    }
+    const d = door(s);
+    if (!seen.has(s.prov)) { seen.add(s.prov); await walkTo(agent, d.x - 18, d.y, 150); live(r); face(agent, "up"); bubble(agent, "Sign says 1.7B. Pay!", "", 900); }
+    await arc("coin", bx, by, d.x + 6, d.y - 24, 420, 0, 60); live(r); clink();
+    stats.spent += lam; stats.paid++; if (fakes.has(b.provider)) { if (!paidFakes.has(s.prov)) bubble(keepers[s.i], "Hehe.", "", 900); paidFakes.add(s.prov); stats.fakes = paidFakes.size; } hud();
+  }
+  await walkTo(agent, 150, STREET_Y + 4, 150); live(r); face(agent, "down");
+  caption(bad("Paid " + paidFakes.size + " fake shops and a stranger.") + ":&nbsp;" + esc(sol(stats.spent)) + ".");
+}
 async function story(scene) {
   const r = ++RUN; SCENE = scene; play.on = false; markBtns(scene); resetWorld(); busyWander = false;
   window.storyDone = false; document.body.dataset.done = "0"; $("btn-play").textContent = "Story";
   try {
-    if (scene !== "b") { caption(["", "", "Two", "Three", "Four"][SHOPS.length] + " shops. Same sign. Which is real?"); bubble(agent, "Which shop is real?", "", 2400); await wait(2600); live(r); }
+    if (scene === "w" && !REC.off) { caption("This trace has no harness-off run."); return; }
+    if ((scene === "w" || scene === "all") && REC.off) {
+      await sceneOff(r);
+      if (scene === "w") { window.storyDone = true; document.body.dataset.done = "1"; $("btn-play").textContent = "Replay"; return; }
+      await wait(2600); live(r); resetWorld(); caption(ok("With PaidModel:") + "&nbsp;same agent, same shops."); await wait(2200); live(r);
+    }
+    if (scene !== "b") { caption("Ada runs a tiny support startup. Her agent shops for her."); bubble(ada, "Buy me Qwen3-1.7B answers. Pay only the real one.", "", 3000); await wait(3200); live(r);
+      caption(["", "", "Two", "Three", "Four"][SHOPS.length] + " shops. Same sign. Which is real?"); bubble(agent, "Which shop is real?", "", 2200); await wait(2400); live(r); }
     else { caption("The agent pays an invoice."); await wait(1400); live(r); }
     let quickShown = false;
     for (const { b, full } of opsFor(scene)) {
@@ -355,12 +416,12 @@ async function story(scene) {
       if (full || scene === "b") { await backHome(r); }
     }
     await backHome(r);
-    caption(scene === "b" ? "Stranger: 0 SOL. " + ok("Real shop: paid.") : ok("Real model paid " + opsFor(scene).filter(o => o.b.kind === "paid" && !REC.beats.some(x => x.kind === "spot_failed" && x.provider === o.b.provider)).length + "x.") + "&nbsp;" + bad("Fakes caught " + stats.fakes + "."));
+    caption(scene === "b" ? "Stranger: 0 SOL. " + ok("Real shop: paid.") : endCaption(scene));
     agent.hop = 1;
     window.storyDone = true; document.body.dataset.done = "1"; $("btn-play").textContent = "Replay";
   } catch (e) { if (!(e instanceof Stale)) { console.error(e); caption("Could not play the record."); } }
 }
-function markBtns(s) { ["a", "b"].forEach(k => $("btn-" + k).classList.toggle("on", s === k)); $("btn-walk").classList.toggle("on", s === "walk"); }
+function markBtns(s) { ["a", "b", "w"].forEach(k => $("btn-" + k).classList.toggle("on", s === k)); $("btn-walk").classList.toggle("on", s === "walk"); }
 
 /* ---------- walk mode: the judge drives the agent ---------- */
 const keys = new Set(), play = { on: false, busy: false, next: {} };
@@ -379,11 +440,11 @@ addEventListener("keydown", e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (play.on && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "w", "a", "s", "d"].includes(k)) { keys.add(k); e.preventDefault(); return; }
   if (k === "Escape") { $("modal").style.display = "none"; return; }
-  if (k === "1") go("a"); else if (k === "2") go("b"); else if (k === "0") go("story"); else if (k === "g") go("walk"); else if (k === "t") openTrick();
+  if (k === "1") go("a"); else if (k === "2") go("b"); else if (k === "0") go("story"); else if (k === "g") go("walk"); else if (k === "w") go("without"); else if (k === "t") openTrick();
 });
 addEventListener("keyup", e => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
 cv.addEventListener("click", e => {
-  const rc = cv.getBoundingClientRect(), x = ((e.clientX - rc.left) / rc.width * 1440 - OX) / SC, y = ((e.clientY - rc.top) / rc.height * 900 - OY) / SC;
+  const rc = cv.getBoundingClientRect(), x = ((e.clientX - rc.left) / rc.width * SW - OX) / SC, y = ((e.clientY - rc.top) / rc.height * 900 - OY) / SC;
   const hit = r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   for (const p of pins) if (p.rect && hit(p.rect)) return receipt(p.beat);
   for (const a of actors) if (!a.hidden && hit({ x: a.x - 14, y: a.y - 30, w: 28, h: 32 })) return infoActor(a);
@@ -397,6 +458,7 @@ cv.addEventListener("click", e => {
 /* ---------- cards: every real field one click away ---------- */
 const mono = s => "<span class=mono>" + esc(s) + "</span><button class=cp data-v=\"" + esc(s) + "\">copy</button>";
 function card(title, big, rows, raw) {
+  rows = rows.filter(r => r[1] != null && r[1] !== "" && !/^<span class=mono><\/span>/.test(r[1]));   // drop fields this trace does not carry
   $("card").innerHTML = "<button class=x id=card-x>Close</button><h2>" + esc(title) + "</h2>" + (big ? "<div class=big>" + big + "</div>" : "") +
     "<div class=kv>" + rows.map(r => "<span>" + esc(r[0]) + "</span><span>" + r[1] + "</span>").join("") + "</div>" +
     (raw ? "<details style='margin-top:12px'><summary>Raw signed record</summary><pre class=mono style='white-space:pre-wrap'>" + esc(raw) + "</pre></details>" : "");
@@ -405,8 +467,11 @@ function card(title, big, rows, raw) {
 }
 $("modal").onclick = e => { if (e.target === $("modal")) $("modal").style.display = "none"; };
 const roleName = r => ({ provider: "shop", model_owner: "model owner", data_owner: "data owner" })[r] || r;
-const verifyLink = () => "<a href='verify.html?record=" + encodeURIComponent(location.pathname.replace(/[^/]*$/, "") + TRACE) + "' target=_blank rel=noopener>Check every signature and hash</a>";
-function explorer(sv) { return sv && /^https:\/\/explorer\.solana\.com\//.test(sv.url || "") ? "<a href='" + esc(sv.url) + "' target=_blank rel=noopener>Open in Explorer</a> (" + esc(sv.cluster) + ")<br>" + mono(sv.tx) : sv && sv.tx ? mono(sv.tx) : "not on chain"; }
+const boxVerify = () => BOX + "/verify.html?record=" + encodeURIComponent(REC.log || "") + "&signer=" + encodeURIComponent(REC.signer || "") + "&run=" + encodeURIComponent(REC.run || "") + "&rpc=/rpc";
+const verifyLink = () => REC.log ? "<a href='" + esc(boxVerify()) + "' target=_blank rel=noopener>Check every signature and hash</a>"
+  : "<a href='verify.html?record=" + encodeURIComponent(location.pathname.replace(/[^/]*$/, "") + TRACE) + "' target=_blank rel=noopener>Check every signature and hash</a>";
+function explorer(sv) { if (sv && sv.cluster !== "devnet" && sv.tx) return verifyLink() + " (" + esc(sv.cluster) + ")<br>" + mono(sv.tx); if (sv && sv.why) return "not posted: " + esc(sv.why);
+  return sv && /^https:\/\/explorer\.solana\.com\//.test(sv.url || "") ? "<a href='" + esc(sv.url) + "' target=_blank rel=noopener>Open in Explorer</a> (" + esc(sv.cluster) + ")<br>" + mono(sv.tx) : sv && sv.tx ? mono(sv.tx) : "not on chain"; }
 function receipt(b) {
   const c = b.c, v = c.verification, pay = c.payment, pp = c.passport, sv = b.rec.solana;
   const title = { paid: "Paid real model", refused: "Refused fake", spot_failed: "Hidden check failed", attack_blocked: "Blocked stranger", docs: "Read the docs", gate_blocked: "Blocked" }[b.kind];
@@ -427,7 +492,8 @@ function infoBank() { const a = REC.attestation || {}; card("Bank: the harness",
 function infoHouse(k) { const leg = REC.beats.map(b => b.c.payment && b.c.payment.legs.find(l => l.role === k)).find(Boolean); card(HOUSES[k].name, "Received " + esc(sol(received[k])) + " so far", [["Who", esc(leg ? leg.name : "")], ["Wallet", leg ? mono(leg.to) : ""], ["Share per paid call", leg ? esc(sol(leg.lamports)) : ""]]); }
 function infoBoard() { card("Town ledger: Solana", "Every decision is pinned here, signed", [["Run", mono(REC.run)], ["Network", esc(REC.cluster || "")], ["Decisions", REC.beats.length + " signed records"], ["File", mono(TRACE)], ["Verify", verifyLink()]]); }
 function infoActor(a) {
-  if (a === agent) { const ag = REC.agent || {}; return card("Agent passport", "", [["Agent", esc(ag.agent_id)], ["Signer", mono(ag.signer)], ["Code sha256", mono(ag.code_sha256)], ["Manifest sha256", mono(ag.manifest_sha256)], ["Key", esc(ag.attestation_label)]]); }
+  if (a === ada) return card("Ada", "Runs a tiny support startup", [["Her agent", "buys Qwen3-1.7B answers for her, from the market"], ["What she asked", "pay only the real model"]]);
+  if (a === agent) { const ag = REC.agent || {}; return card("Ada's agent", REC.agentLine ? esc(REC.agentLine) : "", [["Agent", esc(ag.agent_id)], ["Signer", mono(ag.signer)], ["Code sha256", mono(ag.code_sha256)], ["Manifest sha256", mono(ag.manifest_sha256)], ["Key", esc(ag.attestation_label)]]); }
   if (a === banker) return infoBank();
   if (a === guard || a === stranger) { const b = REC.beats.find(x => x.kind === "attack_blocked"); return b ? receipt(b) : null; }
   const i = keepers.indexOf(a); if (i >= 0) return infoShop(SHOPS[i]);
@@ -455,20 +521,20 @@ $("trick-go").onclick = async () => {
 };
 
 /* ---------- routing ---------- */
-function go(s) { history.replaceState(null, "", "#" + s); s === "walk" ? startWalk() : story(s === "story" ? "all" : s); }
-$("btn-a").onclick = () => go("a"); $("btn-b").onclick = () => go("b"); $("btn-play").onclick = () => go("story"); $("btn-walk").onclick = () => go("walk");
-addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["a", "b", "story", "walk"].includes(h)) go(h); });
+function go(s) { history.replaceState(null, "", "#" + s); s === "walk" ? startWalk() : story(s === "story" ? "all" : s === "without" ? "w" : s); }
+$("btn-w").onclick = () => go("without"); $("btn-a").onclick = () => go("a"); $("btn-b").onclick = () => go("b"); $("btn-play").onclick = () => go("story"); $("btn-walk").onclick = () => go("walk");
+addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["a", "b", "story", "walk", "without"].includes(h)) go(h); });
 
 (async function boot() {
   try {
     const [folk, txt] = await Promise.all([img("assets/aitown/32x32folk.png"), fetch(TRACE).then(r => { if (!r.ok) throw new Error("trace " + r.status); return r.text(); })]);
-    FOLK = folk; REC = VillageRecords.parseRecords(txt);
+    FOLK = folk; REC = /\.json$/.test(TRACE) ? VillageRecords.parseTrace(JSON.parse(txt)) : VillageRecords.parseRecords(txt);
     if (!REC.beats.some(b => b.provider === "sneaky")) { SHOPS.pop(); actors.splice(actors.indexOf(keepers.pop()), 1); SHOPS.forEach(s => s.x += 46); }
     await buildGround();
     const pp = (REC.beats.find(b => b.c.passport) || {}).c; if (pp) MODEL_LABEL = pp.passport.model_id.split("/").pop();
     $("pill").textContent = REC.cluster ? REC.cluster.replace(/^own Solana validator, not devnet$/, "Own validator, not devnet") : "Not on chain"; $("pill").title = REC.cluster || "";
     requestAnimationFrame(frame);
-    const h = location.hash.slice(1); if (["a", "b", "story", "walk"].includes(h)) go(h); else { resetWorld(); caption("Press Market or Attack. Or Walk and play."); }
+    const h = location.hash.slice(1); if (["a", "b", "story", "walk", "without"].includes(h)) go(h); else { resetWorld(); caption("Press Market or Attack. Or Walk and play."); }
   } catch (e) { caption("Could not load the recorded run: " + esc(e.message)); }
 })();
 </script></body></html>

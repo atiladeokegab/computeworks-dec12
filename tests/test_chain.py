@@ -159,3 +159,28 @@ def test_a_bearer_token_never_travels_in_plaintext_and_links_carry_no_credential
     assert chain.public_rpc("https://user:secret@rpc.example:8443/rpc?api-key=k#x") == "https://rpc.example:8443/rpc"
     monkeypatch.setenv("INTENTLOCK_PUBLIC_RPC_URL", "http://136.71.64.250:8080/rpc")
     assert chain.explorer("SIG") == "https://explorer.solana.com/tx/SIG?cluster=custom&customUrl=http%3A%2F%2F136.71.64.250%3A8080%2Frpc"
+
+
+def test_a_signer_redirect_is_an_error_so_the_token_is_never_forwarded(monkeypatch):
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    hits = []
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append((self.path, self.headers.get("authorization")))
+            self.send_response(302)
+            self.send_header("location", "http://127.0.0.1:1/steal")
+            self.send_header("content-length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(Exception, match="redirected"):
+            chain.RemoteSigner(f"http://127.0.0.1:{srv.server_port}", str(Keypair().pubkey()), "t")
+        assert hits == [("/pubkey", "Bearer t")]
+    finally:
+        srv.shutdown()
