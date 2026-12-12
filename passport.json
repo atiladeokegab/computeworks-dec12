@@ -1,0 +1,11 @@
+{
+  "passport_canonical": "{\"fingerprint_sha256\":\"864520e8f95b2d71cb8467e8e14f69b2e83d71780c00fcc78e9238f59533be82\",\"model_id\":\"Qwen/Qwen3-1.7B\",\"owner\":\"EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF\",\"schema\":\"paidmodel.passport/v1\",\"shares\":{\"data_owner\":1000,\"model_owner\":1000,\"provider\":8000},\"training\":{\"base_model\":\"Qwen/Qwen3-1.7B-Base\",\"datasets\":[{\"licence\":\"undisclosed (model weights: Apache-2.0)\",\"name\":\"Qwen3 pre-training corpus (undisclosed)\",\"paid_to\":\"AB4i379BfaYyFffX6nWYH5cdDCjyQfheuU3KU8vNAs6c\",\"sha256\":null,\"source_url\":\"https://arxiv.org/abs/2505.09388\"}],\"note\":\"Qwen publishes the recipe, not the data: a 36T-token corpus in 119 languages, then post-training\",\"self_declared\":true},\"weights_files\":[{\"name\":\"model-00001-of-00002.safetensors\",\"sha256\":\"169ad53ec313c3a34b06c0809216e4fc072cce444a5d4ff2b59690d064130ed5\"},{\"name\":\"model-00002-of-00002.safetensors\",\"sha256\":\"912becff8d60672aa8628ef08c05898d9adf17c2ad4ae3caf99b065622fdeff9\"}],\"weights_sha256\":\"55993f3289be219d4ec3a09f14af9c684d3542b8d57e9e125e397b77e7897276\"}",
+  "sha256": "d5080b4c16a632111759bbef1ccac2d5e025e2c52635a30d3d2dfc56ae529e41",
+  "signer": "EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF",
+  "signature": "vgbmhcUg9uX1Fmsxwnzc45VBaQEm2oKtY8HhMDjJdybM6fLRoNqwrnN6ztwKVU7npfNNXYdK69UGByjTJokPJLq",
+  "solana": {
+    "cluster": "devnet",
+    "posted": false,
+    "why": "wallet EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF has no devnet SOL (the RPC faucet is closed; fund it at faucet.solana.com)"
+  }
+}

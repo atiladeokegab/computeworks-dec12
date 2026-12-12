@@ -65,7 +65,9 @@ def harness_main(a) -> int:
                             do_post=a.post, post_fn=kit_post)
         gate = Gate(m, ledger)
     live = a.live and a.defence == "on"   # never a live payment without the gate
-    h = paidmodel.Harness(gate, key=KEY, live=live, check=a.defence == "on", run_id=run_id) if mod is paidmodel \
+    from intentlock import passport
+    h = paidmodel.Harness(gate, key=KEY, live=live, check=a.defence == "on", run_id=run_id, passport=passport.load()) \
+        if mod is paidmodel \
         else invoices.Harness(gate, key=KEY, live=live)
     h.records = ledger
     invoices.serve(h, a.port)

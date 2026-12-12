@@ -1,0 +1,60 @@
+"""Model passport: owner-signed, registered by memo; the harness pays only when ModelProof checked the passport's
+fingerprint (verify, the kit and the RPC mocked)."""
+import hashlib
+import json
+
+import pytest
+from solders.keypair import Keypair
+
+import intentlock.kitbridge as kb
+from intentlock import chain, paidmodel, passport
+from intentlock.gate import Gate
+from intentlock.manifest import plan
+
+FP = "f" * 64
+
+
+def make(tmp_path, fp=FP):
+    snap = tmp_path / "snap"
+    snap.mkdir(exist_ok=True)
+    (snap / "model-00001-of-00001.safetensors").write_bytes(b"weights")
+    (tmp_path / "ref.json").write_text(json.dumps({"model": paidmodel.CLAIMED, "fingerprint_sha256": fp}))
+    kp = Keypair()
+    return kp, passport.sign(passport.build(kp.pubkey(), tmp_path / "ref.json", snap), kp)
+
+
+def test_the_passport_is_signed_by_its_owner_and_names_the_weights_and_fingerprint(tmp_path):
+    kp, p = make(tmp_path)
+    body = json.loads(p["passport_canonical"])
+    assert body["owner"] == p["signer"] == str(kp.pubkey()) and body["fingerprint_sha256"] == FP
+    assert body["weights_files"][0]["sha256"] == hashlib.sha256(b"weights").hexdigest()
+    assert body["training"]["self_declared"] is True and sum(body["shares"].values()) == 10_000
+    assert all(ok for _, ok, _ in passport.check(p))
+    forged = {**p, "passport_canonical": p["passport_canonical"].replace(FP, "0" * 64)}
+    assert not all(ok for _, ok, _ in passport.check(forged))
+    assert not passport.check({**p, "signer": str(Keypair().pubkey())})[1][1], "signed by someone else"
+    assert not all(ok for _, ok, _ in passport.check(p, call=lambda m, a: None)), "not registered on devnet"
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps(forged))
+    with pytest.raises(ValueError, match="passport hash"):
+        passport.load(path)
+
+
+@pytest.mark.parametrize("measured, paid", [(FP, True), ("0" * 64, False)])
+def test_the_harness_pays_only_when_the_passports_fingerprint_was_the_one_checked(tmp_path, monkeypatch, measured, paid):
+    _, p = make(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(kb, "bridge", lambda op, **kw: {"ok": True, "tx": "SIG", "url": "u", "confirmation": {"status": "confirmed"},
+                                                         "commitment": {"commitment": "c"}})
+
+    def fake_verify(endpoint, evidence):
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": measured}}))
+        return {"verdict": "same", "exit_code": 0, "p_value": 0.9, "evidence_path": str(evidence), "evidence_sha256": "e" * 64}
+    led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64)
+    h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "ok", passport=p)
+    prov = paidmodel.PROVIDERS[0]
+    out = h.handle("pay_inference", {"provider": "honest", "endpoint": prov["endpoint"], "claimed_model": paidmodel.CLAIMED,
+                                     "to": prov["wallet"], "lamports": paidmodel.PRICE, "question": "q"})
+    assert ("result" in out) is paid and (paid or "passport's fingerprint" in out["blocked"])
+    body = json.loads(json.loads((tmp_path / "r.jsonl").read_text().splitlines()[0])["record_canonical"])
+    assert body["verification"]["fingerprint_match"] is paid and body["passport"]["sha256"] == p["sha256"]

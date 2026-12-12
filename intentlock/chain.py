@@ -73,21 +73,21 @@ def sign(body: dict, kp: Keypair) -> dict:
             "signature": str(kp.sign_message(text.encode())), "solana": None}
 
 
-def memo_tx(record: dict, kp: Keypair, blockhash: str) -> Transaction:
-    ix = Instruction(MEMO, (PREFIX + record["sha256"]).encode(), [AccountMeta(kp.pubkey(), True, True)])
+def memo_tx(record: dict, kp: Keypair, blockhash: str, prefix: str = PREFIX) -> Transaction:
+    ix = Instruction(MEMO, (prefix + record["sha256"]).encode(), [AccountMeta(kp.pubkey(), True, True)])
     return Transaction([kp], Message([ix], kp.pubkey()), Hash.from_string(blockhash))
 
 
-def post(record: dict, kp: Keypair, call=rpc, wait_s: float = 30) -> dict:
+def post(record: dict, kp: Keypair, call=rpc, wait_s: float = 30, prefix: str = PREFIX) -> dict:
     if call("getBalance", [str(kp.pubkey())])["value"] < 10_000:
         raise RuntimeError(f"wallet {kp.pubkey()} has no devnet SOL (the RPC faucet is closed; fund it at faucet.solana.com)")
-    tx = memo_tx(record, kp, call("getLatestBlockhash", [{"commitment": "confirmed"}])["value"]["blockhash"])
+    tx = memo_tx(record, kp, call("getLatestBlockhash", [{"commitment": "confirmed"}])["value"]["blockhash"], prefix)
     sig = call("sendTransaction", [base64.b64encode(bytes(tx)).decode(), {"encoding": "base64"}])
     deadline = time.time() + wait_s
     while time.time() < deadline:
         st = call("getSignatureStatuses", [[sig]])["value"][0]
         if st and st.get("confirmationStatus") in ("confirmed", "finalized") and not st.get("err"):
-            return {"cluster": "devnet", "tx": sig, "memo": PREFIX + record["sha256"],
+            return {"cluster": "devnet", "tx": sig, "memo": prefix + record["sha256"],
                     "url": f"https://explorer.solana.com/tx/{sig}?cluster=devnet"}
         time.sleep(1)
     raise RuntimeError(f"sent {sig} but not confirmed within {wait_s:.0f}s")
@@ -140,6 +140,18 @@ class Ledger:
             f.write(json.dumps(rec) + "\n")
 
 
+def get_tx(sig: str, call) -> dict | None:
+    tx = call("getTransaction", [sig, {"encoding": "jsonParsed", "commitment": "confirmed", "maxSupportedTransactionVersion": 0}])
+    return tx["transaction"]["message"] if tx else None
+
+
+def check_memo(sig: str, memo: str, signer: str, call, msg: dict | None = None) -> list[tuple[str, bool, str]]:
+    msg = msg or get_tx(sig, call)
+    memos = [i.get("parsed") for i in msg["instructions"] if i.get("program") == "spl-memo"] if msg else []
+    return [("on-chain memo", memo in memos, f"tx {sig}"),
+            ("on-chain signer", bool(msg) and msg["accountKeys"][0]["pubkey"] == signer, "fee payer")]
+
+
 def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
     """Per record: hash, signature, chain to the record before; the AttestedSignerAccount on devnet when the record
     claims an enclave; and memo plus fee payer when it was posted."""
@@ -160,12 +172,8 @@ def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
             out.append((f"{n} attested signer", *enclave.check_registered(r["signer"], att, call)))
         sol = r.get("solana") or {}
         if sol.get("tx"):
-            tx = call("getTransaction", [sol["tx"], {"encoding": "jsonParsed", "commitment": "confirmed",
-                                                      "maxSupportedTransactionVersion": 0}])
-            msg = tx["transaction"]["message"] if tx else None
-            memos = [i.get("parsed") for i in msg["instructions"] if i.get("program") == "spl-memo"] if msg else []
-            out.append((f"{n} on-chain memo", PREFIX + digest in memos, f"tx {sol['tx']}"))
-            out.append((f"{n} on-chain signer", bool(msg) and msg["accountKeys"][0]["pubkey"] == r["signer"], "fee payer"))
+            msg = get_tx(sol["tx"], call)
+            out.extend((f"{n} {name}", ok, d) for name, ok, d in check_memo(sol["tx"], PREFIX + digest, r["signer"], call, msg))
             if (pay := body.get("payment")) and body.get("decision") == "allowed":
                 moves = [i["parsed"]["info"] for i in (msg["instructions"] if msg else [])
                          if i.get("program") == "system" and (i.get("parsed") or {}).get("type") == "transfer"]

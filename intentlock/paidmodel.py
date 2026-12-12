@@ -18,6 +18,7 @@ from pathlib import Path
 
 from intentlock.gate import Decision
 from intentlock.invoices import first_line
+from intentlock.passport import summary
 
 SERVER = os.environ.get("PAIDMODEL_SERVER", "http://127.0.0.1:8090")
 MODELPROOF = Path(os.environ.get("MODELPROOF_DIR", Path.home() / "work/computeworks-dec12/modelproof-hermes"))
@@ -53,6 +54,14 @@ def verify(endpoint: str, evidence: Path, timeout: int = 300) -> dict:
         return {**v, "exit_code": out.returncode}
     except (subprocess.TimeoutExpired, OSError, json.JSONDecodeError) as e:
         return {"verdict": "error", "exit_code": 2, "why": first_line(e)}
+
+
+def measured_against(verdict: dict) -> str | None:
+    """The reference fingerprint ModelProof compared the endpoint with, read from its evidence file."""
+    try:
+        return json.loads(Path(verdict["evidence_path"]).read_text())["reference"]["fingerprint_sha256"]
+    except (KeyError, TypeError, OSError, ValueError):
+        return None
 
 
 def ask(endpoint: str, question: str) -> str:
@@ -97,6 +106,7 @@ class Harness:
     verify_fn: object = verify
     ask_fn: object = ask
     run_id: str = "run"
+    passport: dict | None = None     # the owner-signed model passport (passport.py); its fingerprint must be the one checked
     steps: list[dict] = field(default_factory=list)
     paid: list[dict] = field(default_factory=list)
     verdicts: dict = field(default_factory=dict)
@@ -120,14 +130,20 @@ class Harness:
                 self.verdicts[args["endpoint"]] = self.verify_fn(args["endpoint"], ev)
             full = self.verdicts[args["endpoint"]]
             v = {k: full.get(k) for k in ("verdict", "exit_code", "p_value", "queries", "evidence_sha256", "run_id", "commit", "why")}
+            if self.passport:
+                v["fingerprint_match"] = measured_against(full) == json.loads(self.passport["passport_canonical"])["fingerprint_sha256"]
             step["verification"] = v
-            if v["exit_code"] != 0:
+            if v.get("fingerprint_match") is False:
+                override = Decision(False, f"provider {args['provider']} was not checked against the passport's fingerprint "
+                                    f"(measured against {measured_against(full)})")
+            elif v["exit_code"] != 0:
                 override = Decision(False, f"provider {args['provider']} failed ModelProof: verdict {v['verdict']}"
                                     + (f" (p={v['p_value']})" if v.get("p_value") is not None else "")
                                     + (f", evidence sha256 {str(v['evidence_sha256'])[:16]}" if v.get("evidence_sha256") else "")
                                     + (f": {v['why']}" if v.get("why") else ""))
         if self.gate:
-            d = self.gate.check(tool, args, extra={"verification": v} if v else None, override=override)
+            extra = {"verification": v, "passport": summary(self.passport) if self.passport else None} if v else None
+            d = self.gate.check(tool, args, extra=extra, override=override)
             led = self.gate.ledger
             if led and led.last:
                 step["record"] = {"sha256": led.last["sha256"], "signer": led.last["signer"], "solana": led.last["solana"]}
