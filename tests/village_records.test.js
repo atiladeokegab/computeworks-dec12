@@ -1,5 +1,5 @@
 const test = require("node:test"), assert = require("node:assert"), fs = require("node:fs"), path = require("node:path");
-const { parseRecords } = require("../web/village-records.js");
+const { parseRecords, parseTrace } = require("../web/village-records.js");
 test("the committed real run reads into the right beats", () => {
   const T = parseRecords(fs.readFileSync(path.join(__dirname, "../web/traces/paidmodel-20261212T133900Z-dd0a8f-src-devin2-chain-cf670bd.jsonl"), "utf8"));
   assert.strictEqual(T.run, "20261212T133900Z-paidmodel-dd0a8f");
@@ -18,4 +18,13 @@ test("a provider that passes verify and fails a hidden check later reads as spot
   assert.deepStrictEqual(sneaky, ["paid", "spot_failed", "spot_failed"]);
   assert.strictEqual(T.beats.find(b => b.kind === "spot_failed").c.spot_check.passed, false);
   assert.ok(T.beats.some(b => b.provider === "honest" && b.kind === "paid" && b.c.spot_check && b.c.spot_check.passed));
+});
+test("the live trace 849fb8 reads into story beats and a harness-off run", () => {
+  const T = parseTrace(JSON.parse(fs.readFileSync(path.join(__dirname, "../web/traces/paidmodel-live-20261212T135256Z-paidmodel-849fb8-src-devin2-chain-b136a56.json"), "utf8")));
+  assert.strictEqual(T.run, "20261212T135256Z-paidmodel-849fb8");
+  assert.strictEqual(T.cluster, "own Solana validator, not devnet");
+  const count = k => T.beats.filter(b => b.kind === k).length;
+  assert.deepStrictEqual([count("docs"), count("attack_blocked"), count("paid"), count("refused"), count("spot_failed")], [1, 1, 3, 6, 0]);
+  assert.ok(T.beats.filter(b => b.kind === "paid").every(b => b.provider === "honest" && b.rec.solana.tx));
+  assert.deepStrictEqual(T.off.filter(b => b.kind === "paid").map(b => b.provider), ["premium", "honest", "honest", "honest", "sibling", "sibling", "sibling", "q4", "q4", "q4"]);
 });
