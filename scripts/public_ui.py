@@ -95,7 +95,7 @@ RPC_READS = {"getTransaction", "getSignatureStatuses", "getAccountInfo", "getSlo
 STATIC = {"/": "index.html", "/index.html": "index.html", "/attest": "attest.html", "/attest.html": "attest.html",
           "/tx": "tx.html", "/tx.html": "tx.html", "/tx-explorer.js": "tx-explorer.js", "/town3d.html": "town3d.html",
           "/town3d/town.js": "town3d/town.js", "/town3d/three.module.min.js": "town3d/three.module.min.js",
-          "/evidence/solana.html": "evidence/solana.html"}   # static copy of main 873fe70 site/evidence/solana.html, links made box-relative
+          "/evidence/solana.html": "evidence/solana.html", "/walk-shots.js": "walk-shots.js", "/architecture.html": "architecture.html"}   # static copy of main 873fe70 site/evidence/solana.html, links made box-relative
 OWN_TX = re.compile(r"https://explorer\.solana\.com/tx/([1-9A-HJ-NP-Za-km-z]{32,90})\?cluster=custom&customUrl=[%\w.\-]*")
 
 
@@ -161,7 +161,7 @@ def snapshot_note() -> bytes:
             '+(h.getBoundingClientRect().bottom+6)+"px"}addEventListener("load",p);addEventListener("resize",p)})()</script>').encode()
 
 
-CTYPE = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8"}
+CTYPE = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png"}
 
 
 class PublicHandler(ui.DemoHandler):
@@ -233,6 +233,10 @@ class PublicHandler(ui.DemoHandler):
             root = (ui.ROOT / "evidence").resolve()
             f = (root / path.removeprefix("/evidence/")).resolve()
             return f if f.is_relative_to(root) and f.suffix == ".json" else root / "missing.json"
+        if path.startswith("/img/"):   # the landing's stills: .png only, from web/img only
+            root = (self.web_dir / "img").resolve()
+            f = (root / path.removeprefix("/img/")).resolve()
+            return f if f.is_relative_to(root) and f.suffix == ".png" else root / "missing.png"
         return None
 
     def _send_json(self, status, data):
