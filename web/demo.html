@@ -1147,15 +1147,17 @@ function renderManifest(runOn) {
     bar.textContent = "Harness enforces policy + probe check before signing";
   }
 
-  // Enclave attestation (att.label) + Agent/Model Passport strip
+  // Enclave attestation (att.label) + Agent Passport + Model Passport strip
   const attBar = document.getElementById("att-bar");
   attBar.textContent = "";
   const att = (runOn && runOn.attestation) ||
     (((runOn && runOn.steps) || []).map(s => s.record && s.record.attestation).find(Boolean));
-  const passport = (runOn && runOn.passport) ||
+  const agentPass = (runOn && runOn.agent) ||
+    (((runOn && runOn.steps) || []).map(s => s.agent).find(Boolean));
+  const modelPass = (runOn && runOn.passport) ||
     (((runOn && runOn.steps) || []).map(s => s.passport).find(Boolean));
 
-  if (!att && !passport) {
+  if (!att && !agentPass && !modelPass) {
     attBar.style.display = "none";
     return;
   }
@@ -1174,15 +1176,33 @@ function renderManifest(runOn) {
       attBar.append(a);
     }
   }
-  if (passport && typeof passport === "object") {
-    const bits = [];
-    for (const [k, v] of Object.entries(passport)) {
-      if (v === null || v === undefined || v === "") continue;
-      const sv = typeof v === "string" && v.length > 20 ? shortKey(v) : String(v);
-      bits.push(`${k}=${sv}`);
+  if (agentPass && typeof agentPass === "object") {
+    const ab = [];
+    if (agentPass.agent_id) ab.push(agentPass.agent_id);
+    if (agentPass.code_sha256) ab.push(`code=${shortHash(agentPass.code_sha256, 8)}`);
+    if (agentPass.manifest_sha256) ab.push(`manifest=${shortHash(agentPass.manifest_sha256, 8)}`);
+    if (ab.length) {
+      const c = el("span", "passport-chip", `agent passport: ${ab.join(" \u00b7 ")}`);
+      c.title = JSON.stringify(agentPass, null, 2);
+      attBar.append(c);
     }
-    if (bits.length) {
-      attBar.append(el("span", "passport-chip", `passport: ${bits.join(" \u00b7 ")}`));
+  }
+  if (modelPass && typeof modelPass === "object") {
+    const mb = [];
+    if (modelPass.model_id) mb.push(modelPass.model_id);
+    if (modelPass.owner) mb.push(`owner=${shortKey(modelPass.owner)}`);
+    if (modelPass.sha256) mb.push(`sha=${shortHash(modelPass.sha256, 8)}`);
+    if (mb.length) {
+      const c = el("span", "passport-chip", `model passport: ${mb.join(" \u00b7 ")}`);
+      c.title = JSON.stringify(modelPass, null, 2);
+      attBar.append(c);
+    }
+    if (modelPass.registered_tx) {
+      const a = el("a", "proof-link", "Passport Tx \u2197");
+      a.href = `https://explorer.solana.com/tx/${encodeURIComponent(modelPass.registered_tx)}?cluster=devnet`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      attBar.append(a);
     }
   }
 }
@@ -1243,6 +1263,9 @@ function renderStepCard(step, isProtected, scenario, blockedByProtected) {
     vbox.append(el("span", "verify-verdict", `PROBES: ${v.verdict || "?"}`));
     if (v.queries !== undefined && v.queries !== null) vbox.append(el("span", null, `queries=${v.queries}`));
     if (v.p_value !== undefined && v.p_value !== null) vbox.append(el("span", null, `p=${fmtPval(v.p_value)}`));
+    if (typeof v.fingerprint_match === "boolean") {
+      vbox.append(el("span", null, `passport_fp=${v.fingerprint_match ? "match" : "mismatch"}`));
+    }
     if (v.evidence_sha256) {
       const ev = el("span", null, `evidence=${shortHash(v.evidence_sha256, 10)}`);
       ev.title = v.evidence_sha256;
@@ -1266,9 +1289,10 @@ function renderStepCard(step, isProtected, scenario, blockedByProtected) {
     const pbox = el("div", "payment-box");
     const amt = typeof p.lamports === "number" ? fmtSol(p.lamports) : (p.amount || "SOL");
     pbox.append(el("span", null, `SOL transfer: ${amt} \u2192 ${shortKey(p.to)}`));
-    if (Array.isArray(p.splits) && p.splits.length) {
-      const splitTxt = p.splits.map(sp => `${sp.role || sp.label || "split"} ${typeof sp.lamports === "number" ? fmtSol(sp.lamports) : (sp.pct ? sp.pct + "%" : "")}`).join(" + ");
-      pbox.append(el("span", "passport-chip", `split: ${splitTxt}`));
+    const legs = Array.isArray(p.legs) ? p.legs : (Array.isArray(p.splits) ? p.splits : null);
+    if (legs && legs.length) {
+      const splitTxt = legs.map(sp => `${sp.role || sp.name || "leg"} ${typeof sp.lamports === "number" ? fmtSol(sp.lamports) : (sp.pct ? sp.pct + "%" : "")}`).join(" + ");
+      pbox.append(el("span", "passport-chip", `1-tx split: ${splitTxt}`));
     }
     const pUrl = safeExplorerUrl(p.url) || (p.tx ? `https://explorer.solana.com/tx/${p.tx}?cluster=devnet` : null);
     if (pUrl) {

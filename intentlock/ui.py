@@ -150,6 +150,8 @@ def _enrich_records(payload: dict, scenario: str, cwd: Path = ROOT) -> dict:
                 first_body = json.loads(lines[0].get("record_canonical") or "{}")
                 if first_body.get("attestation") and not run.get("attestation"):
                     run["attestation"] = first_body["attestation"]
+                if first_body.get("agent") and not run.get("agent"):
+                    run["agent"] = first_body["agent"]
                 if first_body.get("passport") and not run.get("passport"):
                     run["passport"] = first_body["passport"]
             for step, rec in zip(steps, lines):
@@ -162,8 +164,13 @@ def _enrich_records(payload: dict, scenario: str, cwd: Path = ROOT) -> dict:
                     }
                 if body.get("attestation") and not step["record"].get("attestation"):
                     step["record"]["attestation"] = body["attestation"]
+                if body.get("agent") and not step.get("agent"):
+                    step["agent"] = body["agent"]
                 if body.get("passport") and not step.get("passport"):
                     step["passport"] = body["passport"]
+                if body.get("payment") and isinstance(step.get("payment"), dict):
+                    if body["payment"].get("legs") and not step["payment"].get("legs"):
+                        step["payment"]["legs"] = body["payment"]["legs"]
     return payload
 
 
