@@ -12,9 +12,7 @@ When an autonomous agent holds a budget and shops for open-weight AI inference p
 
 > **Headline probe benchmark:** *Pending Hermes's published `run_id + commit`.* Swaps caught before payment (vs label-only and one-canary controls) and honest false refusals will populate here and on the live demo chart once the run completes.
 
-[Open pitch deck (PDF)](docs/paidmodel.pdf) · [HTML slides](docs/paidmodel.html) · [5-minute stage script + Q&A](docs/demo-script.md) · [Browser verifier](web/verify.html) · [Signed decision log](docs/evidence/invoice-decisions.jsonl)
-
-![PaidModel / IntentLock split-screen demo](docs/assets/demo-invoice.png)
+[Open animated stage deck](docs/deck/index.html) · [Spoken script (from deck)](docs/deck/SCRIPT.md) · [Offline PDF fallback](docs/paidmodel.pdf) · [Stage run-of-show + Q&A](docs/demo-script.md) · [Browser verifier](web/verify.html) · [Signed decision log](docs/evidence/invoice-decisions.jsonl)
 
 ## Why now
 
