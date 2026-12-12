@@ -1,0 +1,22 @@
+[package]
+name = "paygate"
+version = "0.1.0"
+edition = "2021"
+description = "Pays only when an attested signer signed the decision record in the same transaction."
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+solana-program = "4.1"
+solana-system-interface = { version = "3.3", features = ["bincode"] }
+solana-sdk-ids = "3.1"
+solana-sysvar = { version = "4.3", features = ["bincode"] }
+
+[features]
+# Demo build only: the program registers its own test signers instead of trusting the TDX verifier.
+test-signer = []
+no-entrypoint = []
+
+[workspace]
