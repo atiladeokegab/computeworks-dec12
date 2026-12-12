@@ -55,11 +55,98 @@ def test_pure_js_matches_webcrypto_on_a_real_run():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
-def test_attested_signer_block_passes_build_attests_vector():
+def test_attestation_block_expired_wrong_or_missing_pda_null_clock_and_rpc_error():
     block = HTML.split("// <attested-signer>")[1].split("\n", 1)[1].split("// </attested-signer>")[0]
     vector = (ROOT / "tests" / "verify_attested_signer.vector.mjs").read_text()
     out = subprocess.run(["node", "--input-type=module", "-e", block + vector], capture_output=True, text=True)
-    assert out.returncode == 0 and "all checks pass" in out.stdout, out.stderr
+    assert out.returncode == 0 and "attestation cases: all pass" in out.stdout, out.stderr
+
+
+CHROME = next(iter(sorted(Path.home().glob(".cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell"))), None)
+SEALED = "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62"
+RUN = "20261212T140608Z-paidmodel-704707"
+ACCOUNT = re.search(r'const DATA = "([^"]+)"', (ROOT / "tests" / "verify_attested_signer.vector.mjs").read_text()).group(1)
+
+
+def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts: int = 99):
+    """Serve verify.html, the records and a fake read-only RPC on 127.0.0.1, drive the page in headless Chrome.
+    The fake RPC answers getAccountInfo with the real 9arXR account for its first live_accounts calls, then with none."""
+    import base64, http.server, threading, time
+    calls = {"getAccountInfo": 0}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def reply(self, body: bytes, kind: str):
+            self.send_response(200); self.send_header("Content-Type", kind); self.end_headers(); self.wfile.write(body)
+        def do_GET(self):
+            self.reply(HTML.encode() if self.path.startswith("/verify.html") else records.encode(), "text/html" if "verify" in self.path else "text/plain")
+        def do_POST(self):
+            req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            m, result = req["method"], None
+            time.sleep(0.01)   # a little latency, so overlapping Verify runs would interleave
+            if m == "getAccountInfo":
+                calls[m] += 1
+                if calls[m] <= live_accounts:
+                    result = {"value": {"owner": "JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi", "data": [ACCOUNT, "base64"]}}
+                else:
+                    result = {"value": None}
+            elif m == "getSlot":
+                result = 8327
+            elif m == "getBlockTime":
+                result = 1797085098
+            self.reply(json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": result}).encode(), "application/json")
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    chrome = subprocess.Popen([str(CHROME), "--headless", "--disable-gpu", "--remote-debugging-port=0", f"--user-data-dir={tmp_path}", "about:blank"],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        port_file = tmp_path / "DevToolsActivePort"
+        for _ in range(100):
+            if port_file.exists() and port_file.read_text().strip():
+                break
+            time.sleep(0.1)
+        url = f"http://127.0.0.1:{srv.server_address[1]}/verify.html?record=/records/r.jsonl&{query}"
+        out = subprocess.run(["node", str(ROOT / "tests" / "verify_page_cdp.mjs"), port_file.read_text().split()[0], url, str(clicks)],
+                             capture_output=True, text=True, timeout=240)
+        assert out.returncode == 0, out.stderr
+        return json.loads(out.stdout), calls
+    finally:
+        chrome.kill(); srv.shutdown()
+
+
+needs_chrome = pytest.mark.skipif(CHROME is None or not shutil.which("node"), reason="needs Playwright's headless Chrome and node")
+
+
+@needs_chrome
+def test_page_labels_the_key_only_when_its_signature_and_expected_signer_verify(tmp_path):
+    good = LOG.read_text()
+    ok, _ = run_page(tmp_path / "a", good, f"rpc=/rpc&signer={SEALED}&run={RUN}")
+    assert "Intel TDX sealed key" in ok["first"], ok
+    lines = good.splitlines(); first = json.loads(lines[0])
+    first["signature"] = "1" + first["signature"][1:]   # the first record's signature no longer verifies
+    bad_sig, _ = run_page(tmp_path / "b", "\n".join([json.dumps(first)] + lines[1:]) + "\n", f"rpc=/rpc&signer={SEALED}&run={RUN}")
+    other, _ = run_page(tmp_path / "c", good, f"rpc=/rpc&signer=7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA&run={RUN}")
+    for page in (bad_sig, other):
+        assert "Intel TDX" not in page["first"] and "not shown: the first record's signature or expected signer did not verify" in page["first"], page
+
+
+@needs_chrome
+def test_a_deferred_page_says_pending_not_checked(tmp_path):
+    # no rpc= on a page that is not the live demo: the on-chain checks, the key's label included, are deferred to it
+    page, calls = run_page(tmp_path, LOG.read_text(), f"signer={SEALED}&run={RUN}")
+    assert "Signing key: pending: checked on the live demo" in page["first"] and "Intel TDX" not in page["first"], page
+    assert calls["getAccountInfo"] == 0, calls
+
+
+@needs_chrome
+def test_each_verify_run_looks_the_key_up_again_and_overlapping_clicks_wait_their_turn(tmp_path):
+    # the account is live for the first lookup only: a cache kept across runs would keep saying "Intel TDX"
+    page, calls = run_page(tmp_path, LOG.read_text(), f"rpc=/rpc&signer={SEALED}&run={RUN}", clicks=2, live_accounts=1)
+    assert "Intel TDX sealed key" in page["first"] and "Intel TDX sealed key" not in page["after"], page
+    assert "not hardware-attested" in page["after"] and calls["getAccountInfo"] == 3, (page, calls)
+    total = lambda t: re.search(r"of (\d+) checks", t).group(1)
+    assert total(page["first"]) == total(page["after"]) and page["rows"] == 15, page
 
 
 def test_presentation_only_links_reachable_pages():
