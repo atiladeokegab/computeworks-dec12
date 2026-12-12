@@ -4,7 +4,7 @@ Generated from the deck's speaker notes (press N in the deck). Each [click] is o
 
 ### 1. Same model name. Not the same model.
 
-Open-weight models are sold by many hosts under the same name. Moonshot tested its own Kimi K2 model: the official API scored 100 percent on tool calls; some third-party providers scored about 86. **[click]** And this is a big market: 106 billion dollars of AI inference in 2025, heading for 255 billion by 2030. More and more of it is spent by agents, with no human checking which model answered.
+Open-weight models are sold by many hosts under one name. Moonshot tested Kimi K2: its official API scored 100 percent on tool calls; some resellers scored about 86. **[click]** That is in a market of 106 billion dollars in 2025, heading for 255 billion by 2030, more and more of it spent by agents that never check which model answered.
 
 _Source: Moonshot K2 Vendor Verifier, results of 2025-11-15 (github.com/MoonshotAI/K2-Vendor-Verifier): official API 100% tool-call schema accuracy, several OpenRouter providers 85.8%–87.1%. Substitution is hard to catch from outputs alone: arXiv 2504.04715, "Are You Getting What You Pay For? Auditing Model Substitution in LLM APIs". Market: MarketsandMarkets, Feb 2025, USD 106.15B (2025) to 254.98B (2030). Via COMMERCIAL.md (devin2/commercial 49d1bf3)._
 
@@ -22,7 +22,7 @@ _Source: Real run 20261212T135256Z-paidmodel-849fb8: same agent, defence off, dr
 
 ### 4. Four checks around every paid call.
 
-PaidModel puts four checks around every paid call. **[click]** ModelProof: hidden probes must match the real model before any payment. **[click]** IntentLock: money goes only to the approved shop, only the agreed amount. **[click]** One Solana transaction pays the shop, the model owner and the data owner. **[click]** After payment, hidden spot checks keep testing.
+PaidModel puts four checks around every paid call. **[click]** ModelProof: hidden probes must match the real model before payment. **[click]** IntentLock: money goes only to the approved shop, for the agreed amount. **[click]** One Solana transaction pays shop, model owner and data owner. **[click]** After payment, spot checks keep testing.
 
 _Source: modelproof/ (fingerprint, fail-closed), intentlock/ (gate), kit/ (one-tx split + Memo), spot checks after payment; pictures: village v6 start and v7 cutaway screenshots_
 
@@ -40,15 +40,15 @@ _Source: Devnet tx 51Hc8NEqXAK4…qo7tr (issue_tdx_challenge, EKfH, slot 5322990
 
 ### 7. Cheaper models failed every probe.
 
-Does it work? A cheaper Qwen3-0.6B failed all 64 hidden probes; a 4-bit copy of the real model, also 64 of 64. The honest shop was never wrongly refused. **[click]** Checking one call in four, a cheat has a 6.8 percent chance of lasting ten calls, at about 22 tokens a check.
+Does it work? A cheaper Qwen3-0.6B failed all 64 hidden probes; a 4-bit copy, also 64 of 64. The honest shop was never wrongly refused. **[click]** Checking one call in four, a cheat lasting ten calls has a 6.8 percent chance, at about 22 tokens a check.
 
 _Source: Hermes run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape = (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens_
 
 ### 8. A verified tier, paid inside the payment.
 
-Who pays for this? **[click]** First, agent platforms and routers: they resell inference they cannot prove, and pay 1 percent of verified spend, taken inside the same transaction. **[click]** Then GPU marketplaces: 499 dollars a month per verified endpoint. **[click]** And model owners get their passport free, and a share of every verified call.
+Who pays? **[click]** First, agent platforms and routers: 1 percent of verified spend, inside the same transaction. **[click]** Then GPU marketplaces: 499 dollars a month per verified endpoint. **[click]** Model owners get their passport free, and a share of every verified call.
 
-_Source: Prices are our proposal (COMMERCIAL.md, devin2/commercial 49d1bf3): agent platforms and routers 1% of verified spend as one extra leg in the same payment tx ($0.0005 minimum); GPU marketplaces and inference providers $499/month per verified endpoint; model owners passport free, private probe pool and TDX signing as an enterprise add-on. OpenRouter run-rate $10M (Oct 2024) to over $100M (May 2025), OpenRouter, June 2025._
+_Source: Prices are our proposal (COMMERCIAL.md, devin2/commercial 49d1bf3): agent platforms and routers 1% of verified spend as one extra leg in the same payment tx ($0.0005 minimum); GPU marketplaces and inference providers $499/month per verified endpoint; model owners passport free, private probe pool and TDX signing as an enterprise add-on._
 
 ### 9. Ada's agent paid the real shop.
 
@@ -94,6 +94,6 @@ _Source: Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator; d
 
 ### 16. Paid inside the payment, from day one.
 
-Commercial potential: the fee is one more leg in a transaction that already happens. One router's run-rate went from 10 million to over 100 million dollars a year in seven months; one percent of that is a million a year.
+Commercial potential: the fee is one more leg in a transaction that already happens.
 
-_Source: COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal; OpenRouter run-rate about $10M in Oct 2024 and over $100M by May 2025 (OpenRouter, June 2025); 1% is arithmetic, not a forecast._
+_Source: COMMERCIAL.md (devin2/commercial 49d1bf3): prices are our proposal. Receipt: run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator._
