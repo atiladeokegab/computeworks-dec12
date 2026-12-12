@@ -56,7 +56,7 @@ body.film #ctl,body.film .hint{display:none}
   <canvas id="cv" width="1440" height="900" aria-label="Village map: click a building or a person to read its real record"></canvas>
   <div id="layer"></div>
   <div id="hud">
-    <div class="brand">PaidModel</div>
+    <div class="brand"><a href="index.html" style="color:inherit;text-decoration:none" title="PaidModel home">PaidModel</a></div>
     <div class="stat">Spent <b id="h-spent">0 SOL</b></div>
     <div class="stat">Paid <b id="h-paid">0</b></div>
     <div class="stat"><span id="l-fakes">Fake shops caught</span> <b id="h-fakes">0</b></div>
@@ -100,6 +100,9 @@ const BOX = "http://136.71.64.250:8080";   // the public box: verify page and /r
 const RPC = Q.get("rpc") || "/rpc";   // our validator's JSON-RPC, same origin on the box; elsewhere the live rows say they cannot reach it
 // From this run's evidence (docs/evidence/SOLANA.md on main); shown next to what the validator answers live.
 const SEAL = { account: "9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R", passportTx: "4rXiL2xE5a9ieA1jgaa51okFgvydCeV8WUPV3tc3PVGRWHYQAKysp1goAKCXyn4Qs3WzrT8bc8Czq1JtHUF9h88p" };
+// Devnet, the organisers' official programs (evidence/devnet-official-route.json on zeus/security 941cea2).
+const DEVNET = { challenge: "51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr", consumer: "DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe" };
+const devnetLink = (sig, text) => "<a href='https://explorer.solana.com/tx/" + sig + "?cluster=devnet' target=_blank rel=noopener>" + text + "</a>";
 const PROGRAM = { "11111111111111111111111111111111": "System Program (transfers)", "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr": "Memo Program (record hash)" };
 const boxUrl = p => (location.origin === BOX ? "/" : BOX + "/") + p;   // the box's explorer and attestation pages: same origin there, absolute elsewhere
 const txLink = (sig, text) => "<a href='" + esc(boxUrl("tx.html?sig=" + encodeURIComponent(sig) + "&run=" + encodeURIComponent(REC.run || ""))) + "' target=_blank rel=noopener>" + text + "</a>";
@@ -118,7 +121,7 @@ function setPaused(v) { PAUSED = v; $("pause").style.display = v ? "block" : "no
 /* ---------- fit ---------- */
 let SW = 1440;   // stage width: grows with the window's aspect so the village fills the width (no side bars)
 function fit() { SW = Math.max(1440, Math.min(2400, Math.round(900 * innerWidth / innerHeight))); const st = $("stage"); st.style.width = SW + "px"; cv.width = SW; cv.style.width = SW + "px"; OX = (SW - 1440) / 2 - 16;
-  const s = Math.min(innerWidth / SW, innerHeight / 900); st.style.transform = "translate(-50%,-50%) scale(" + s + ")"; const lg = $("legend"); lg.style.left = (60 * 2 + OX) + "px"; lg.style.top = "505px"; }
+  const s = Math.min(innerWidth / SW, innerHeight / 900); st.style.transform = "translate(-50%,-50%) scale(" + s + ")"; const lg = $("legend"); lg.style.left = (60 * 2 + OX) + "px"; lg.style.top = "505px"; fitHud(); }
 
 /* ---------- world: ai-town ground, our buildings ---------- */
 const SC = 2, OY = -30; let OX = -16;                     // world px -> stage px: x*2-16, y*2-30
@@ -290,7 +293,8 @@ let busyWander = false;
 let REC = null, MODEL_LABEL = "Qwen3-1.7B";
 const pins = [], stats = { spent: 0, paid: 0, fakes: 0, ref: 0, att: 0 }, caught = new Set();
 function catchShop(b) { caught.add(b.provider); stats.fakes = caught.size; if (b.c.decision !== "allowed") stats.ref++; hud(); }
-function hud() { $("h-spent").textContent = sol(stats.spent); $("h-paid").textContent = stats.paid; $("h-fakes").textContent = OFF ? stats.fakes + (stats.fakes === 1 ? " shop" : " shops") : stats.fakes; $("h-ref").textContent = stats.ref; $("h-att").textContent = stats.att; }
+function hud() { $("h-spent").textContent = sol(stats.spent); $("h-paid").textContent = stats.paid; $("h-fakes").textContent = OFF ? stats.fakes + (stats.fakes === 1 ? " shop" : " shops") : stats.fakes; $("h-ref").textContent = stats.ref; $("h-att").textContent = stats.att; fitHud(); }
+function fitHud() { const h = $("hud"); h.style.zoom = 1; if (h.scrollWidth > h.clientWidth) h.style.zoom = h.clientWidth / h.scrollWidth * 0.995; }   // a wider font or a narrow window shrinks the bar instead of cutting a button
 function resetWorld() {
   pins.length = 0; Object.assign(stats, { spent: 0, paid: 0, fakes: 0, ref: 0, att: 0 }); caught.clear(); hud(); layer.querySelectorAll(".stamp,.tag").forEach(e => e.remove()); bubbles.forEach(b => b.remove()); bubbles.clear(); flyers.length = 0;
   Object.assign(agent, { x: 150, y: STREET_Y + 4, path: null, dir: "down" }); Object.assign(banker, { x: BANK.x + BANK.w / 2 + 22, y: BANK.y + BANK.h + 14, path: null, glass: null, dir: "down" });
@@ -299,7 +303,7 @@ function resetWorld() {
   received.model_owner = received.data_owner = 0;
   SHOPS.forEach(s => { s.truth = null; s.stamped = s.spotted = null; s.boarded = s.kicked = false; });
   Object.assign(ada, { x: 112, y: STREET_Y + 34, path: null, dir: "right" });
-  OFF = false; $("l-fakes").textContent = "Fake shops caught"; $("offnote").style.display = "none"; $("chip").style.display = "none"; hud();
+  OFF = false; $("l-fakes").textContent = "Fake shops caught"; $("offnote").style.display = "none"; $("chip").style.display = "none"; hud(); houseTag("model_owner"); houseTag("data_owner");
 }
 let OFF = false;
 const received = { model_owner: 0, data_owner: 0 };
@@ -345,7 +349,7 @@ async function beatPaid(b, r, full) {
   if (full) await wait(1600);
 }
 const houseTags = {};
-function houseTag(role) { const h = HOUSES[role]; if (!houseTags[role] || !houseTags[role].isConnected) houseTags[role] = tag(h.x + h.w / 2, h.y + h.h + 2, ""); houseTags[role].textContent = h.name + " +" + sol(received[role]); }
+function houseTag(role) { const h = HOUSES[role]; if (!houseTags[role] || !houseTags[role].isConnected) houseTags[role] = tag(h.x + h.w / 2, h.y + h.h + 2, ""); houseTags[role].textContent = h.name + (received[role] ? " +" + sol(received[role]) : ""); }
 async function beatRefused(b, r, full) {
   const s = shopOf(b.provider), d = door(s), v = b.c.verification || {};
   if (full) caption("Same sign. Is it the same model?");
@@ -563,6 +567,7 @@ async function infoSealed() {
     ["Why it matters", "Every VERIFIED and REFUSED stamp is signed by this key. The account is what lets you trust the stamp."],
     ["Model passport tx", mono(SEAL.passportTx) + "<div id=live-pass class=live>Asking the validator...</div>"],
     ["What it proves", "The signing key was made inside an Intel TDX machine. It does not measure our Python code."],
+    ["Official devnet programs", signer === "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62" ? devnetLink(DEVNET.challenge, "Verifier EKfH…ZZZh: issue_tdx_challenge, success") + "<br>" + devnetLink(DEVNET.consumer, "Consumer A5cS…cUZZ: execute_session_action, refused") + "<br>This sealed key transacts with the official devnet verifier. The official consumer refuses it until the organisers add a TDX policy. The key is not attested on devnet." : ""],
     ["Chain", esc(REC.cluster)], ["Spent so far", esc(sol(stats.spent))]]);
   const acct = $("live-acct"); liveTx(SEAL.passportTx, $("live-pass"), null);
   try { const L = await sealLookup(); if (!acct.isConnected) return;

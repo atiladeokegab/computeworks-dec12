@@ -9,11 +9,11 @@ git fetch -q "$REMOTE"
 # Every source is pinned to a reviewed commit that is on main (lead's rule, 12 Dec 15:01Z): never a branch tip.
 # Change a pin only when the lead names the new reviewed commit.
 declare -A PIN=(
-  [zeus/arena]=38b229291c184a48e10bb982265f8b00c81d41a3
-  [hephaestus/docs]=c53e17441ffd8ef78b64c1b513e6280977642c09
+  [zeus/arena]=ef7fe6372b24b7d80aac22c2e6f4af666c15a95a
+  [zeus/deck]=b37d751923e187d2e534289f17163d077f8411d1
   [zeus/verifyjs]=71381afe2d5b942380bea2918fd7a2b0b0240816
-  [zeus/explorer]=994aa6e976fbc32799f315c0952b696d2134b676
-  [zeus/attestview]=37582288039eb971d9aef77f3368ae4aa7c3607e
+  [zeus/explorer]=67930d340e808a39d4b888aa91d78a35d2765791
+  [zeus/attestview]=cd1b8546d3d70668d2a6f9b11fdc651bfb713803
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
   [zeus/evidence]=ae3d93a3cbf8ee18c104a1f76269a88d78119497
 )
@@ -25,12 +25,14 @@ rm -rf site && mkdir -p site
 : > site/SOURCES.txt
 copy zeus/arena web site && cp -a site/web/. site/ && rm -rf site/web   # arena.html with its assets/, scripts and traces/; verify.html is replaced below
 rm -f site/demo.html         # needs the local intentlock-ui server
-copy hephaestus/docs docs/deck site
+copy zeus/deck docs/deck site
 copy zeus/verifyjs web/verify.html site   # works over plain http too (pure-JS SHA-256/Ed25519)
 copy zeus/explorer web/tx.html site; copy zeus/explorer web/tx-explorer.js site   # reads the box's /rpc; on Pages it says the RPC did not answer
 copy zeus/attestview web/attest.html site
 # On Pages (https) the arena cannot reach our validator; make its message link to the live box.
 sed -i -e 's|On the live box this row|On the <a href=\\"http://136.71.64.250:8080/arena\\">live box</a> this row|' -e 's/\.textContent = NO_RPC/.innerHTML = NO_RPC/g' site/arena.html
+sed -i 's|<div class="brand">PaidModel</div>|<div class="brand"><a href="index.html" style="color:inherit;text-decoration:none" title="PaidModel home">PaidModel</a></div>|' site/arena.html   # back to the Pages index
+grep -q 'href="index.html"' site/arena.html || echo "WARNING: arena has no link back to the index" >&2
 grep -q '8080/arena\\">live box' site/arena.html || echo "WARNING: arena's cannot-reach message is not linked to the live box" >&2
 copy devin2/chain records site
 copy zeus/evidence docs/evidence site
@@ -51,7 +53,8 @@ cat > site/index.html <<EOF
 <p>Ada's support agent buys Qwen3-1.7B answers per call from GPU nodes on Solana. Any node can claim any model, and a poisoned ticket can tell her agent to pay someone else. With PaidModel her agent pays only for the model it was sold, only to the payees her own task approved, and every decision is signed and pinned on chain. Problem, users and how it runs in production: <a href="https://github.com/atiladeokegab/computeworks-dec12#readme">README</a>.</p>
 <h2>Try it</h2>
 <ul>
-<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the village arena running against our harness. The real model is paid; the fakes and the poisoned payee get 0 SOL (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="http://136.71.64.250:8080/"><b>Start here: the live demo box</b></a>: the judges' landing page, with the village, transactions, attestation and verify (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="http://136.71.64.250:8080/arena">Live village</a>: the village arena running against our harness. The real model is paid; the fakes and the poisoned payee get 0 SOL (live until 18:30 today; own Solana validator, not devnet).</li>
 <li><a href="arena.html">Arena replay</a>: the same village playing a real recorded, signed run, always online.</li>
 </ul>
 <h2>Attestation on the official devnet programs</h2>
@@ -68,7 +71,7 @@ cat > site/index.html <<EOF
 <h2>Verify it yourself</h2>
 <ul>
 <li><a href="http://136.71.64.250:8080/verify.html?record=/records/20261212T142132Z-paidmodel-c3c9b3.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T142132Z-paidmodel-c3c9b3&amp;rpc=http://136.71.64.250:8080/rpc">Verify the live run</a>, on-chain checks included (live until 18:30 today).</li>
-<li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN">Verify a signed run here</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain; its transactions went to $CLUSTER, so the on-chain checks run on the live demo. Or <a href="verify.html">paste your own record</a>.</li>
+<li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN&amp;rpc=http://136.71.64.250:8080/rpc">Verify a signed run here</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain; its transactions went to $CLUSTER, so the on-chain checks run on the live demo. Or <a href="verify.html?rpc=http://136.71.64.250:8080/rpc">paste your own record</a>.</li>
 </ul>
 <h2>More</h2>
 <ul>

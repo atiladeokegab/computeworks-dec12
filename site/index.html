@@ -6,7 +6,8 @@
 <p>Ada's support agent buys Qwen3-1.7B answers per call from GPU nodes on Solana. Any node can claim any model, and a poisoned ticket can tell her agent to pay someone else. With PaidModel her agent pays only for the model it was sold, only to the payees her own task approved, and every decision is signed and pinned on chain. Problem, users and how it runs in production: <a href="https://github.com/atiladeokegab/computeworks-dec12#readme">README</a>.</p>
 <h2>Try it</h2>
 <ul>
-<li><a href="http://136.71.64.250:8080/arena"><b>Live demo</b></a>: the village arena running against our harness. The real model is paid; the fakes and the poisoned payee get 0 SOL (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="http://136.71.64.250:8080/"><b>Start here: the live demo box</b></a>: the judges' landing page, with the village, transactions, attestation and verify (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="http://136.71.64.250:8080/arena">Live village</a>: the village arena running against our harness. The real model is paid; the fakes and the poisoned payee get 0 SOL (live until 18:30 today; own Solana validator, not devnet).</li>
 <li><a href="arena.html">Arena replay</a>: the same village playing a real recorded, signed run, always online.</li>
 </ul>
 <h2>Attestation on the official devnet programs</h2>
@@ -23,7 +24,7 @@
 <h2>Verify it yourself</h2>
 <ul>
 <li><a href="http://136.71.64.250:8080/verify.html?record=/records/20261212T142132Z-paidmodel-c3c9b3.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T142132Z-paidmodel-c3c9b3&amp;rpc=http://136.71.64.250:8080/rpc">Verify the live run</a>, on-chain checks included (live until 18:30 today).</li>
-<li><a href="verify.html?record=records/20261212T140608Z-paidmodel-704707.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T140608Z-paidmodel-704707">Verify a signed run here</a> (<code>records/20261212T140608Z-paidmodel-704707.jsonl</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain; its transactions went to own Solana validator, not devnet, so the on-chain checks run on the live demo. Or <a href="verify.html">paste your own record</a>.</li>
+<li><a href="verify.html?record=records/20261212T140608Z-paidmodel-704707.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T140608Z-paidmodel-704707&amp;rpc=http://136.71.64.250:8080/rpc">Verify a signed run here</a> (<code>records/20261212T140608Z-paidmodel-704707.jsonl</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain; its transactions went to own Solana validator, not devnet, so the on-chain checks run on the live demo. Or <a href="verify.html?rpc=http://136.71.64.250:8080/rpc">paste your own record</a>.</li>
 </ul>
 <h2>More</h2>
 <ul>
