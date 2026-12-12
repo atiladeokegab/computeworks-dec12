@@ -234,8 +234,8 @@
     <p class="src">Run 20261212T140608Z-paidmodel-704707, record 3. Bar lengths are the true 8:1:1 split.</p>
   </section>
 
-  <section class="slide" data-cues="tech-v-arrive,tech-v-1,tech-v-2,tech-v-3"
-    data-notes="Anyone can check it, in a browser, with no server of ours. [click] Fifteen records, 179 of 179 checks pass. [click] Change one byte, and it fails. [click] On our own validator, with a test signer, a paygate program pays only with an attested signature, to allowlisted payees, within the cap.">
+  <section class="slide" data-cues="tech-v-arrive,tech-v-1,tech-v-2,tech-v-3,st_pg_rows"
+    data-notes="Anyone can check it, in a browser, with no server of ours. [click] Fifteen records, 179 of 179 checks pass. [click] Change one byte, and it fails. [click] On our own validator, with a test signer, a paygate program pays only with an attested signature, to allowlisted payees, within the cap. [click] On chain, on our own validator: the right payee passes; a wrong payee and an unattested signer are refused.">
     <div class="kicker">Technology · 5 of 5</div>
     <h2 class="title">Anyone can check it.</h2>
     <svg class="tech-svg" viewBox="0 0 1920 1080">
@@ -253,7 +253,16 @@
         <text class="tx" x="120" y="726">On our own validator, a paygate program pays only with an attested signature,</text>
         <text class="tx" x="120" y="762">to allowlisted payees, within the cap (demo test signer). Run hash anchored on public devnet.</text>
       </g>
+    <g class="reveal" data-step="4">
+        <rect x="0" y="225" width="1920" height="580" fill="var(--bg)"/>
+        <text class="tx k" x="120" y="262">PAYGATE, THREE REAL TRANSACTIONS</text>
+        <text x="120" y="380" style="font-size:43px;fill:var(--ours)">✓ PASS: attested signer, allowlisted payee: paid</text>
+        <text x="120" y="500" style="font-size:43px;fill:var(--risk)">✗ WrongPayee: payee not on the list: refused (Custom 3)</text>
+        <text x="120" y="620" style="font-size:43px;fill:var(--risk)">✗ NotAttested: signer without attestation: refused (Custom 5)</text>
+        <text x="120" y="720" style="font-family:var(--mono);font-size:24px;fill:var(--muted)">paygate program · our own validator · demo test signer</text>
+      </g>
     </svg>
+    <p class="src">Paygate transactions on our own validator, demo test signer: PASS 33Mm4AcU…, WrongPayee 2wEqRbfn…, NotAttested GpPQeDRx…</p>
   </section>
 
   <!-- measured data -->

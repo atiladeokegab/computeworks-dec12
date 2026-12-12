@@ -26,4 +26,5 @@ Deck.scene({
   st11_now(t) { st11(t, 0); }, st11_next(t) { st11(t, 1); }, st11_then(t) { st11(t, 2); }, st11_vision(t) { st11(t, 3); }, st11_ask() {},
   st12_ada(t) { coinTo(t, 760, 470); coinFill(t, '#2FBF6C'); },
   st12_try(t) { coinOff(t); },
+  st_pg_rows() {},
 });

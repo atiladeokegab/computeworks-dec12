@@ -42,7 +42,9 @@ _Source: Run 20261212T140608Z-paidmodel-704707, record 3. Bar lengths are the tr
 
 ### 8. Anyone can check it.
 
-Anyone can check it, in a browser, with no server of ours. **[click]** Fifteen records, 179 of 179 checks pass. **[click]** Change one byte, and it fails. **[click]** On our own validator, with a test signer, a paygate program pays only with an attested signature, to allowlisted payees, within the cap.
+Anyone can check it, in a browser, with no server of ours. **[click]** Fifteen records, 179 of 179 checks pass. **[click]** Change one byte, and it fails. **[click]** On our own validator, with a test signer, a paygate program pays only with an attested signature, to allowlisted payees, within the cap. **[click]** On chain, on our own validator: the right payee passes; a wrong payee and an unattested signer are refused.
+
+_Source: Paygate transactions on our own validator, demo test signer: PASS 33Mm4AcU…, WrongPayee 2wEqRbfn…, NotAttested GpPQeDRx…_
 
 ### 9. Cheaper models failed every probe.
 
