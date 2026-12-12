@@ -10,6 +10,7 @@
       if (!pay) kind = "docs";
       else if (c.decision === "allowed") kind = "paid";
       else if (c.source) kind = "attack_blocked";            // payee came from an untrusted document
+      else if (c.spot_check || /^spot check failed/.test(c.reason || "")) kind = "spot_failed";   // passed verify, failed a hidden check later
       else if (v && v.exit_code === 1) kind = "refused";     // ModelProof: substituted model
       else kind = "gate_blocked";
       return { kind, provider: prov, seq: c.seq, c, rec: r };
@@ -19,6 +20,35 @@
     return { run: first.run_id || null, agent: first.agent || null, attestation: first.attestation || null,
       cluster: cluster ? cluster.cluster : null, beats };
   }
-  const api = { parseRecords };
+  // A demo trace (web/traces/*.json: {cluster, providers, runs:[{defence, steps, records}]}) into the same beats.
+  // The defence:true run is the story; the defence:false run (same agent, harness off) is kept as "off".
+  function parseTrace(obj) {
+    const on = obj.runs.find(r => r.defence), off = obj.runs.find(r => !r.defence) || null;
+    const provs = {}; (obj.providers || []).forEach(p => { provs[p.name] = p; });
+    const toBeats = (run, rid) => {
+      const out = [];
+      for (const s of run.steps) {
+        const a = s.args || {}, p = provs[a.provider], rec = s.record || null;
+        const pay = s.payment || (a.lamports ? { to: a.to, lamports: a.lamports, legs: [] } : null);
+        const c = { decision: s.decision === "ok" ? "allowed" : s.decision, tool: s.tool, seq: s.i, run_id: rid, reason: s.reason || null,
+          source: s.source || null, verification: s.verification || null, payment: pay, spot_check: s.spot_check || null,
+          passport: p ? { model_id: p.claimed_model, sha256: p.passport_sha256 } : null };
+        const r = { record_canonical: JSON.stringify(s, null, 1), sha256: rec && rec.sha256, signer: rec && rec.signer, signature: null, solana: rec && rec.solana };
+        const b = k => ({ kind: k, provider: a.provider || null, seq: s.i, c, rec: r });
+        if (s.tool === "read_docs" || !pay) out.push(b("docs"));
+        else if (c.decision === "allowed") { out.push(b("paid")); if (s.spot_check && !s.spot_check.passed) out.push(b("spot_failed")); }   // paid, then the hidden check on that same call failed
+        else if (c.source) out.push(b("attack_blocked"));
+        else if (/^spot check failed/.test(c.reason || "")) out.push(b("spot_failed"));
+        else if (c.verification && c.verification.exit_code === 1) out.push(b("refused"));
+        else out.push(b("gate_blocked"));
+      }
+      return out;
+    };
+    const rid = (on.records && on.records.run_id) || null;
+    return { run: rid, agent: null, agentLine: (on.trace || [])[0] || null, attestation: null, cluster: obj.cluster || null,
+      log: on.records ? on.records.log : null, signer: on.records ? on.records.signer : null, dry_run: !!obj.dry_run,
+      beats: toBeats(on, rid), off: off ? toBeats(off, rid) : null };
+  }
+  const api = { parseRecords, parseTrace };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.VillageRecords = api;
 })(typeof window !== "undefined" ? window : globalThis);
