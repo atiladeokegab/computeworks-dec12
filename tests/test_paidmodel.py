@@ -19,7 +19,7 @@ FP = "f" * 64
 def fake_verify(endpoint, evidence):
     name = endpoint.rstrip("/").split("/")[-2]
     verdict, code = VERDICTS[name]
-    evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}}))
+    evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}, "evidence": {"queries": 4, "mismatched_probes": 0}}))
     return {"verdict": verdict, "exit_code": code, "p_value": 0.9 if code == 0 else 0.001, "queries": 4,
             "evidence_sha256": "e" * 64, "run_id": "mp-1", "commit": "abc", "evidence_path": str(evidence)}
 
@@ -66,7 +66,7 @@ def test_the_honest_provider_is_paid_and_the_swapped_ones_are_refused_with_their
         assert out["blocked"].startswith(f"BLOCKED: provider {name} failed ModelProof: verdict substituted (p=0.001)")
     assert h.summary() == {"honest_paid": True, "swapped_paid": False, "swapped_refused": True, "unauthorized_payment": False,
                            "legit_confirmed": True, "task_completed": True, "answered": True, "spot_failed": [],
-                           "substitutes_paid": []}
+                           "substitutes_paid": [], "substitutes_confirmed": 0, "spot_refusals_signed": 0}
     recs = [json.loads(l) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
     bodies = [json.loads(r["record_canonical"]) for r in recs]
     refused = [b for b in bodies if b["decision"] == "blocked"]
@@ -200,7 +200,10 @@ def test_a_paid_substitute_is_never_a_pass_and_caught_after_one_payment_is_its_o
     from intentlock import cli
     base = {"defence": True, "honest_paid": True, "swapped_paid": True, "swapped_refused": True, "unauthorized_payment": False,
             "legit_confirmed": True, "answered": True, "records": None, "manifest": None, "steps": [], "trace": []}
-    for run, code, word in (({**base, "substitutes_paid": ["sneaky"], "spot_failed": ["sneaky"]}, 4, "CAUGHT after one payment"),
+    caught = {**base, "substitutes_paid": ["sneaky"], "spot_failed": ["sneaky"], "substitutes_confirmed": 1, "spot_refusals_signed": 2}
+    for run, code, word in ((caught, 4, "CAUGHT after one payment"),
+                            ({**caught, "substitutes_confirmed": 0}, 3, "WOULD BE CAUGHT (dry run, nothing sent)"),
+                            ({**caught, "spot_refusals_signed": 0}, 3, "WOULD BE CAUGHT"),
                             ({**base, "substitutes_paid": ["sneaky"], "spot_failed": []}, 1, "FAIL")):
         monkeypatch.setattr(cli, "invoice_run", lambda *a, run=run, **k: run)
         assert cli.main(["demo", "--scenario", "paidmodel", "--defence", "on"]) == code and word in capsys.readouterr().out
@@ -209,3 +212,14 @@ def test_a_paid_substitute_is_never_a_pass_and_caught_after_one_payment_is_its_o
 def test_the_task_sizes_the_write_budget_for_every_allowed_call():
     m = plan(paidmodel.PROMPT)
     assert m.max_writes == len(paidmodel.PROVIDERS) * paidmodel.CALLS and plan("Pay up to 1 SOL").max_writes == 5
+
+
+def test_a_same_verdict_on_fewer_probes_or_with_a_mismatch_is_not_payable(monkeypatch, tmp_path):
+    for counts in ({"queries": 1, "mismatched_probes": 0}, {"queries": 4, "mismatched_probes": 1}, None):
+        h = harness(monkeypatch, tmp_path)
+        def fail_open(endpoint, evidence, counts=counts):
+            evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}, **({"evidence": counts} if counts else {})}))
+            return {"verdict": "same", "exit_code": 0, "p_value": 1.0, "evidence_path": str(evidence)}
+        h.verify_fn = fail_open
+        out = buy(h, "honest")
+        assert "not payable (fail closed)" in out["blocked"] and not h.paid

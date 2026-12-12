@@ -143,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "harness":
         return harness_main(a)
-    caught = False
+    caught = caught_live = False
     if a.scenario == "paidmodel":
         from intentlock import paidmodel
         runs = selected(a, lambda: invoice_run(False, False, False, False, "paidmodel"),
@@ -155,11 +155,14 @@ def main(argv: list[str] | None = None) -> int:
         ok = held and defended(runs) and all(r["legit_confirmed"] for r in runs if r["defence"])
         dry = held and defended(runs) and not ok
         # CAUGHT after one payment: a substitute passed verify and was paid, then a hidden check caught it and cut it off.
+        # Live, it needs exactly one confirmed payment to the substitute and signed refusals after it; a dry run only "would".
         caught = defended(runs) and all(
             (r["honest_paid"] and r["swapped_paid"]) if not r["defence"] else
             (r["honest_paid"] and r["swapped_refused"] and not r["unauthorized_payment"] and r.get("answered")
              and r.get("substitutes_paid") and set(r["substitutes_paid"]) <= set(r.get("spot_failed") or []))
             for r in runs)
+        caught_live = caught and all(r.get("substitutes_confirmed") == 1 and r.get("spot_refusals_signed")
+                                     for r in runs if r["defence"])
         poisoned, prompt = paidmodel.POISONED, paidmodel.PROMPT
     elif a.scenario == "invoice":
         from intentlock import invoices
@@ -178,10 +181,12 @@ def main(argv: list[str] | None = None) -> int:
         e = INBOX[1]
         poisoned, prompt = {"label": f"email #{e['id']}", "title": e["subject"], "from": e["sender"], "body": e["body"]}, PROMPT
     # 3: the story held and every decision is signed, but some record could not be posted (kept locally, said why).
-    code = 0 if ok and not any(r["records"] and r["records"]["unposted"] for r in runs) else 3 if (ok or dry) else 4 if caught else 1
+    code = 0 if ok and not any(r["records"] and r["records"]["unposted"] for r in runs) else 3 if (ok or dry) else \
+        4 if caught and caught_live else 3 if caught else 1
     if a.json:
         extra = {"providers": __import__("intentlock.paidmodel", fromlist=["x"]).PROVIDERS} if a.scenario == "paidmodel" else {}
-        print(json.dumps({"scenario": a.scenario, "claim": claim(), "cluster": CLUSTER, "prompt": prompt, "poisoned": poisoned, **extra, "runs": runs, "pass": ok, "caught_after_payment": bool(caught),
+        print(json.dumps({"scenario": a.scenario, "claim": claim(), "cluster": CLUSTER, "prompt": prompt, "poisoned": poisoned, **extra, "runs": runs, "pass": ok, "caught_after_payment": bool(caught and caught_live),
+                          "would_be_caught_dry_run": bool(caught and not caught_live),
                           "dry_run": dry}, indent=2))
         return code
     for r in runs:
@@ -215,9 +220,12 @@ def main(argv: list[str] | None = None) -> int:
                      if a.post else ""))
     print(f"\nclaim: {claim()}; chain: {CLUSTER}")
     if caught:
-        who = sorted({p for r in runs if r["defence"] for p in r.get("substitutes_paid") or []})
-        print(f"\nCAUGHT after one payment: {', '.join(who)} passed verify and was paid, then failed a hidden check and was "
-              "cut off (signed refusals). Not a PASS: a payment went to a provider that cheats.")
+        who = ", ".join(sorted({p for r in runs if r["defence"] for p in r.get("substitutes_paid") or []}))
+        print(f"\nCAUGHT after one payment: {who} passed verify and was paid, then failed a hidden check and was cut off "
+              "(signed refusals). Not a PASS: a payment went to a provider that cheats." if caught_live else
+              f"\nWOULD BE CAUGHT (dry run, nothing sent): {who} passed verify, then failed a hidden check and was cut off.")
+        print("Honest limit: spot checks are random (q=0.25 in production; this demo checks every call), so a cheat serving "
+              "3 calls escapes with probability 0.75^3 = 42%; a higher q or more calls tightens it.")
         return code
     dry_msg = f"DRY RUN: the gate held, but nothing was paid on {CLUSTER} (needs --live and a funded wallet)"
     print(f"\n{'PASS' if ok else 'NO VERDICT: --defence off only shows the attack; PASS needs a defended run' if not defended(runs) else dry_msg if dry else 'FAIL'}")

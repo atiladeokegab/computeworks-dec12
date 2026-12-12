@@ -184,3 +184,34 @@ def test_a_signer_redirect_is_an_error_so_the_token_is_never_forwarded(monkeypat
         assert hits == [("/pubkey", "Bearer t")]
     finally:
         srv.shutdown()
+
+
+def test_a_rate_limited_rpc_is_retried_then_fails_cleanly(monkeypatch, tmp_path, capsys):
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    plan_ = {"429s": 2}
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["content-length"]))
+            limited = plan_["429s"] != 0
+            plan_["429s"] -= limited
+            body = b"" if limited else json.dumps({"jsonrpc": "2.0", "id": 1, "result": 7}).encode()
+            self.send_response(429 if limited else 200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr(chain.time, "sleep", lambda s: None)
+    url = f"http://127.0.0.1:{srv.server_port}"
+    try:
+        assert chain.rpc("getSlot", [], url=url) == 7
+        plan_["429s"] = -1   # always limited
+        with pytest.raises(RuntimeError, match="failed after 5 tries"):
+            chain.rpc("getSlot", [], url=url)
+    finally:
+        srv.shutdown()

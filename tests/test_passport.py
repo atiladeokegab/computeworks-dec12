@@ -51,7 +51,7 @@ def test_the_harness_pays_only_when_the_passports_fingerprint_was_the_one_checke
                                                          "commitment": {"commitment": "c"}})
 
     def fake_verify(endpoint, evidence):
-        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": measured}}))
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": measured}, "evidence": {"queries": 4, "mismatched_probes": 0}}))
         return {"verdict": "same", "exit_code": 0, "p_value": 0.9, "evidence_path": str(evidence), "evidence_sha256": "e" * 64}
     led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64)
     h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "ok", passport=p)
@@ -71,7 +71,7 @@ def test_an_allowed_call_pays_provider_model_owner_and_data_owner_in_one_tx_and_
                         "confirmation": {"status": "confirmed"}, "commitment": {"commitment": "c"}})
 
     def fake_verify(endpoint, evidence):
-        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}}))
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}, "evidence": {"queries": 4, "mismatched_probes": 0}}))
         return {"verdict": "same", "exit_code": 0, "evidence_path": str(evidence)}
     kp = Keypair()
     h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), chain.Ledger(kp, tmp_path / "r.jsonl", "run", "m" * 64)), live=True,
@@ -108,7 +108,7 @@ def test_a_forged_passport_or_another_owner_wallet_is_not_paid_and_the_refusal_i
     forged = {**p, "passport_canonical": json.dumps({**body, "owner": thief}, sort_keys=True, separators=(",", ":"))}
 
     def fake_verify(endpoint, evidence):
-        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}}))
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}, "evidence": {"queries": 4, "mismatched_probes": 0}}))
         return {"verdict": "same", "exit_code": 0, "evidence_path": str(evidence)}
     for bad in (forged, {**p, "signature": str(Keypair().sign_message(b"x"))}):
         led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64)
