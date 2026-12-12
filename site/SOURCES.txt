@@ -10,6 +10,6 @@ devin2/chain -> 6611e0c records
 zeus/evidence -> 59933e6 docs/evidence
 main -> 73f6422 web/architecture.html
 main -> 73f6422 web/architecture.svg
-zeus/landing -> 79f5b0f web/index.html
-zeus/landing -> 79f5b0f web/walk-shots-chain.js
-zeus/landing -> 79f5b0f web/walk-shots.js
+zeus/landing -> 74a0b97 web/index.html
+zeus/landing -> 74a0b97 web/walk-shots-chain.js
+zeus/landing -> 74a0b97 web/walk-shots.js
