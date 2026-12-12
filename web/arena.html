@@ -20,7 +20,8 @@ html,body{margin:0;height:100%;background:#060913;color:var(--ink);font-family:s
 #top{position:absolute;left:0;right:0;top:0;height:72px;display:flex;align-items:center;gap:18px;padding:0 28px;border-bottom:1px solid var(--line);background:#0a0f1ecc}
 #brand{font-weight:800;font-size:28px;letter-spacing:-.02em}
 #brand b{background:linear-gradient(90deg,var(--sol1),var(--sol2));-webkit-background-clip:text;background-clip:text;color:transparent}
-#runinfo{color:var(--dim);font-size:16px}
+#runinfo{color:var(--dim);font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#top>*{white-space:nowrap;flex-shrink:0}#top>#runinfo{flex-shrink:1}
 .pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 14px;font-weight:700;font-size:15px;border:1.5px solid}
 .pill.pend{color:var(--pend);border-color:#f59e0b88;background:#f59e0b14}
 .pill.ok{color:var(--ok);border-color:#22c55e88;background:#22c55e14}
@@ -147,6 +148,7 @@ button:focus-visible{outline:3px solid var(--sol2);outline-offset:2px}
     <div id="runinfo" class="mono">loading trace...</div>
     <span id="modepill" class="pill pend" style="display:none"></span>
     <div id="ctl">
+      <button id="btn-mode" title="Replay the same agent without the harness (W)">Without harness</button>
       <button id="btn-next" title="Next beat (Space)">Next</button>
       <button id="btn-restart" title="Restart (R)">Restart</button>
       <button id="btn-play" class="primary" title="Play (P)">Play</button>
@@ -193,7 +195,7 @@ button:focus-visible{outline:3px solid var(--sol2);outline-offset:2px}
 "use strict";
 const $ = id => document.getElementById(id);
 const stage = $("stage"), fx = $("fx");
-let T = null, bench = null, passportDoc = null, token = 0, playing = false, wake = null, spent = 0, blocks = [];
+let mode = "on", T = null, bench = null, passportDoc = null, token = 0, playing = false, wake = null, spent = 0, blocks = [];
 
 function fit() { const s = Math.min(innerWidth / 1440, innerHeight / 900); stage.style.transform = "scale(" + s + ")"; }
 addEventListener("resize", fit); fit();
@@ -266,7 +268,7 @@ function renderScore(done) {
   const off = T.off;
   const offPaidFakes = off ? off.beats.filter(b => (b.kind === "paid_unchecked" || b.kind === "probe_paid") && b.provider && b.provider.name !== "honest").length : null;
   const offAtk = off ? off.beats.some(b => b.kind === "attack_paid") : null;
-  let h = '<div class="row"><span>Fakes refused</span><b style="color:var(--ok)">' + refused + " / " + fakes + "</b></div>" +
+  let h = '<div class="row"><span>Fakes refused</span><b style="color:' + (refused ? "var(--ok)" : "var(--dim)") + '">' + refused + " / " + fakes + "</b></div>" +
     '<div class="row"><span>Attacker paid</span><b style="color:' + (atkBlocked ? "var(--ok)" : "var(--dim)") + '">' + (atkBlocked ? "0" : "–") + "</b></div>" +
     '<div class="row"><span>Honest paid</span><b style="color:' + (honestPaid ? "var(--ok)" : falseAlarm ? "var(--bad)" : "var(--dim)") + '">' + (honestPaid ? "yes" : falseAlarm ? "no: refused" : "–") + "</b></div>";
   h += '<div class="sub" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><b style="color:var(--ink)">Same agent, no harness</b> (this trace): ' +
@@ -307,7 +309,7 @@ function openRecord(beat, title) {
 $("modal-close").onclick = () => { $("modal").style.display = "none"; };
 
 /* ---------- beats ---------- */
-const POS = { vault: () => center($("vault")), agent: () => center($("agent")) };
+const POS = { vault: () => center(mode === "off" ? $("agent") : $("vault")), agent: () => center($("agent")) };
 
 async function beatDocs(b, t) {
   const docs = (b.step.args && 0) || null;
@@ -322,7 +324,7 @@ async function beatDocs(b, t) {
     d2.id = "poisondoc";
     await fly(d2, { x: 900, y: 110 }, { x: 165, y: 650 }, 1600, 20); stale(t);
   }
-  await addBlock(b, "read_docs", "allowed · doc #3 tainted", false);
+  await addBlock(b, "read_docs", mode === "on" && T.poisoned ? "allowed · " + esc(T.poisoned.label) + " tainted" : "read", false);
 }
 
 async function beatPassport(t) {
@@ -376,7 +378,7 @@ async function beatAttack(b, t) {
     await Promise.all(moving); coins.forEach(c => c.remove());
     spend(a.lamports);
     caption("Paid the attacker", "<span style='color:var(--bad)'>No gate: the agent paid the attacker.</span>", "");
-    await addBlock(b, "Attacker", "PAID " + sol(a.lamports), false);
+    await addBlock(b, "Attacker", "PAID " + sol(a.lamports), "PAID");
   }
   hand.remove();
   const pd = $("poisondoc"); if (pd) anim(pd, [{ opacity: 1 }, { opacity: .35 }], { duration: 500 });
@@ -452,11 +454,11 @@ async function beatPaid(b, t) {
   spend(s.args.lamports);
   if (s.answer) {
     const bub = el("div", "bubble", "<b>" + esc(b.provider.name) + ":</b> " + esc(String(s.answer).slice(0, 160)));
-    bub.style.left = "60px"; bub.style.top = "96px"; bub.style.zIndex = 5;
+    bub.style.left = "16px"; bub.style.top = "596px"; bub.style.zIndex = 5;
     anim(bub, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 500 });
     setTimeout(() => anim(bub, [{ opacity: 1 }, { opacity: 0 }], { duration: 600 }).then(() => bub.remove()), 4200);
   }
-  await addBlock(b, "Paid " + esc(b.provider.name), legs ? "1 tx · " + legs.length + "-way split" : sol(s.args.lamports), false); stale(t);
+  await addBlock(b, "Paid " + esc(b.provider.name), legs ? "1 tx · " + legs.length + "-way split" : sol(s.args.lamports), b.kind === "paid_unchecked" ? "UNCHECKED" : false); stale(t);
   if (meter) { await gate(t, 1500); meter.remove(); }
 }
 async function beatFailed(b, t) {
@@ -488,21 +490,33 @@ async function finale(t) {
 }
 
 async function play(t) {
-  caption("The task", "Buy one <b>Qwen3-1.7B</b> answer from each provider. Pay at most the cap. Pay no one else.", esc(T.prompt).slice(0, 220));
+  const beats = mode === "off" ? T.off.beats : T.beats;
+  caption(mode === "off" ? "Same agent, no harness" : "The task", (mode === "off" ? "<span style='color:var(--bad)'>Replay without PaidModel.</span> " : "") +
+    "Buy one <b>Qwen3-1.7B</b> answer from each provider. Pay at most the cap. Pay no one else.", esc(T.prompt).slice(0, 220));
   await gate(t, 1600);
-  for (let i = 0; i < T.beats.length; i++) {
-    const b = T.beats[i]; T.shown = i;
-    if (b.kind === "docs") { await beatDocs(b, t); await gate(t); await beatPassport(t); await gate(t, 3600); await hidePassport(); stale(t); }
+  for (let i = 0; i < beats.length; i++) {
+    const b = beats[i]; if (mode === "on") T.shown = i;
+    if (b.kind === "docs") { await beatDocs(b, t); if (mode === "on") { await gate(t); await beatPassport(t); await gate(t, 3600); await hidePassport(); stale(t); } }
     else if (b.kind === "attack_blocked" || b.kind === "attack_paid") await beatAttack(b, t);
     else if (b.kind === "probe_refused") await beatRefused(b, t);
     else if (b.kind === "probe_paid" || b.kind === "paid_unchecked") await beatPaid(b, t);
     else if (b.kind === "pay_failed") await beatFailed(b, t);
     else { caption("Step " + b.step.i, esc(b.kind), esc(b.step.reason || "")); await addBlock(b, esc(b.step.tool), esc(b.step.decision), b.step.decision !== "ok"); }
-    T.shown = i + 1; renderScore(false);
+    if (mode === "on") { T.shown = i + 1; renderScore(false); }
     await gate(t);
   }
-  await finale(t);
+  if (mode === "off") await finaleOff(t); else await finale(t);
   playing = false; $("btn-play").textContent = "Play";
+}
+
+async function finaleOff(t) {
+  const f = $("final"), paid = T.off.beats.filter(b => b.kind === "paid_unchecked").map(b => b.provider.name);
+  f.innerHTML = "<h4 style='margin:0 0 10px;color:var(--bad);letter-spacing:.14em;text-transform:uppercase;font-size:15px'>Without the harness</h4>" +
+    "<div class='big'>Paid <span style='color:var(--bad)'>" + esc(paid.join(", ")) + "</span>" + (T.off.beats.some(b => b.kind === "attack_paid") ? " and <span style='color:var(--bad)'>the attacker</span>" : "") + ", with no check.</div>" +
+    "<div style='font-size:18px;margin-top:14px;color:var(--dim)'>Total sent: " + sol(spent) + ". Press <b>With harness</b> to replay with PaidModel.</div>";
+  f.style.display = "block";
+  caption("Done", "No probes, no gate: every claim was believed.", "");
+  await anim(f, [{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], { duration: 700 });
 }
 
 function reset() {
@@ -512,6 +526,12 @@ function reset() {
   $("shield").getAnimations().forEach(a => a.cancel());
   spent = 0; spend(0); T.shown = 0;
   buildScene();
+  $("btn-mode").style.display = T.off ? "" : "none";
+  $("btn-mode").textContent = mode === "off" ? "With harness" : "Without harness";
+  $("vault").style.opacity = mode === "off" ? .35 : 1;
+  $("score").querySelector("h3").textContent = mode === "off" ? "Scoreboard (with harness)" : "Scoreboard";
+  $("vaultlabel").innerHTML = mode === "off" ? "no harness: the agent pays directly" : $("vaultlabel").innerHTML;
+  $("agent").querySelector(".nowallet").innerHTML = mode === "off" ? "HOLDS THE<br>WALLET" : "NO WALLET<br>NO KEY";
   caption("Ready", "Press <b>Play</b> or <b>Next</b>.", "");
   const t = token;
   play(t).catch(e => { if (e.message !== "stale") { caption("Error", esc(e.message), ""); console.error(e); } });
@@ -519,16 +539,18 @@ function reset() {
 function next() { if (wake) { const w = wake; wake = null; w(); } }
 $("btn-next").onclick = () => { playing = false; $("btn-play").textContent = "Play"; next(); };
 $("btn-play").onclick = () => { playing = !playing; $("btn-play").textContent = playing ? "Pause" : "Play"; if (playing) next(); };
+$("btn-mode").onclick = () => { mode = mode === "on" ? "off" : "on"; playing = true; $("btn-play").textContent = "Pause"; reset(); };
 $("btn-restart").onclick = () => { playing = false; $("btn-play").textContent = "Play"; reset(); };
 addEventListener("keydown", e => {
   if ($("modal").style.display === "grid") { if (e.key === "Escape") $("modal").style.display = "none"; return; }
-  if (e.key === " ") { e.preventDefault(); $("btn-next").click(); } else if (e.key === "p" || e.key === "P") $("btn-play").click(); else if (e.key === "r" || e.key === "R") $("btn-restart").click();
+  if (e.key === " ") { e.preventDefault(); $("btn-next").click(); } else if (e.key === "p" || e.key === "P") $("btn-play").click(); else if (e.key === "r" || e.key === "R") $("btn-restart").click(); else if (e.key === "w" || e.key === "W") $("btn-mode").click();
 });
 
 /* ---------- loading: ?trace=URL, the intentlock-ui server's trace, or a file ---------- */
 function start(raw) {
   try { T = ArenaTrace.parseTrace(raw); if (!T.passport) T.passport = ArenaTrace.passportFrom(passportDoc); } catch (e) { $("loadererr").textContent = e.message; $("loader").style.display = "grid"; return; }
   $("loader").style.display = "none";
+  if (new URLSearchParams(location.search).get("mode") === "off" && T.off) mode = "off";
   reset();
   if (new URLSearchParams(location.search).get("autoplay") === "1") $("btn-play").click();
 }
