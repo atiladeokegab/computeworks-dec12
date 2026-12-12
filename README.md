@@ -57,6 +57,11 @@ flowchart TB
   style sol fill:#f3f3f3,stroke:#8a8a8a
 ```
 
+## Who it's for, and production
+
+- **Users:** teams like Ada's whose agents buy model answers per call; agent builders on decentralised GPU marketplaces; the marketplaces themselves, as their trust layer.
+- **In production:** a drop-in payment gate paying in mainnet SOL or USDC, with the signer attested on the official verifier once it has a TDX policy, and private, rotating probe pools.
+
 ## Results
 
 | What happened in the live run | Result | Run |
@@ -66,6 +71,13 @@ flowchart TB
 | A sneaky shop passed the first check and then swapped models; the hidden probes caught it | **paid once, then 3 refused** | `20261212T140608Z-paidmodel-704707` |
 
 In a separate measurement over 64 trials each, the check caught the sibling and the 4-bit copy every time and never refused the honest shop ([details](docs/DETAILS.md)).
+
+## On the organisers' official devnet programs
+
+Our sealed key (`4DoTEm...`) signed and paid for both of these transactions itself:
+
+- **Verifier `EKfHCTns...`, issue_tdx_challenge:** [succeeded](https://explorer.solana.com/tx/51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr?cluster=devnet) (slot 532299025).
+- **Reference consumer `A5cSGHXv...`, execute_session_action:** [refused, as it should be](https://explorer.solana.com/tx/DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe?cluster=devnet) (slot 532299068, `IncorrectProgramId`). The consumer accepts only keys the official verifier has attested, and that verifier cannot attest an Intel TDX key until the organisers add a TDX policy, so it fails closed.
 
 ## Try it, verify it
 
@@ -83,7 +95,7 @@ It checks each record's hash, signature and link to the record before it, the se
 
 - **Our own Solana validator, not devnet:** devnet faucets were closed on event day. Anyone can read it through the demo's read-only RPC.
 - **Spot checks are probabilistic** and the reference probes are public; production would use private, rotating probe pools.
-- **The sealed key is registered on our own copy of the attestation program:** the organisers' official verifier has no Intel TDX policy yet.
+- **The sealed key is registered on our own copy of the attestation program:** the organisers' official verifier has no Intel TDX policy yet, so on devnet the key can transact but is not yet attested (see above).
 
 ## Links
 
