@@ -11,12 +11,13 @@ git fetch -q "$REMOTE"
 declare -A PIN=(
   [zeus/arena]=e4e40511fa0554a8cac22341c8f81b5c31951b46
   [zeus/town3d]=4d59f3b11fbbb36f6646860779a8eaec573548d5
-  [zeus/deck]=a740fbfbb635d22c672f7d326a6d5c7b21de961d
+  [zeus/deck]=73f642214a7dfba748e991e978d87b80a098262b   # main, with deck v12 7aab42f
   [zeus/verifyjs]=99ce5d37ac80aef492aa66994dfe34d4f6aade15
   [zeus/explorer]=67caece2cfa12599707b9d5e1bfae2fafbeb7423
   [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
   [zeus/evidence]=59933e6763e583d6be82183e084b960e46187a24
+  [main]=73f642214a7dfba748e991e978d87b80a098262b   # web/architecture.html + .svg (the landing links them)
   [zeus/landing]=   # empty: the index below. Set it to the cleared zeus/landing SHA to publish its web/index.html instead.
 )
 # copy <branch> <path in it> <dest dir>: export a file or directory from the branch's pinned commit without checking it out
@@ -41,6 +42,7 @@ grep -q 'href="index.html"' site/arena.html || echo "WARNING: arena has no link 
 grep -q '8080/arena\\">live box' site/arena.html || echo "WARNING: arena's cannot-reach message is not linked to the live box" >&2
 copy devin2/chain records site
 copy zeus/evidence docs/evidence site
+copy main web/architecture.html site; copy main web/architecture.svg site
 cp docs/paidmodel.html site/   # this branch owns it
 cp -a docs/film site/   # the demo film page and MP4 (this branch owns them)
 # evidence page: scroll its wide tables inside themselves on phones, and link back home
@@ -100,7 +102,8 @@ EOF
 # The landing page from a pinned source, rewritten for Pages; the index above stays if it is unpinned or keeps a box-only path.
 if [ -n "${PIN[zeus/landing]}" ]; then
   copy zeus/landing web/index.html site/.landing
-  git cat-file -e "${PIN[zeus/landing]}:web/img" 2>/dev/null && copy zeus/landing web/img site   # the walkthrough's pictures (img/*.png)
+  git cat-file -e "${PIN[zeus/landing]}:web/img" 2>/dev/null && copy zeus/landing web/img site   # the walkthrough's pictures (img/*.png), if any
+  for js in $(grep -oE 'src="[A-Za-z0-9_-]+\.js"' site/.landing/index.html | cut -d'"' -f2 | sort -u); do copy zeus/landing "web/$js" site; done   # its scripts (walk-shots*.js: the stills as data URIs)
   printf '{"runs":[{"defence":true,"records":{"run_id":"%s","signer":"%s"}}]}\n' "$RUN" "$SIGNER" > site/.landing/run.json
   if python3 scripts/pages_landing.py site/.landing/index.html site/.landing/out.html "$RECORD" "$SIGNER" "$RUN"; then
     mv site/.landing/out.html site/index.html && mkdir -p site/api && mv site/.landing/run.json site/api/run.json
