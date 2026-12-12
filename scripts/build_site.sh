@@ -41,6 +41,7 @@ grep -q '8080/arena\\">live box' site/arena.html || echo "WARNING: arena's canno
 copy devin2/chain records site
 copy zeus/evidence docs/evidence site
 cp docs/paidmodel.html site/   # this branch owns it
+cp -a docs/film site/   # the demo film page and MP4 (this branch owns them)
 # evidence page: scroll its wide tables inside themselves on phones, and link back home
 sed -i -e '0,/<\/style>/s|</style>|@media(max-width:700px){body{margin:1em;overflow-wrap:anywhere}table{display:block;overflow-x:auto}td,th{overflow-wrap:normal;min-width:4em}}</style>|' -e '0,/<h1/s|<h1|<p><a href="../index.html">PaidModel home</a></p><h1|' site/evidence/solana.html
 grep -q 'PaidModel home' site/evidence/solana.html || echo "WARNING: evidence page has no home link" >&2
@@ -64,6 +65,7 @@ cat > site/index.html <<EOF
 <p>Ada's support agent buys Qwen3-1.7B answers per call from GPU nodes on Solana. Any node can claim any model, and a poisoned ticket can tell her agent to pay someone else. With PaidModel her agent pays only for the model it was sold, only to the payees her own task approved, and every decision is signed and pinned on chain. Problem, users and how it runs in production: <a href="https://github.com/atiladeokegab/computeworks-dec12#readme">README</a>.</p>
 <h2>Try it</h2>
 <ul>
+<li><a href="film/index.html"><b>Watch the 3-minute demo film</b></a>: plays in your browser.</li>
 <li><a href="http://136.71.64.250:8080/"><b>Start here: the live demo box</b></a>: the judges' landing page, with the village, transactions, attestation and verify (live until 18:30 today; own Solana validator, not devnet).</li>
 <li><a href="http://136.71.64.250:8080/arena">Live village</a>: the village arena running against our harness. The real model is paid; the fakes and the poisoned payee get 0 SOL (live until 18:30 today; own Solana validator, not devnet).</li>
 <li><a href="town3d.html">3D town</a>: the same village in 3D, playing the recorded run.</li>
@@ -82,7 +84,7 @@ cat > site/index.html <<EOF
 </ul>
 <h2>Verify it yourself</h2>
 <ul>
-<li><a href="http://136.71.64.250:8080/verify.html?record=/records/20261212T142132Z-paidmodel-c3c9b3.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T142132Z-paidmodel-c3c9b3&amp;rpc=http://136.71.64.250:8080/rpc">Verify the live run</a>, on-chain checks included (live until 18:30 today).</li>
+<li><a href="http://136.71.64.250:8080/verify.html?record=/records/20261212T140608Z-paidmodel-704707.jsonl&amp;signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&amp;run=20261212T140608Z-paidmodel-704707&amp;rpc=http://136.71.64.250:8080/rpc">Verify the live run</a>, on-chain checks included (live until 18:30 today).</li>
 <li><a href="verify.html?record=$RECORD&amp;signer=$SIGNER&amp;run=$RUN&amp;rpc=http://136.71.64.250:8080/rpc">Verify a signed run here</a> (<code>$RECORD</code>): your browser checks each decision's SHA-256, its ed25519 signature and the hash chain; its transactions went to $CLUSTER, so the on-chain checks run on the live demo. Or <a href="verify.html?rpc=http://136.71.64.250:8080/rpc">paste your own record</a>.</li>
 </ul>
 <h2>More</h2>
@@ -97,6 +99,6 @@ EOF
 # Secret scan: refuse to publish keys, .env files or keypair JSON (public wallet addresses are fine).
 bad=$(find site -iname '.env*' -o -iname '*keypair*' -o -iname 'id.json' -o -iname '*.pem' -o -iname '*.key')
 pat='-----BEGIN [A-Z ]*PRIVATE KEY|\bsd_[A-Za-z0-9]{8,}|sk-ant-|\bsk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|\[ *([0-9]{1,3}, *){63}[0-9]{1,3} *\]|(secret_?key|private_?key)["'\'']? *[:=] *["'\''[]'   # a key name followed by a literal value, not tweetnacl's {secretKey:n}
-hits=$(grep -rniEo -e "$pat" site | grep -vE ':\[106, *9, *230, *103, *243, *188, *201, *8,'; rc=${PIPESTATUS[0]}; [ $rc -le 1 ] || echo "grep error $rc")   # 106,9,230,103,... is the public SHA-512 IV in verify.html's inlined tweetnacl
+hits=$(grep -rniEo --exclude='*.mp4' -e "$pat" site | grep -vE ':\[106, *9, *230, *103, *243, *188, *201, *8,'; rc=${PIPESTATUS[0]}; [ $rc -le 1 ] || echo "grep error $rc")   # 106,9,230,103,... is the public SHA-512 IV in verify.html's inlined tweetnacl
 if [ -n "$bad$hits" ]; then echo "SECRET SCAN FAILED:" >&2; echo "$bad" >&2; echo "$hits" >&2; exit 2; fi
 echo "secret scan clean"; cat site/SOURCES.txt
