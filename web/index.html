@@ -47,7 +47,8 @@
     <p>Hashes, ed25519 signatures, the record chain and each memo on chain, checked by your own browser.</p></li>
   <li><span class="big" style="color:#111">Verify from your laptop</span>
     <p>One command; needs <a href="https://docs.astral.sh/uv/">uv</a>. It exits 0 only if every record checks out.</p>
-    <div class="cmd"><code id="cmd">loading</code><button id="copy" type="button">Copy</button></div></li>
+    <div class="cmd"><code id="cmd">loading</code><button id="copy" type="button">Copy</button></div>
+    <p>After 18:30 UTC, when this box is off, verify offline from the committed chain snapshot: <code>git clone --depth 1 https://github.com/atiladeokegab/computeworks-dec12 && cd computeworks-dec12 && uvx --from . intentlock-chain verify docs/evidence/chain/704707/records.jsonl --offline docs/evidence/chain/704707 --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707</code></p></li>
 </ol>
 <footer>Read more: <a href="https://github.com/atiladeokegab/computeworks-dec12/blob/main/README.md">README</a> · <a href="https://github.com/atiladeokegab/computeworks-dec12/blob/main/SECURITY.md">Security</a> · <a href="https://atiladeokegab.github.io/computeworks-dec12/deck/index.html">Deck</a> · <a href="https://atiladeokegab.github.io/computeworks-dec12/evidence/solana.html">Solana evidence</a> · <a href="https://atiladeokegab.github.io/computeworks-dec12/">Public copy (GitHub Pages)</a> · <a href="https://github.com/atiladeokegab/computeworks-dec12">Source</a></footer>
 <script>

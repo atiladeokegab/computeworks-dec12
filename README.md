@@ -101,6 +101,14 @@ uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@main intentlo
 
 It checks each record's hash, signature and link to the record before it, the sealed key's on-chain registration, and that each transaction moved exactly the amounts the record names.
 
+- **After 18:30 UTC on 12 Dec (the demo box and its validator are off), verify offline:**
+
+```sh
+git clone --depth 1 https://github.com/atiladeokegab/computeworks-dec12 && cd computeworks-dec12 && uvx --from . intentlock-chain verify docs/evidence/chain/704707/records.jsonl --offline docs/evidence/chain/704707 --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707
+```
+
+The same 152 checks run against [docs/evidence/chain/704707](docs/evidence/chain/704707): every transaction (parsed and raw) and the sealed key's AttestedSignerAccount, as our own validator (not devnet) answered at the snapshot time printed on the first line. Offline, each transaction's ed25519 signature is checked over its raw bytes and every parsed field must match them; the execution result and the account bytes are the validator's unsigned answers, as committed here.
+
 ## Honest limits
 
 - **Our own Solana validator, not devnet:** devnet faucets were closed on event day. Anyone can read it through the demo's read-only RPC.
