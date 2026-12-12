@@ -22,7 +22,8 @@ def rewrite(s: str, record: str, signer: str, run: str) -> str:
     s = re.sub(r'location\.origin\s*\+\s*"/', lambda m: f'"{BOX}/', s)   # the laptop verify command reads the box's records and RPC
     s = s.replace("location.origin", f'"{BOX}"')
     s = re.sub(r"""(["'`])/(?=[A-Za-z0-9_-]+\.html)""", r"\1", s)   # "/tx.html -> "tx.html
-    left = re.findall(r"""(?:href|src|action)=["']/[^"']*|["'`]/(?:api|records|rpc|arena)\b[^"'`]*""", s)
+    # a "/path" joined onto a base (LIVE + "/records/") is a full URL, not a root-absolute one
+    left = re.findall(r"""(?:href|src|action)=["']/[^"']*|(?<![\w)]\s\+\s)(?<![\w)]\+)["'`]/(?:api|records|rpc|arena)\b[^"'`]*""", s)
     if left:
         raise ValueError(f"box-only paths left: {left}")
     return s
@@ -34,6 +35,7 @@ if len(sys.argv) == 1:
     out = rewrite(page, "records/R.jsonl", "S", "R")
     assert 'href="arena.html"' in out and 'href="tx.html"' in out and 'fetch("api/run.json")' in out, out
     assert f'y="{BOX}/rpc"' in out and '"records/"' in out and f'"&rpc={BOX}/rpc"' in out and '"tx.html?run="' in out, out
+    assert rewrite('<script>u = LIVE + "/records/" + r</script>', "r", "s", "r").count('"/records/"') == 1   # joined onto a base: kept
     try:
         rewrite('<a href="/new-box-route">x</a>', "r", "s", "r")
         raise AssertionError("a new box-only path must fail")

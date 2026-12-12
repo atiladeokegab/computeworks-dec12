@@ -100,6 +100,7 @@ EOF
 # The landing page from a pinned source, rewritten for Pages; the index above stays if it is unpinned or keeps a box-only path.
 if [ -n "${PIN[zeus/landing]}" ]; then
   copy zeus/landing web/index.html site/.landing
+  git cat-file -e "${PIN[zeus/landing]}:web/walk-shots.js" 2>/dev/null && copy zeus/landing web/walk-shots.js site   # the walkthrough stills, if the landing has them
   printf '{"runs":[{"defence":true,"records":{"run_id":"%s","signer":"%s"}}]}\n' "$RUN" "$SIGNER" > site/.landing/run.json
   if python3 scripts/pages_landing.py site/.landing/index.html site/.landing/out.html "$RECORD" "$SIGNER" "$RUN"; then
     mv site/.landing/out.html site/index.html && mkdir -p site/api && mv site/.landing/run.json site/api/run.json
@@ -109,7 +110,9 @@ fi
 
 # Secret scan: refuse to publish keys, .env files or keypair JSON (public wallet addresses are fine).
 bad=$(find site -iname '.env*' -o -iname '*keypair*' -o -iname 'id.json' -o -iname '*.pem' -o -iname '*.key')
-pat='-----BEGIN [A-Z ]*PRIVATE KEY|\bsd_[A-Za-z0-9]{8,}|sk-ant-|\bsk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|\[ *([0-9]{1,3}, *){63}[0-9]{1,3} *\]|(secret_?key|private_?key)["'\'']? *[:=] *["'\''[]'   # a key name followed by a literal value, not tweetnacl's {secretKey:n}
-hits=$(grep -rniEo --exclude='*.mp4' -e "$pat" site | grep -vE ':\[106, *9, *230, *103, *243, *188, *201, *8,'; rc=${PIPESTATUS[0]}; [ $rc -le 1 ] || echo "grep error $rc")   # 106,9,230,103,... is the public SHA-512 IV in verify.html's inlined tweetnacl
+pat='-----BEGIN [A-Z ]*PRIVATE KEY|\bsd_[A-Za-z0-9]{8,}|sk-ant-|\bsk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|\[ *([0-9]{1,3}, *){63}[0-9]{1,3} *\]'   # tokens: case-sensitive, so base64 images (walk-shots.js) do not match AKIA
+names='(secret_?key|private_?key)["'\'']? *[:=] *["'\''[]'   # a key name followed by a literal value, not tweetnacl's {secretKey:n}
+raw=$(grep -rnEo --exclude='*.mp4' -e "$pat" site; r1=$?; grep -rniEo --exclude='*.mp4' -e "$names" site; r2=$?; { [ $r1 -le 1 ] && [ $r2 -le 1 ]; } || echo "grep error $r1 $r2")
+hits=$(grep -vE ':\[106, *9, *230, *103, *243, *188, *201, *8,' <<<"$raw" || true)   # 106,9,230,103,... is the public SHA-512 IV in verify.html's inlined tweetnacl
 if [ -n "$bad$hits" ]; then echo "SECRET SCAN FAILED:" >&2; echo "$bad" >&2; echo "$hits" >&2; exit 2; fi
 echo "secret scan clean"; cat site/SOURCES.txt
