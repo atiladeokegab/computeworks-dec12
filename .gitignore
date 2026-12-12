@@ -4,3 +4,8 @@ __pycache__/
 .pytest_cache/
 records/
 kit/node_modules/
+# never commit keys or env files (scripts/secret_scan.py checks history too)
+.env
+.env.*
+!.env.example
+*.pem
