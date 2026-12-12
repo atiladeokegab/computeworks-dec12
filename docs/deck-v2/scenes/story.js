@@ -10,6 +10,9 @@ const st11 = (t, k) => { coinTo(t, 300 + 440 * k, 560); coinFill(t, k === 3 ? '#
 // The technology act (scenes/tech.js) draws its own rail: take the coin off as it arrives.
 const _scene = Deck.scene;
 Deck.scene = s => { const f = s['tech-arrive']; if (f) { s['tech-arrive'] = t => { coinOff(t); f(t); };
+  // slide 4 keeps the rail parked at the bottom, as slides 5-8 do
+  // (tech.js tweens #tech-rail itself, so move its parent here and undo it on 5-8, where the rail parks itself)
+  for (const n of Object.keys(s)) { const g = s[n], on4 = /^tech-(arrive|n\d)$/.test(n); if (on4 || /^tech-\w+-arrive$/.test(n)) s[n] = t => { g(t); t('#tech-world', { transform: `translate(0px,${on4 ? 480 : 0}px)` }, { dur: 800 }); }; }
  }
   // every cue also draws the line art tagged data-draw="<its name>"
   for (const k of Object.keys(s)) { const g = s[k]; s[k] = t => { g(t); t(`[data-draw="${k}"]`, { strokeDashoffset: 0 }, { dur: 900 }); }; }
