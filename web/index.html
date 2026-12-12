@@ -9,7 +9,10 @@
   body { font: 19px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 820px; margin: 0 auto; padding: 2rem 1.25rem 3rem; color: #111; background: #fff; }
   h1 { font-size: clamp(30px, 5.5vw, 46px); line-height: 1.15; margin: .4rem 0 .8rem; letter-spacing: -.01em; }
   .net { display: inline-block; font-size: 15px; font-weight: 600; border: 2px solid #111; border-radius: 999px; padding: 2px 12px; }
-  .lede { font-size: 21px; color: #333; margin: 0 0 1.6rem; }
+  .lede { font-size: 21px; color: #333; margin: 0 0 1rem; }
+  .muted { font-size: 16px; color: #555; margin: 0 0 1.6rem; }
+  .muted p { margin: 0 0 .35rem; }
+  .muted a { color: #555; }
   ol { list-style: none; padding: 0; margin: 0; counter-reset: n; }
   li { counter-increment: n; border-top: 1px solid #ddd; padding: 1.1rem 0 1.1rem 3.2rem; position: relative; }
   li::before { content: counter(n); position: absolute; left: 0; top: 1.05rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: #111; color: #fff; font-weight: 700; text-align: center; line-height: 2.2rem; }
@@ -27,6 +30,11 @@
 <p><span class="net">Own Solana validator (not devnet). Live until 18:30 UTC today.</span></p>
 <h1>PaidModel: your agent only pays for the model it was sold</h1>
 <p class="lede">Ada's support agent buys Qwen3-1.7B answers for her. Before it pays a shop, PaidModel checks the shop really serves that model, keeps checking with hidden tests, and signs every decision on Solana.</p>
+<div class="muted">
+  <p>Why: Moonshot's <a href="https://github.com/MoonshotAI/K2-Vendor-Verifier">K2 Vendor Verifier</a> found some resellers at 85.8–87.1% on a tool-call test where the official API scored 100%.</p>
+  <p>Who pays: agent platforms, 1% of verified spend inside the same transaction; GPU marketplaces, $499 a month per verified endpoint.</p>
+  <p>On Solana: the payment split and the signed decision are one atomic transaction, signed by the TDX-sealed key: no record, no payment.</p>
+</div>
 <ol>
   <li><a class="big" href="/arena">Watch it</a>
     <p>The village replay of the latest sealed run: real shop, fake shops refused, a cheat paid once and then caught.</p></li>
