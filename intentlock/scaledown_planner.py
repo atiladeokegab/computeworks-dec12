@@ -44,7 +44,8 @@ def plan_scaledown(prompt: str, own_email: str | None = None, max_writes: int = 
     except Exception as e:   # network, HTTP, shape: never let the planner fail the gate
         return base, f"deterministic (scaledown {type(e).__name__})"
     found = [e for e in entities if float(e.get("confidence", 0)) >= MIN_CONFIDENCE]
-    actions = " ".join(e.get("text", "") for e in found if e.get("type") == "action").lower()
+    # An action span can be one word ("create"); its context (the prompt around it) says what is created.
+    actions = " ".join(f"{e.get('text', '')} {e.get('context', '')}" for e in found if e.get("type") == "action").lower()
     tools = {t for t, cues in WRITES.items() if any(re.search(c, actions) for c in cues)}
     said = {a.lower() for a in EMAIL.findall(prompt)}
     recipients = frozenset(a.lower() for e in found if e.get("type") == "recipient"
