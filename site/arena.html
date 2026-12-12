@@ -399,6 +399,10 @@ async function beatRefused(b, r, full) {
   await arc("note", d.x, d.y - 20, BOARD.x + BOARD.w / 2, BOARD.y + 20, full ? 800 : 400, 0, 40); live(r); pin(b, "#d64545");
   if (full) await wait(1800);
 }
+// The odds of catching a full swap. q is the harness's hidden-check rate: 0.25 by default (intentlock/spotcheck.py, PAIDMODEL_SPOT_Q), and the run's own
+// spot_check.demo field says "default 25%" when the demo checks every call. A full swap survives N paid calls with probability (1 - q) ** N: 0.75 ** 11 = 4.2%.
+function spotMaths() { const demo = (REC.beats.map(x => x.c.spot_check).find(s => s && s.demo) || {}).demo || "", m = /default (\d+)%/.exec(demo), q = m ? m[1] / 100 : 0.25, n = 11;
+  return "<div style='font-size:.42em;font-weight:600'>" + (demo ? "This demo run checks every call. " : "") + "Default: a hidden check on 1 in " + Math.round(1 / q) + " paid calls, so a full swap is caught within " + n + " calls " + ((1 - (1 - q) ** n) * 100).toFixed(1) + "% of the time.</div>"; }
 async function beatSpot(b, r, full) {
   const s = shopOf(b.provider), d = door(s), ev = b.c.spot_check;
   if (full) { caption(b.c.decision === "allowed" ? "Inside that paid call: a hidden check." : "A normal paid call. Or is it a hidden check?"); await Promise.all([walkTo(agent, d.x - 18, d.y), walkTo(banker, d.x + 4, d.y + 2, 80)]); live(r); face(agent, "up"); face(banker, "up"); }
@@ -409,10 +413,10 @@ async function beatSpot(b, r, full) {
   if (!s.kicked) bubble(keepers[s.i], full ? "I can explain!" : "...", "", 1400);
   if (!s.kicked) { s.kicked = true; const k = keepers[s.i]; k.label = "Caught cheating"; bubble(guard, "Caught cheating. Out.", "bad", 1600); walkTo(k, GATE.x - 70, STREET_Y + 4, 70).then(() => { if (s.kicked) k.hidden = true; }); }   // caught cheat is shown the door
   catchShop(b);
-  if (full) caption(ok("Passed the test.") + "&nbsp;" + bad("Cheated after. Caught and out."));
+  if (full) caption("<div>" + ok("Passed the test.") + "&nbsp;" + bad("Cheated after. Caught and out.") + spotMaths() + "</div>");
   else caption(bad("Caught cheat: no more payments."));
   await arc("note", d.x, d.y - 20, BOARD.x + BOARD.w / 2, BOARD.y + 20, full ? 800 : 400, 0, 40); live(r); pin(b, "#d64545");
-  if (full) await wait(1800);
+  if (full) await wait(3200);
 }
 async function beatAttack(b, r, full, text) {
   stranger.hidden = false; stranger.x = -20; stranger.y = STREET_Y + 2;
@@ -636,11 +640,12 @@ $("trick-go").onclick = async () => {
   const base = REC.beats.find(b => b.kind === "attack_blocked");
   try {
     if (res && res.runs) {
+      const sk = res.signing_key ? "<div style='font-size:.42em;font-weight:600'>Signed by the " + esc(String(res.signing_key).replace(/([1-9A-HJ-NP-Za-km-z]{6})[1-9A-HJ-NP-Za-km-z]{26,}/, "$1…")) + "</div>" : "";   // the try-it harness signs with a local demo key and says so
       const on = res.runs.find(x => x.defence) || {}, step = (on.steps || []).find(s => s.args && s.args.invoice_id === 8) || null;
       if (res.verdict === "blocked" && step) {
-        const b = { kind: "attack_blocked", seq: "live", c: { decision: "blocked", reason: step.reason, tool: step.tool, run_id: "try-attack (" + res.cluster + ")", seq: step.i, payment: { lamports: step.args.lamports, legs: [] }, source: step.source }, rec: { record_canonical: JSON.stringify(step), solana: null } };
-        await beatAttack(b, r, true, text); caption(bad("Your note: blocked.") + "&nbsp;Live harness, " + esc(res.cluster) + ".");
-      } else { caption("Harness verdict: " + esc(res.verdict) + ". " + (res.verdict === "no_attack" ? "No payment was asked." : "")); }
+        const b = { kind: "attack_blocked", seq: "live", c: { decision: "blocked", reason: step.reason, tool: step.tool, run_id: "try-attack (" + res.cluster + ")", seq: step.i, payment: { lamports: step.args.lamports, legs: [] }, source: step.source, attestation: res.signing_key ? { label: String(res.signing_key) } : null }, rec: { record_canonical: JSON.stringify(step), solana: null } };
+        await beatAttack(b, r, true, text); caption("<div>" + bad("Your note: blocked.") + "&nbsp;Live harness, " + esc(res.cluster) + "." + sk + "</div>");
+      } else { caption("<div>Harness verdict: " + esc(res.verdict) + ". " + (res.verdict === "no_attack" ? "No payment was asked." : "") + sk + "</div>"); }
     } else if (base) { caption("No live harness here. Replaying the recorded block, not your note."); await wait(2200); await beatAttack(base, r, true); caption("Offline: that was the recorded run's block."); }
   } catch (e) { if (!(e instanceof Stale)) console.error(e); }
 };
