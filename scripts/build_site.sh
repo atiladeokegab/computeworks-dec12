@@ -11,7 +11,7 @@ git fetch -q "$REMOTE"
 declare -A PIN=(
   [zeus/arena]=e4e40511fa0554a8cac22341c8f81b5c31951b46
   [zeus/town3d]=4d59f3b11fbbb36f6646860779a8eaec573548d5
-  [zeus/deck]=08dd7927d15f32dae52efa2c30bbfee578ea219c
+  [zeus/deck]=a740fbfbb635d22c672f7d326a6d5c7b21de961d
   [zeus/verifyjs]=99ce5d37ac80aef492aa66994dfe34d4f6aade15
   [zeus/explorer]=67caece2cfa12599707b9d5e1bfae2fafbeb7423
   [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
