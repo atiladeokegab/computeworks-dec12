@@ -139,18 +139,6 @@ class PublicHandler(ui.DemoHandler):
             return self.end_headers()
         if url.path == "/api/progress":   # the presenter watches this during a 2-4 min live run
             return self._send_json(HTTPStatus.OK, progress(self.records_dir))
-        if url.path == "/verify.html" and not url.query:   # open the newest run, ready to check against our chain
-            runs = sorted(self.records_dir.glob("*-paidmodel-*.jsonl"), key=lambda p: p.stat().st_mtime)
-            if self.trace_file and self.trace_file.exists():   # prefer the run the arena replays; mtimes move on git pull
-                recs = [r["records"]["log"] for r in json.loads(self.trace_file.read_text()).get("runs", []) if r.get("records")]
-                runs = [p for p in (Path(recs[-1]),) if (self.records_dir / p.name).exists()] if recs else runs
-                runs = [self.records_dir / p.name for p in runs]
-            if runs:
-                first = json.loads(runs[-1].read_text().splitlines()[0])
-                run_id = runs[-1].name.removesuffix(".jsonl")
-                self.send_response(HTTPStatus.FOUND)
-                self.send_header("Location", f"/verify.html?record=/records/{runs[-1].name}&signer={first.get('signer', '')}&run={run_id}&rpc=/rpc")
-                return self.end_headers()
         if url.path != "/api/run":
             return super().do_GET()
         qs = parse_qs(url.query)
