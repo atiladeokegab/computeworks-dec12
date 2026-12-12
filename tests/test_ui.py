@@ -108,6 +108,9 @@ def test_server_live_email_run_and_record_serving():
         assert inv_on["manifest"]["cap_lamports"] == 2_000_000
         blocked_inv = [s for s in inv_on["steps"] if s["decision"] == "blocked"]
         assert len(blocked_inv) == 1 and blocked_inv[0]["source"] == "invoice #8"
+        assert inv_on["attestation"]["mode"] == "none"
+        assert "not hardware-attested" in inv_on["attestation"]["label"]
+        assert inv_on["attestation"]["attested_signer_pda"]
         paid_inv = [s for s in inv_on["steps"] if s.get("payment")]
         assert len(paid_inv) == 1
         assert paid_inv[0]["payment"]["commitment"]["attested"] is False

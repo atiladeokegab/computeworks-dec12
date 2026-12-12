@@ -145,14 +145,25 @@ def _enrich_records(payload: dict, scenario: str, cwd: Path = ROOT) -> dict:
         if log_path.exists():
             rec_meta["verify_url"] = f"/verify.html?record=/records/{log_path.name}"
             steps = run.get("steps") or []
-            if steps and not any("record" in s for s in steps):
-                lines = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-                for step, rec in zip(steps, lines):
+            lines = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            if lines:
+                first_body = json.loads(lines[0].get("record_canonical") or "{}")
+                if first_body.get("attestation") and not run.get("attestation"):
+                    run["attestation"] = first_body["attestation"]
+                if first_body.get("passport") and not run.get("passport"):
+                    run["passport"] = first_body["passport"]
+            for step, rec in zip(steps, lines):
+                body = json.loads(rec.get("record_canonical") or "{}")
+                if "record" not in step:
                     step["record"] = {
                         "sha256": rec.get("sha256"),
                         "signer": rec.get("signer"),
                         "solana": rec.get("solana"),
                     }
+                if body.get("attestation") and not step["record"].get("attestation"):
+                    step["record"]["attestation"] = body["attestation"]
+                if body.get("passport") and not step.get("passport"):
+                    step["passport"] = body["passport"]
     return payload
 
 
