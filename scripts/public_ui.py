@@ -12,6 +12,7 @@ import argparse
 import hmac
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -20,7 +21,7 @@ import urllib.request
 from collections import defaultdict, deque
 from http import HTTPStatus
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from intentlock import ui  # noqa: E402
@@ -90,7 +91,26 @@ RPC_READS = {"getTransaction", "getSignatureStatuses", "getAccountInfo", "getSlo
              "getLatestBlockhash", "simulateTransaction"}   # simulate never lands a tx; judges run evidence/verify_app_binding.py through it
 # pages served as-is from web/, next to ui.py's own routes
 STATIC = {"/": "index.html", "/index.html": "index.html", "/attest": "attest.html", "/attest.html": "attest.html",
-          "/tx": "tx.html", "/tx.html": "tx.html", "/tx-explorer.js": "tx-explorer.js"}
+          "/tx": "tx.html", "/tx.html": "tx.html", "/tx-explorer.js": "tx-explorer.js", "/town3d.html": "town3d.html",
+          "/town3d/town.js": "town3d/town.js", "/town3d/three.module.min.js": "town3d/three.module.min.js"}
+OWN_TX = re.compile(r"https://explorer\.solana\.com/tx/([1-9A-HJ-NP-Za-km-z]{32,90})\?cluster=custom&customUrl=[%\w.\-]*")
+
+
+def public_links(payload: dict) -> dict:
+    """Links a judge's laptop can open: Explorer's customUrl points at the box's 127.0.0.1 validator, so own-validator txs go to
+    this box's tx.html (it reads via /rpc); devnet Explorer links stay. verify_url gets the signer, run and rpc it needs."""
+    runs = payload.get("runs")
+    if not isinstance(runs, list):
+        return payload
+    out = []
+    for run in runs:
+        rec = run.get("records") if isinstance(run, dict) else None
+        run_id = rec.get("run_id", "") if isinstance(rec, dict) else ""
+        run = json.loads(OWN_TX.sub(lambda m: f"/tx.html?{urlencode({'sig': m.group(1), 'run': run_id})}", json.dumps(run)))
+        if isinstance(rec, dict) and str(rec.get("verify_url", "")).startswith("/verify.html?record=") and "&signer=" not in rec["verify_url"]:
+            run["records"]["verify_url"] += "&" + urlencode({"signer": rec.get("signer", ""), "run": run_id, "rpc": "/rpc"})
+        out.append(run)
+    return {**payload, "runs": out}
 CTYPE = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8"}
 
 
@@ -139,6 +159,9 @@ class PublicHandler(ui.DemoHandler):
             f = (root / path.removeprefix("/evidence/")).resolve()
             return f if f.is_relative_to(root) and f.suffix == ".json" else root / "missing.json"
         return None
+
+    def _send_json(self, status, data):
+        return super()._send_json(status, public_links(data) if urlparse(self.path).path == "/api/run" else data)
 
     def do_HEAD(self):  # noqa: N802  the landing page HEADs /attest.html to decide what to show
         f = self._static(urlparse(self.path).path) or (self.web_dir / urlparse(self.path).path.lstrip("/")).resolve()
