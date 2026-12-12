@@ -310,22 +310,23 @@ def verify(records: list[dict], call=rpc, signer: str | None = None, run_id: str
         out.append((f"{n} chain", body.get("prev_sha256") == prev, "names the record before it"))
         out.append((f"{n} run", body.get("run_id") == run_id and body.get("seq") == seq, f"run {run_id}, record {seq}"))
         prev = r["sha256"]
+        sol = r.get("solana") or {}
+        tx = get_tx(sol["tx"], call) if sol.get("tx") and call else None
+        at = (tx.get("slot"), tx.get("blockTime")) if tx else None   # enrolment is judged when the record was posted
         if (att := body.get("attestation") or {}).get("mode") == "tdx":   # an explicit claim: missing or unreadable evidence FAILs
             try:
-                out.append((f"{n} attested signer", *enclave.check_registered(r["signer"], att, call)))
+                out.append((f"{n} attested signer", *enclave.check_registered(r["signer"], att, call, at)))
             except (RuntimeError, KeyError, TypeError, ValueError) as e:
                 out.append((f"{n} attested signer", False, f"evidence unavailable ({e.__class__.__name__}: {e})"))
         elif att.get("attested_signer_pda") and call:   # the label comes from the chain, not the record: an enrolled key says so
             try:
-                ok, detail = enclave.check_registered(r["signer"], att, call)
+                ok, detail = enclave.check_registered(r["signer"], att, call, at)
             except (RuntimeError, KeyError, TypeError, ValueError) as e:   # informational row: an odd answer means software
                 ok, detail = False, f"unverified: no AttestedSignerAccount read ({e.__class__.__name__})"
             out.append((f"{n} signing key", True, ("Intel TDX attested signer (the record said software): " if ok else "software key: ") + detail))
-        sol = r.get("solana") or {}
         if not sol.get("tx"):
             out.append((f"{n} on-chain tx", False, "not posted: " + str(sol.get("why", "no transaction in the record"))))
             continue
-        tx = get_tx(sol["tx"], call)
         out.extend((f"{n} {name}", ok, d) for name, ok, d in check_memo(sol["tx"], PREFIX + digest, r["signer"], call, tx))
         pay = body.get("payment") if body.get("decision") == "allowed" else None
         want = sorted((r["signer"], l["to"], int(l["lamports"])) for l in (pay.get("legs") or [pay])) if pay else []

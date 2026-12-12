@@ -102,6 +102,48 @@ def test_a_tdx_claim_passes_only_with_a_live_tdx_account_for_that_key(tmp_path):
     assert rows and "evidence unavailable" in rows[0], "an explicit claim fails, without aborting, when the RPC is down"
 
 
+def posted(tmp_path, kp):
+    att = {"mode": "tdx", "signer": str(kp.pubkey()), "attested_signer_pda": str(enclave.signer_pda(kp.pubkey()))}
+    recs = records(tmp_path, kp, att)
+    for r in recs:
+        r["solana"] = {"tx": "sig"}   # outside the signed record, as a posted record carries it
+    return recs
+
+
+def attested_rows(recs, kp, acc, tx_slot, tx_time, slot=500, now=1_900_000_000):
+    """The attested-signer rows of verify, the record's tx at (tx_slot, tx_time) and the cluster clock at (slot, now)."""
+    def call(m, p):
+        if m == "getTransaction":
+            return {"slot": tx_slot, "blockTime": tx_time, "meta": {"err": None}, "transaction": {"message": {"accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": []}}}
+        return on_chain(acc, slot, now)(m, p)
+    return [(ok, d) for n, ok, d in chain.verify(recs, call=call, signer=str(kp.pubkey()), run_id="run-1") if n.endswith("attested signer")]
+
+
+def test_enrolment_is_judged_at_the_records_own_transaction_not_now(tmp_path):
+    kp = Keypair()
+    recs, live = posted(tmp_path, kp), account(signer_account(kp.pubkey()))   # registered slot 100, expires 900 / unix 2e9
+    rows = attested_rows(recs, kp, live, 500, 1_900_000_000, slot=5_000, now=2_100_000_000)
+    assert rows and all(ok for ok, _ in rows) and "tx slot 500" in rows[0][1], "the cluster clock is past expiry; the record was signed inside it"
+
+
+def test_a_record_posted_before_enrolment_or_after_expiry_fails(tmp_path):
+    kp = Keypair()
+    recs, live = posted(tmp_path, kp), account(signer_account(kp.pubkey()))
+    assert not any(ok for ok, _ in attested_rows(recs, kp, live, 50, 1_900_000_000)), "tx slot 50 is before registered slot 100"
+    assert not any(ok for ok, _ in attested_rows(recs, kp, live, 950, 1_900_000_000)), "tx slot 950 is after expires slot 900"
+    assert not any(ok for ok, _ in attested_rows(recs, kp, live, 500, 2_000_000_000)), "tx time at expires_unix"
+    rows = attested_rows(recs, kp, live, 500, None)
+    assert rows and not any(ok for ok, _ in rows) and "no tx clock" in rows[0][1], "a tx with no block time is never positive"
+
+
+def test_a_revoked_or_closed_account_fails_even_for_a_record_signed_in_its_window(tmp_path):
+    kp = Keypair()
+    recs = posted(tmp_path, kp)
+    rows = attested_rows(recs, kp, account(signer_account(kp.pubkey(), expires=0)), 500, 1_900_000_000)
+    assert rows and not any(ok for ok, _ in rows) and "tx slot 500" in rows[0][1], "revoked, judged at the record's tx, still fails"
+    assert not any(ok for ok, _ in attested_rows(recs, kp, {"value": None}, 500, 1_900_000_000)), "closed"
+
+
 def test_tdx_mode_binds_the_key_and_the_challenge_into_the_quote(tmp_path, monkeypatch, dstack):
     path, seen = dstack
     monkeypatch.setattr(enclave, "DSTACK", path)

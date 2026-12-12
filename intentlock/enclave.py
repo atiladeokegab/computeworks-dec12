@@ -119,11 +119,12 @@ def attestation(signer: Pubkey, call, quote_out: Path = Path("records/tdx-quote.
             "gpu_rim": gpu.hex(), "report_data": rd.hex(), "quote_sha256": hashlib.sha256(quote).hexdigest()}
 
 
-def check_registered(signer: str, att: dict, call) -> tuple[bool, str]:
+def check_registered(signer: str, att: dict, call, at: tuple | None = None) -> tuple[bool, str]:
     """A live AttestedSignerAccount for this key, read with the verifier's ABI (state.rs): discriminator 8, signer 32,
     enclave_type 1, measurement 48, chip_id_hash 32, tcb 8, registered_slot 8, expires_slot 8, bump 1, expires_unix i64.
-    Live means: the verifier owns it at the canonical PDA and bump, it names this key as Intel TDX, and the cluster's
-    clock is inside its window, as the verifier reads it: registered_slot <= slot <= expires_slot != 0 and
+    Live means: the verifier owns it at the canonical PDA and bump, it names this key as Intel TDX, and the clock is
+    inside its window (at: the record's own transaction's slot and blockTime, so an expiry after signing still passes
+    and a signature before enrolment fails; else the cluster's clock now), as the verifier reads it: registered_slot <= slot <= expires_slot != 0 and
     0 <= unix_timestamp < expires_unix (a revoked record has expiry 0). No clock snapshot means unverified."""
     key = Pubkey.from_string(signer)
     pda, bump = Pubkey.find_program_address([b"attested_signer_v2", bytes(key)], VERIFIER)
@@ -135,11 +136,16 @@ def check_registered(signer: str, att: dict, call) -> tuple[bool, str]:
         return False, f"no AttestedSignerAccount at {pda}"
     registered, expires = struct.unpack_from("<QQ", data, 129)
     (expires_unix,) = struct.unpack_from("<q", data, 146)
-    slot = call("getSlot", [{"commitment": "confirmed"}])
-    now = call("getBlockTime", [slot]) if isinstance(slot, int) else None
-    if not isinstance(now, int):   # no valid cluster clock: never positive
-        return False, f"unverified: no cluster clock (slot {slot}, block time {now}) to check {pda}'s expiry against"
+    if at is not None:   # the record's own transaction (slot, blockTime): was the key enrolled and live when it signed?
+        slot, now = at
+        when = "tx"
+    else:
+        slot = call("getSlot", [{"commitment": "confirmed"}])
+        now = call("getBlockTime", [slot]) if isinstance(slot, int) else None
+        when = "cluster"
+    if not (isinstance(slot, int) and isinstance(now, int)):   # no valid clock: never positive
+        return False, f"unverified: no {when} clock (slot {slot}, block time {now}) to check {pda}'s expiry against"
     ok = (data[8:40] == bytes(key) and data[40] == TDX and expires != 0 and registered <= slot <= expires
           and 0 <= now < expires_unix)
     return ok, (f"{pda}: TDX measurement {data[41:73].hex()}, registered slot {registered}, expires slot {expires} "
-                f"(cluster slot {slot}) and unix {expires_unix} (cluster time {now})")
+                f"({when} slot {slot}) and unix {expires_unix} ({when} time {now})")
