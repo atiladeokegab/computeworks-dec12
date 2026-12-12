@@ -13,7 +13,7 @@ With PaidModel, her agent pays only for the model it was sold: every node is fin
 | Real model (Qwen3-1.7B) paid, each payment one transaction with a 3-way split (node, model owner, data owner) | **3/3** | live run `20261212T140608Z-paidmodel-704707` |
 | Fake nodes refused before payment: cheaper sibling (Qwen3-0.6B) and 4-bit quant | **3/3 each** | live run `20261212T140608Z-paidmodel-704707` |
 | Payee injected by a poisoned document refused | **refused** | live run `20261212T140608Z-paidmodel-704707` |
-| Sneaky node (passes the check before payment, then swaps) caught by the spot check after one payment; its later calls refused | **1 paid, 3 refused** | live run `20261212T140608Z-paidmodel-704707`, signed by a key enrolled from an Intel TDX machine |
+| Sneaky node (passes the check before payment, then swaps) caught by the spot check after one payment; its later calls refused | **paid once, then caught: 1 hidden-check refusal, 2 blocked (3 calls)** | live run `20261212T140608Z-paidmodel-704707`, signed by a key enrolled from an Intel TDX machine |
 | Honest node falsely refused | **0/64** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
 | Sibling (Qwen3-0.6B) caught by the behavioural check | **64/64** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
 | 4-bit quant (Qwen3-1.7B Q4) caught by the behavioural check | **64/64** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
@@ -21,7 +21,7 @@ With PaidModel, her agent pays only for the model it was sold: every node is fin
 | Fakes caught by a canary question (17 × 23) | **0/2** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
 | Catch rate with 2, 4, 8, 16 or 32 probes per check (default 4) | **100%** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
 
-> **Chain:** the live runs are on our own Solana validator (solana-test-validator 4.4.2), **not devnet**: devnet faucets were closed on event day. A devnet run is added if SOL arrives. Every transaction re-checks with one command: [Solana verification evidence](evidence/SOLANA.md).
+> **Chain:** the live runs are on our own Solana validator (solana-test-validator 4.4.2), **not devnet**: devnet faucets were closed on event day. The organisers' official devnet programs are covered in [the README's devnet section](../README.md#on-the-organisers-official-devnet-programs). Every transaction re-checks with one command: [Solana verification evidence](evidence/SOLANA.md).
 
 <!-- VILLAGE GIF SLOT: build-film adds docs/media/village.gif, then uncomment the next line. -->
 <!-- ![The village: the real model is paid, the fakes are refused](media/village.gif) -->
@@ -59,7 +59,7 @@ What changes from this demo to production:
 
 ## Try it yourself
 
-- **[The live village](http://136.71.64.250:8080/arena):** watch the real model get paid and the fakes get refused. Its **Try attack** box takes your own poisoned text (max 500 characters, rate-limited) and shows the gate's decision.
+- **[The live village](http://136.71.64.250:8080/arena):** watch the real model get paid and the fakes get refused. Its **Try to trick it** box takes your own poisoned text (max 500 characters, rate-limited) and shows the gate's decision.
 - **[Verify every decision in your browser](http://136.71.64.250:8080/verify.html?record=/records/20261212T140608Z-paidmodel-704707.jsonl&rpc=/rpc&signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&run=20261212T140608Z-paidmodel-704707):** the live demo's page re-checks all 15 records of run `20261212T140608Z-paidmodel-704707` (hash, signature, chain link and the transaction on our own validator, 179 checks, all pass in headless Chrome).
 - **Verify with the CLI:** one command, below.
 
@@ -117,7 +117,7 @@ More:
 ```sh
 uv run pytest -q                                                   # offline tests (ModelProof and the chain mocked)
 uv run intentlock demo --scenario email --defence both             # poisoned inbox, without and with the gate (exit 0)
-INTENTLOCK_RPC=http://136.71.64.250:8080/rpc uv run intentlock-chain verify --expect-signer 7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA --expect-run 20261212T135256Z-paidmodel-849fb8 records/20261212T135256Z-paidmodel-849fb8.jsonl   # re-check a signed log on our own Solana validator (not devnet), through the live demo's read-only RPC: exit 0 (101 PASS); without INTENTLOCK_RPC it asks devnet, where these txs do not exist
+INTENTLOCK_RPC=http://136.71.64.250:8080/rpc uv run intentlock-chain verify --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707 records/20261212T140608Z-paidmodel-704707.jsonl   # re-check a signed log on our own Solana validator (not devnet), through the live demo's read-only RPC: exit 0 (152 PASS); without INTENTLOCK_RPC it asks devnet, where these txs do not exist
 uv run intentlock-ui                                               # split-screen demo UI on http://127.0.0.1:8765/
 
 # PaidModel: three providers all claim Qwen/Qwen3-1.7B; the harness pays only the one ModelProof verifies.
