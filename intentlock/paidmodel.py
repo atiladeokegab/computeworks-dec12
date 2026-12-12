@@ -45,7 +45,9 @@ def verify(endpoint: str, evidence: Path, timeout: int = 300) -> dict:
     try:
         out = subprocess.run(["uv", "run", "python", "-m", "modelproof.cli", "verify", "--endpoint", endpoint,
                               "--claimed-model", CLAIMED, "--json", "--out", str(evidence)],
-                             cwd=MODELPROOF, capture_output=True, text=True, timeout=timeout)
+                             cwd=MODELPROOF, capture_output=True, text=True, timeout=timeout,
+                             # our venv must not leak into the verifier's own uv project (Hephaestus: it hid the real error)
+                             env={k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"})
         line = next((l for l in reversed(out.stdout.splitlines()) if l.startswith("{")), "")
         v = json.loads(line) if line else {"verdict": "error", "why": first_line(RuntimeError(out.stderr or "no output"))}
         return {**v, "exit_code": out.returncode}
