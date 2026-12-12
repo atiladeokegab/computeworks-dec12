@@ -60,7 +60,7 @@ uv run intentlock-ui                                               # split-scree
 uv run intentlock demo --scenario paidmodel --sign
 ```
 
-The harness makes its own devnet key on first run (`INTENTLOCK_KEY`, default `~/.config/hub/modelproof-devnet.json`); set `INTENTLOCK_KEY` to keep it elsewhere. `modelproof/` is ModelProof, the verifier, as its own uv project (its history is kept; set `MODELPROOF_DIR` to use another checkout).
+The harness makes its own demo wallet on first run at `keys/harness.json` (gitignored); to use another, create it with `uv run intentlock-chain keygen <path>` and set `INTENTLOCK_KEY`. `modelproof/` is ModelProof, the verifier, as its own uv project (its history is kept; set `MODELPROOF_DIR` to use another checkout).
 
 ## Results and limits
 
