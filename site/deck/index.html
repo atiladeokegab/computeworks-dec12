@@ -54,7 +54,7 @@
   .eb span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 8px; font-family: var(--mono); font-size: 24px; color: var(--ink); white-space: nowrap; }
 </style>
 </head>
-<body><a href="../index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;font:13px system-ui,sans-serif;color:#7ee0a8;background:rgba(11,13,18,.7);padding:4px 8px;border-radius:6px">PaidModel home</a>
+<body><a id="pm-home" href="../index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;font:13px system-ui,sans-serif;color:#7ee0a8;background:rgba(11,13,18,.7);padding:4px 8px;border-radius:6px">PaidModel home</a><script>if(new URLSearchParams(location.search).has("still"))document.getElementById("pm-home").remove()</script>
 <div id="stage">
   <svg id="world" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
 
