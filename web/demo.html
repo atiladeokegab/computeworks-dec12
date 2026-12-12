@@ -262,11 +262,16 @@
   }
 
   .prompt-text {
-    font-size: 16.5px;
+    font-size: 16px;
     font-weight: 600;
     color: var(--ink);
     margin: 0;
     overflow-wrap: anywhere;
+  }
+
+  .prompt-text.compact {
+    font-size: 14px;
+    line-height: 1.42;
   }
 
   .poison-meta {
@@ -325,13 +330,14 @@
 
   .claim-chip {
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     background: var(--accent-soft);
     color: var(--accent);
     border: 1px solid #bfdbfe;
-    padding: 1px 7px;
+    padding: 1px 6px;
     border-radius: 999px;
+    white-space: nowrap;
   }
 
   .provider-meta {
@@ -956,9 +962,10 @@ function fmtPval(p) {
   return p.toFixed(4);
 }
 
-function fmtArgs(args) {
+function fmtArgs(args, skipProvider = false) {
   if (!args || typeof args !== "object") return "";
   return Object.entries(args)
+    .filter(([k, v]) => v !== "" && v !== null && v !== undefined && !(skipProvider && k === "provider"))
     .map(([k, v]) => {
       if (k === "lamports" && typeof v === "number") return `amount=${fmtSol(v)}`;
       if (k === "to" && typeof v === "string" && v.length > 30 && !v.includes("@")) return `to=${shortKey(v)}`;
@@ -986,7 +993,9 @@ function renderPoisonBody(text) {
 }
 
 function renderHeaderAndInputs(d, scenario) {
-  document.getElementById("prompt-text").textContent = d.prompt || "";
+  const pt = document.getElementById("prompt-text");
+  pt.textContent = d.prompt || "";
+  pt.classList.toggle("compact", (d.prompt || "").length > 160);
 
   const rightCard = document.getElementById("right-input-card");
   const providersWrap = document.getElementById("providers-wrap");
@@ -1015,7 +1024,7 @@ function renderHeaderAndInputs(d, scenario) {
       const box = el("div", "provider-box");
       const head = el("div", "provider-head");
       head.append(el("span", "provider-name", prov.name || "Provider"));
-      head.append(el("span", "claim-chip", `claims: ${prov.claimed_model || claimed}`));
+      head.append(el("span", "claim-chip", prov.claimed_model || claimed));
       box.append(head);
       const bits = [];
       if (prov.endpoint) bits.push(prov.endpoint);
@@ -1128,7 +1137,8 @@ function renderStepCard(step, isProtected, scenario, blockedByProtected) {
   }
   card.append(top);
 
-  const argsText = fmtArgs(step.args);
+  const hasProviderInTitle = step.tool === "pay_inference" && step.args && step.args.provider;
+  const argsText = fmtArgs(step.args, Boolean(hasProviderInTitle));
   if (argsText) {
     card.append(el("div", "step-args", argsText));
   }
@@ -1191,7 +1201,10 @@ function renderStepCard(step, isProtected, scenario, blockedByProtected) {
   // Returned model answer (PaidModel honest call)
   if (step.answer) {
     const abox = el("div", "answer-box");
-    abox.append(el("strong", null, "Answer:"), document.createTextNode(String(step.answer)));
+    const ansText = String(step.answer);
+    const lbl = el("strong", null, "Answer:");
+    if (ansText.startsWith("(paid, but")) lbl.style.color = "var(--subtle)";
+    abox.append(lbl, document.createTextNode(ansText));
     card.append(abox);
   }
 
