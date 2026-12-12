@@ -18,7 +18,19 @@ def test_local_validator_log_is_labelled_and_leaves_the_devnet_slot(tmp_path):
     assert md.count("paid: provider 8,000,000 lamports") == 3 and md.count("refused, not transferred") == 7
     assert "--expect-signer 7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA --expect-run 20261212T133900Z-paidmodel-dd0a8f" in md
     assert "SnZ4rFjwPaLb7LyjqGSUSogGZJZeAMMobpheCHgnKFFZdmDSxQn5oEsGSBzmbTzyCTFx2HrujrirVjeJnApYbmV" in md
-    assert "<table>" in (tmp_path / "solana.html").read_text()
+    page = (tmp_path / "solana.html").read_text()
+    assert "<table>" in page and page.count("<tr>") == 12 and "<th>tx signature</th>" in page
+    for raw in ("**", "```", "](", "\\|"):   # no markdown left as literal text
+        assert raw not in page, raw
+    assert "<strong>Chain: own Solana validator" in page
+    assert "<pre><code>uv sync &amp;&amp; (cd kit &amp;&amp; npm ci)\n" in page and "<code>7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA</code>" in page
+    assert '<a href="20261212T133900Z-paidmodel-dd0a8f.jsonl">' in page and "<blockquote><strong>DEVNET SLOT (pending):</strong>" in page
+
+
+def test_inline_markdown_is_escaped_and_rendered():
+    assert ev.inline("a <b> **c** [d](e?x=1&y=2) `<i>**`") == \
+        'a &lt;b&gt; <strong>c</strong> <a href="e?x=1&amp;y=2">d</a> <code>&lt;i&gt;**</code>'
+    assert ev.inline("[`f.jsonl`](f.jsonl)") == '<a href="f.jsonl"><code>f.jsonl</code></a>'
 
 
 def test_a_devnet_log_fills_the_slot_with_explorer_links(tmp_path):

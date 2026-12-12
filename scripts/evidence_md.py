@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -98,25 +99,59 @@ def md(rows, log, dev_rows, dev_log) -> str:
     return "\n".join(lines) + "\n"
 
 
+INLINE = re.compile(r"`([^`]*)`|\*\*(.+?)\*\*|\[(.+?)\]\(([^)\s]+)\)")
+
+
+def inline(text: str) -> str:
+    """The markdown this script writes, inline: `code`, **bold**, [text](url), leftmost first; everything escaped."""
+    out, pos = [], 0
+    for m in INLINE.finditer(text):
+        out.append(html.escape(text[pos:m.start()]))
+        code, bold, label, url = m.groups()
+        out.append(f"<code>{html.escape(code)}</code>" if code is not None else
+                   f"<strong>{inline(bold)}</strong>" if bold is not None else
+                   f'<a href="{html.escape(url)}">{inline(label)}</a>')
+        pos = m.end()
+    return "".join(out) + html.escape(text[pos:])
+
+
 def to_html(text: str) -> str:
-    """The same evidence for the Pages site: tables as tables, everything else escaped as text."""
-    body, rows = [], []
+    """The same evidence for the Pages site, as real HTML: the subset of markdown md() writes (headings, paragraphs,
+    lists, a blockquote, a code fence, tables)."""
+    body, rows, code = [], [], None
     for line in text.splitlines() + [""]:
+        if code is not None:
+            if line.startswith("```"):
+                body.append(f"<pre><code>{html.escape(chr(10).join(code))}</code></pre>")
+                code = None
+            else:
+                code.append(line)
+            continue
         if line.startswith("|"):
             if not line.startswith("|---"):
-                rows.append([c.strip() for c in line.strip("|").split(" | ")])
+                rows.append([c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip()[1:-1])])
             continue
         if rows:
-            body.append("<table>" + "".join("<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in r) + "</tr>" for r in rows)
-                        + "</table>")
+            head, *rest = rows
+            body.append("<table><tr>" + "".join(f"<th>{inline(c)}</th>" for c in head) + "</tr>"
+                        + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in rest) + "</table>")
             rows = []
-        if line.startswith("#"):
+        if line.startswith("```"):
+            code = []
+        elif line.startswith("#"):
             n = len(line) - len(line.lstrip("#"))
-            body.append(f"<h{n}>{html.escape(line[n:].strip())}</h{n}>")
+            body.append(f"<h{n}>{inline(line[n:].strip())}</h{n}>")
+        elif line.startswith("- "):
+            body.append(f"<ul><li>{inline(line[2:])}</li></ul>")
+        elif line.startswith("> "):
+            body.append(f"<blockquote>{inline(line[2:])}</blockquote>")
         elif line.strip():
-            body.append(f"<p>{html.escape(line)}</p>")
-    style = "body{font:14px system-ui;max-width:1200px;margin:2em auto}td{border:1px solid #ccc;padding:4px;word-break:break-all}"
-    return f"<!doctype html><meta charset=utf-8><title>Solana evidence</title><style>{style}</style>" + "\n".join(body) + "\n"
+            body.append(f"<p>{inline(line)}</p>")
+    style = ("body{font:14px system-ui;max-width:1200px;margin:2em auto}td,th{border:1px solid #ccc;padding:4px;"
+             "overflow-wrap:anywhere;text-align:left}table{border-collapse:collapse}td:nth-child(-n+3),th:nth-child(-n+3),th:nth-child(6){white-space:nowrap}pre{background:#f4f4f4;padding:8px;"
+             "white-space:pre-wrap}blockquote{border-left:4px solid #e0a000;margin:0;padding:4px 12px}")
+    return (f"<!doctype html><meta charset=utf-8><title>Solana evidence</title><style>{style}</style>\n"
+            + "\n".join(body).replace("</ul>\n<ul>", "\n") + "\n")
 
 
 def main(argv=None) -> int:
