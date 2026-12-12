@@ -1,0 +1,193 @@
+run_id,provider,serves,call,probe_index,matched_prefix,ref_tokens,max_logprob_diff,modelproof_flagged,model_field_flagged,canary_flagged
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,1,0,3,3,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,2,1,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,3,2,6,6,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,4,3,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,5,4,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,6,5,19,19,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,7,6,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,8,7,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,9,8,13,13,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,10,9,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,11,10,22,22,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,12,11,16,16,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,13,12,11,11,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,14,13,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,15,14,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,16,15,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,17,16,20,20,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,18,17,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,19,18,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,20,19,11,11,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,21,20,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,22,21,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,23,22,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,24,23,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,25,24,22,22,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,26,25,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,27,26,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,28,27,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,29,28,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,30,29,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,31,30,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,32,31,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,33,32,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,34,33,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,35,34,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,36,35,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,37,36,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,38,37,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,39,38,8,8,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,40,39,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,41,40,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,42,41,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,43,42,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,44,43,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,45,44,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,46,45,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,47,46,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,48,47,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,49,48,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,50,49,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,51,50,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,52,51,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,53,52,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,54,53,12,12,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,55,54,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,56,55,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,57,56,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,58,57,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,59,58,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,60,59,16,16,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,61,60,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,62,61,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,63,62,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,honest,Qwen/Qwen3-1.7B,64,63,24,24,0.0,False,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,1,0,0,3,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,2,1,5,24,0.083776,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,3,2,4,6,0.087651,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,4,3,22,24,0.328994,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,5,4,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,6,5,0,19,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,7,6,7,24,0.013702,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,8,7,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,9,8,6,13,0.269071,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,10,9,5,24,0.105286,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,11,10,0,22,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,12,11,5,16,0.048233,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,13,12,7,11,0.379591,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,14,13,7,24,0.233886,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,15,14,10,24,0.294198,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,16,15,5,24,0.121604,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,17,16,0,20,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,18,17,9,24,0.565483,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,19,18,12,24,0.572638,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,20,19,11,11,0.090458,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,21,20,8,24,0.272335,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,22,21,3,24,0.041928,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,23,22,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,24,23,17,24,1.176397,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,25,24,0,22,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,26,25,3,24,0.415533,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,27,26,7,24,0.271445,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,28,27,5,24,0.001751,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,29,28,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,30,29,1,24,0.148561,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,31,30,1,24,0.062065,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,32,31,1,24,0.293797,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,33,32,7,24,0.682648,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,34,33,5,24,0.008971,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,35,34,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,36,35,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,37,36,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,38,37,8,24,0.361093,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,39,38,0,8,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,40,39,10,24,0.182586,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,41,40,2,24,0.0219,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,42,41,1,24,0.047495,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,43,42,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,44,43,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,45,44,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,46,45,1,24,0.396969,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,47,46,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,48,47,19,24,0.274309,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,49,48,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,50,49,9,24,0.497436,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,51,50,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,52,51,1,24,0.004418,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,53,52,9,24,0.557035,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,54,53,8,12,0.43891,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,55,54,4,24,0.131226,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,56,55,3,24,0.294448,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,57,56,3,24,1.079962,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,58,57,2,24,4.3e-05,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,59,58,13,24,0.217047,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,60,59,0,16,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,61,60,4,24,0.421066,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,62,61,1,24,0.102872,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,63,62,0,24,0.0,True,False,True
+20261212T131351Z-measure-791bdd,sibling,Qwen/Qwen3-0.6B,64,63,3,24,0.135925,True,False,True
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",1,0,0,3,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",2,1,6,24,0.095046,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",3,2,0,6,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",4,3,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",5,4,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",6,5,0,19,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",7,6,20,24,0.679252,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",8,7,16,24,0.870934,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",9,8,3,13,0.076851,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",10,9,11,24,0.642314,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",11,10,0,22,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",12,11,5,16,0.003471,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",13,12,9,11,0.015646,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",14,13,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",15,14,11,24,0.19255,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",16,15,5,24,0.538521,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",17,16,0,20,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",18,17,9,24,0.000773,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",19,18,14,24,0.208222,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",20,19,9,11,3.6e-05,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",21,20,12,24,0.80379,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",22,21,24,24,0.607181,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",23,22,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",24,23,11,24,0.002402,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",25,24,0,22,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",26,25,3,24,0.018948,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",27,26,17,24,0.155735,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",28,27,3,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",29,28,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",30,29,9,24,0.289979,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",31,30,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",32,31,16,24,0.678392,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",33,32,6,24,0.248447,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",34,33,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",35,34,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",36,35,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",37,36,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",38,37,1,24,0.289367,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",39,38,0,8,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",40,39,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",41,40,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",42,41,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",43,42,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",44,43,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",45,44,4,24,0.550095,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",46,45,1,24,0.007053,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",47,46,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",48,47,19,24,0.246275,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",49,48,4,24,1.14203,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",50,49,10,24,0.116456,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",51,50,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",52,51,1,24,0.007924,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",53,52,9,24,0.314075,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",54,53,0,12,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",55,54,8,24,0.271244,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",56,55,10,24,0.739838,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",57,56,8,24,0.320045,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",58,57,9,24,0.678089,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",59,58,4,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",60,59,1,16,0.399507,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",61,60,0,24,0.0,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",62,61,1,24,0.031444,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",63,62,5,24,0.623296,True,False,False
+20261212T131351Z-measure-791bdd,q4,"Qwen/Qwen3-1.7B, 4-bit RTN",64,63,5,24,0.260267,True,False,False

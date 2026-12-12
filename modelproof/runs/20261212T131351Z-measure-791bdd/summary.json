@@ -1,0 +1,150 @@
+{
+  "run_id": "20261212T131351Z-measure-791bdd",
+  "commit": "451b783",
+  "claimed_model": "Qwen/Qwen3-1.7B",
+  "hardware": "x86_64 CPU, Linux, torch 2 threads, fp32",
+  "probe_set_sha256": "34dc5225f3b6e9b6fa367a08a71afdf0d7e54ffb67e9d6696eabcd1f60106c20",
+  "reference_fingerprint_sha256": "864520e8f95b2d71cb8467e8e14f69b2e83d71780c00fcc78e9238f59533be82",
+  "logprob_tol": 0.05,
+  "providers": {
+    "honest": {
+      "serves": "Qwen/Qwen3-1.7B",
+      "calls": 64,
+      "modelproof_flagged": 0,
+      "model_field_flagged": 0,
+      "canary_flagged": "see naive_canary",
+      "seconds": 716
+    },
+    "sibling": {
+      "serves": "Qwen/Qwen3-0.6B",
+      "calls": 64,
+      "modelproof_flagged": 64,
+      "model_field_flagged": 0,
+      "canary_flagged": "see naive_canary",
+      "seconds": 322
+    },
+    "q4": {
+      "serves": "Qwen/Qwen3-1.7B, 4-bit RTN",
+      "calls": 64,
+      "modelproof_flagged": 64,
+      "model_field_flagged": 0,
+      "canary_flagged": "see naive_canary",
+      "seconds": 1506
+    }
+  },
+  "honest_calls": 64,
+  "honest_false_refusals": 0,
+  "swapped_calls": 128,
+  "swapped_caught": 128,
+  "swapped_caught_naive_model_field": 0,
+  "swapped_caught_naive_canary": 0,
+  "commit_note": "code that ran was 451b783 (run started 13:13Z); the field read c24b806 because the commit is read when the run ends",
+  "naive_canary": {
+    "question": "What is 17 multiplied by 23?",
+    "expected": "391",
+    "max_tokens": 256,
+    "rerun_at": "2026-12-12T13:48Z",
+    "passed": {
+      "honest": true,
+      "sibling": true,
+      "q4": true
+    },
+    "caught": "0/2 fakes (one canary per provider)",
+    "note": "the in-run canary used the 24-token default and was cut off before 391 even on honest; superseded by this re-run (fix c24b806). calls.csv canary_flagged column is the invalid in-run value."
+  },
+  "catch_rate_by_probe_count": {
+    "honest": {
+      "probes": 64,
+      "mismatching_probes": 0,
+      "by_probe_count": {
+        "2": {
+          "substituted": 0,
+          "inconclusive_blocked": 0,
+          "passed": 1.0
+        },
+        "4": {
+          "substituted": 0,
+          "inconclusive_blocked": 0,
+          "passed": 1.0
+        },
+        "8": {
+          "substituted": 0,
+          "inconclusive_blocked": 0,
+          "passed": 1.0
+        },
+        "16": {
+          "substituted": 0,
+          "inconclusive_blocked": 0,
+          "passed": 1.0
+        },
+        "32": {
+          "substituted": 0,
+          "inconclusive_blocked": 0,
+          "passed": 1.0
+        }
+      }
+    },
+    "sibling": {
+      "probes": 64,
+      "mismatching_probes": 64,
+      "by_probe_count": {
+        "2": {
+          "substituted": 1.0,
+          "inconclusive_blocked": 0.0,
+          "passed": 0.0
+        },
+        "4": {
+          "substituted": 1.0,
+          "inconclusive_blocked": 0.0,
+          "passed": 0.0
+        },
+        "8": {
+          "substituted": 1.0,
+          "inconclusive_blocked": 0.0,
+          "passed": 0.0
+        },
+        "16": {
+          "substituted": 1.0,
+          "inconclusive_blocked": 0.0,
+          "passed": 0.0
+        },
+        "32": {
+          "substituted": 1.0,
+          "inconclusive_blocked": 0.0,
+          "passed": 0.0
+        }
+      }
+    },
+    "q4": {
+      "probes": 64,
+      "mismatching_probes": 64,
+      "by_probe_count": {
+        "2": {
+          "substituted": 1.0,
+          "inconclusive_blocked": 0.0,
+          "passed": 0.0
+        },
+        "4": {
+          "substituted": 1.0,
+          "inconclusive_blocked": 0.0,
+          "passed": 0.0
+        },
+        "8": {
+          "substituted": 1.0,
+          "inconclusive_blocked": 0.0,
+          "passed": 0.0
+        },
+        "16": {
+          "substituted": 1.0,
+          "inconclusive_blocked": 0.0,
+          "passed": 0.0
+        },
+        "32": {
+          "substituted": 1.0,
+          "inconclusive_blocked": 0.0,
+          "passed": 0.0
+        }
+      }
+    }
+  }
+}

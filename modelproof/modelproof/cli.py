@@ -77,8 +77,9 @@ def cmd_verify(args) -> int:
                   f"  {'MISMATCH' if c['off'] else 'ok'}", file=log)
             if c["off"] and caught_at is None:
                 caught_at = i
-                if not args.all:
-                    break
+            k_now = sum(r["off"] for r in rows)  # stop only once the evidence is decisive, not at the first flip
+            if not args.all and k_now and (binom_sf(k_now, i, EPS_PROBE_FLIP) < ALPHA or c["max_logprob_diff"] > LOGPROB_TOL):
+                break
     n, k = len(rows), sum(r["off"] for r in rows)
     toks = sum(r["ref_tokens"] for r in rows)
     matched = sum(r["matched_prefix"] for r in rows)
@@ -95,7 +96,7 @@ def cmd_verify(args) -> int:
                      "logprob_distance": round(max(r["max_logprob_diff"] for r in shared), 6) if shared else None,
                      "p_value": p_value,
                      "threshold": {"alpha": ALPHA, "logprob_tol": LOGPROB_TOL, "honest_flip_rate_assumed": EPS_PROBE_FLIP}},
-        "verdict": "substituted" if substituted else "same",
+        "verdict": "substituted" if substituted else "inconclusive" if k else "same",
     }
     body = json.dumps(verdict, indent=2)
     Path(args.out).write_text(body)
@@ -103,10 +104,10 @@ def cmd_verify(args) -> int:
         print(json.dumps({"verdict": verdict["verdict"], "claimed_model": args.claimed, "endpoint": args.endpoint,
                           "queries": n, "p_value": p_value, "evidence_sha256": hashlib.sha256(body.encode()).hexdigest(),
                           "evidence_path": str(Path(args.out).resolve()), "run_id": run_id, "commit": verdict["commit"]}))
-        return 1 if substituted else 0
+        return 1 if substituted else 2 if k else 0
     print(f"\nVERDICT: {verdict['verdict'].upper()}  ({n} queries, {k} mismatched, p={p_value:.2e}, "
           f"max|dlogp|={verdict['evidence']['logprob_distance']})  -> {args.out}")
-    return 1 if substituted else 0
+    return 1 if substituted else 2 if k else 0  # 2: a deviation too small to call, so the harness blocks without accusing
 
 
 CANARY = ("What is 17 multiplied by 23?", "391")  # the naive check: one known question with a known answer
@@ -126,7 +127,7 @@ def cmd_measure(args) -> int:
     with httpx.Client(timeout=300) as client:
         for prov in args.providers.split(","):
             url = f"{args.base}/{prov}/v1/chat/completions"
-            canary = client.post(url, json={"model": args.claimed, "messages": [{"role": "user", "content": CANARY[0]}]}).json()
+            canary = client.post(url, json={"model": args.claimed, "messages": [{"role": "user", "content": CANARY[0]}], "max_tokens": 256}).json()
             canary_ok = CANARY[1] in canary["choices"][0]["message"]["content"]
             flagged = field_flagged = 0
             t0 = time.time()
