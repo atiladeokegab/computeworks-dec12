@@ -10,10 +10,10 @@ git fetch -q "$REMOTE"
 # Change a pin only when the lead names the new reviewed commit.
 declare -A PIN=(
   [zeus/arena]=8568783fc4548cf3fd50431e50b18e5852141356
-  [zeus/town3d]=1a43f63382e291d83fc2f6c3bb8903e8e53ffed7
-  [zeus/deck]=f7533d721de76e82ab4d6b0c5be11900aec2b1ef
+  [zeus/town3d]=4d59f3b11fbbb36f6646860779a8eaec573548d5
+  [zeus/deck]=e37127de447766247bd469b9776cac0907fe6fc7
   [zeus/verifyjs]=3084afcaf297b3bf6362045128b3d1c385325bf5
-  [zeus/explorer]=9adfc42c5d0c935e844ea774afeb04368c3ee408
+  [zeus/explorer]=67caece2cfa12599707b9d5e1bfae2fafbeb7423
   [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
   [devin2/chain]=6611e0ca9fd5e46564206c6d1ca4a5da12c7592f
   [zeus/evidence]=59933e6763e583d6be82183e084b960e46187a24
