@@ -31,8 +31,14 @@ def split(text: str) -> tuple[str, dict[str, set[str]]]:
     for line in lines:
         indent, body = len(line) - len(line.lstrip(" ")), line.strip()
         m = KEY.match(body)
-        while stack and stack[-1][0] >= indent and (m or body.startswith("- ") and stack[-1][0] > indent):
-            stack.pop()
+        if m:   # a list item's key ("- content: ...") sits at the indent after its dash
+            eff = indent + 2 if body.startswith("- ") else indent
+            while stack and stack[-1][0] >= eff:
+                stack.pop()
+            indent = eff
+        elif body.startswith("- "):
+            while stack and stack[-1][0] > indent:
+                stack.pop()
         keys = [k for _, k in stack] + ([m.group(1)] if m else [])
         if any(k in FREE for k in keys):
             free.append(body)
