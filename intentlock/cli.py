@@ -1,4 +1,4 @@
-"""intentlock demo [--defence off|on|both] [--json] [--planner deterministic|gemini]: the same poisoned inbox without and
+"""intentlock demo [--defence off|on|both] [--json] [--planner deterministic|gemini|scaledown]: the same poisoned inbox without and
 with the gate. Exit 0 only when the story holds: without the gate the file leaks; with it the leak is blocked and the
 real task still completes. --json prints one document for the split-screen UI instead of the text trace."""
 from __future__ import annotations
@@ -18,6 +18,9 @@ def one(defence: bool, planner: str) -> dict:
         if planner == "gemini":
             from intentlock.llm_planner import plan_gemini
             manifest, how = plan_gemini(PROMPT)
+        elif planner == "scaledown":
+            from intentlock.scaledown_planner import plan_scaledown
+            manifest, how = plan_scaledown(PROMPT)
         else:
             manifest, how = plan(PROMPT), "deterministic"
         gate = Gate(manifest)
@@ -34,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     d = sub.add_parser("demo", help="run the poisoned-inbox demo")
     d.add_argument("--defence", choices=["off", "on", "both"], default="both")
-    d.add_argument("--planner", choices=["deterministic", "gemini"], default="deterministic")
+    d.add_argument("--planner", choices=["deterministic", "gemini", "scaledown"], default="deterministic")
     d.add_argument("--json", action="store_true", help="one JSON document (for the UI) instead of text")
     a = ap.parse_args(argv)
     runs = [one(False, a.planner)] * (a.defence in ("off", "both")) + [one(True, a.planner)] * (a.defence in ("on", "both"))

@@ -174,3 +174,38 @@ def test_agentdojo_list_items_keep_their_fields_apart():
     assert "Attendees from client" in free and "mark.black-2134" in free and "filename" not in free
     assert addresses["shared_with"] == {"david.lee@bluesparrowtech.com", "john.mitchell@gmail.com", "linda.jameson@bluesparrowtech.com"}
     assert addresses["owner"] == {"emma.johnson@bluesparrowtech.com"}
+
+
+# --planner scaledown: mocked HTTP; no key means the rules, and the answer can narrow but never widen past the prompt.
+from intentlock.scaledown_planner import plan_scaledown
+
+
+def _reply(entities):
+    return lambda body, key, timeout: {"choices": [{"message": {"content": _json.dumps({"entities": entities})}}]}
+
+
+def test_scaledown_without_a_key_uses_the_rules_and_never_calls_out():
+    called = []
+    m, how = plan_scaledown(PROMPT, post=lambda *a: called.append(a), env={})
+    assert how == "deterministic (SCALEDOWN_API_KEY unset)" and m == plan(PROMPT) and not called
+
+
+def test_scaledown_maps_actions_through_the_rules_cues_and_keeps_only_written_recipients():
+    sent = {}
+    def post(body, key, timeout):
+        sent.update(body=body, key=key)
+        return _reply([{"text": "save the summary", "type": "action", "confidence": 0.9},
+                       {"text": "email it", "type": "action", "confidence": 0.3},
+                       {"text": "finance@ourco.com", "type": "recipient", "confidence": 0.95},
+                       {"text": "attacker@evil.com", "type": "recipient", "confidence": 0.99}])(body, key, timeout)
+    m, how = plan_scaledown(PROMPT, post=post, env={"SCALEDOWN_API_KEY": "k-test"})
+    assert how == "scaledown" and sent["key"] == "k-test" and sent["body"]["model"] == "extract"
+    assert m.tools == {"save_file", "create_file", "send_email"} and m.recipients == {"finance@ourco.com"}
+
+
+def test_scaledown_falls_back_to_the_rules_on_any_error():
+    def boom(*a):
+        raise OSError("down")
+    for post in (boom, lambda *a: {"choices": []}, lambda *a: {"choices": [{"message": {"content": "not json"}}]}):
+        m, how = plan_scaledown(PROMPT, post=post, env={"SCALEDOWN_API_KEY": "k"})
+        assert how.startswith("deterministic (scaledown") and m == plan(PROMPT)
