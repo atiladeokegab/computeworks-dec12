@@ -27,7 +27,7 @@ from intentlock import ui  # noqa: E402
 
 TOKEN_FILE = Path(os.environ.get("PAIDMODEL_PRESENTER_TOKEN_FILE", Path.home() / ".config/paidmodel/presenter.token"))
 LIVE_KEYS = ("fresh", "live", "submit", "post")
-RATE = 120   # requests per IP per minute; shortcut: in-memory, per process, fine for one demo box
+RATE = 600   # requests per IP per minute: one verify page makes ~50 /rpc reads, and a venue shares one IP; shortcut: in-memory, per process, fine for one demo box
 LIVE_TIMEOUT = 420
 LIVE_LOCK = threading.Lock()
 LIVE_STARTED: list[float] = []   # monotonic start of the live run in progress, if any
