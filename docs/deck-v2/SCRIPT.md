@@ -10,7 +10,7 @@ _Source: Village market scene from the live prototype (village screenshot, run 2
 
 ### 2. Agents will spend trillions.
 
-AI agents are about to spend real money. McKinsey forecasts agents will orchestrate three to five trillion dollars of commerce by 2030. **[click]** Up to a trillion in US retail alone. **[click]** Millions of agents, each paying per call, so every payment needs proof of what it bought.
+AI agents are about to spend real money. **[click]** McKinsey forecasts agents will orchestrate three to five trillion dollars of commerce by 2030, up to a trillion in US retail alone. **[click]** Millions of agents, each paying per call, and every payment needs proof of what it bought.
 
 _Source: McKinsey, The agentic commerce opportunity, Oct 2025: up to $1T US B2C retail and $3–5T global orchestrated by 2030; forecast; goods only, excludes services and B2B. Bar is linear from $0 to $5T._
 
