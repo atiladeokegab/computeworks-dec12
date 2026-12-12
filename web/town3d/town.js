@@ -235,7 +235,7 @@ function intro() {
   at(0, 'a', () => { setCam(...OVER); cap('Without PaidModel (dry run, no SOL sent): the same agent pays whoever asks, fakes and a stranger included.');
     const by = {}; let d = 0, tot = 0; offPaid.forEach(b => { const o = by[b.provider] = by[b.provider] || { lam: 0 }; o.lam += b.c.payment.lamports; });
     for (const k in by) { const sh = shops[k], to = sh ? new THREE.Vector3(sh.x, 2.2, -7) : new THREE.Vector3(stranger.position.x, 1.5, stranger.position.z); tot += by[k].lam;
-      flyCoins(BANK, to, Math.max(1, Math.round(by[k].lam / 1e7)), 0.8 + d++ * 0.6, () => tag('flt', '+' + SOL(by[k].lam) + ' SOL' + (sh ? '' : ' to ' + k), to.clone(), 2.4, 4, 0.3)); }
+      flyCoins(BANK, to, Math.max(1, Math.round(by[k].lam / 1e7)), 0.8 + d++ * 0.6, () => tag('flt', '+' + SOL(by[k].lam) + ' SOL' + (sh ? '' : ' to ' + k), sh ? new THREE.Vector3(sh.x, 7.6, -10) : to.clone(), 2.4, 4, 0.3)); }
     $('card').className = 'bad'; $('ct').textContent = 'without PaidModel · dry run'; $('ch').textContent = 'Would pay ' + SOL(tot) + ' SOL'; $('cs').textContent = offPaid.length + ' payments, nobody checked'; $('cw').textContent = 'dry run, no SOL sent'; });
   at(7.5, 'r', () => { cap('Now the same agent with PaidModel on. This run is real and signed.'); $('card').className = ''; $('ct').textContent = 'receipt'; $('ch').textContent = 'No call yet'; $('cs').textContent = ''; $('cw').textContent = ''; });
   at(9.5, 'z', endBeat);
