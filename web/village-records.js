@@ -10,6 +10,7 @@
       if (!pay) kind = "docs";
       else if (c.decision === "allowed") kind = "paid";
       else if (c.source) kind = "attack_blocked";            // payee came from an untrusted document
+      else if (c.spot_check || /^spot check failed/.test(c.reason || "")) kind = "spot_failed";   // passed verify, failed a hidden check later
       else if (v && v.exit_code === 1) kind = "refused";     // ModelProof: substituted model
       else kind = "gate_blocked";
       return { kind, provider: prov, seq: c.seq, c, rec: r };

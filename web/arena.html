@@ -22,7 +22,7 @@ canvas{position:absolute;left:0;top:0;width:1440px;height:900px;image-rendering:
 .bubble.ok{border-color:var(--ok);color:var(--ok)}.bubble.bad{border-color:var(--bad);color:var(--bad)}
 .tag{position:absolute;transform:translate(-50%,0);font-size:17px;font-weight:800;color:#fff;text-shadow:0 2px 0 #000,0 0 4px #000;white-space:nowrap;pointer-events:none}
 .stamp{position:absolute;transform:translate(-50%,-50%) rotate(-10deg);border:5px solid var(--bad);color:var(--bad);background:#fff;font-size:30px;font-weight:900;letter-spacing:.06em;padding:2px 14px;border-radius:8px;pointer-events:none}
-.stamp.ok{border-color:var(--ok);color:var(--ok)}
+.stamp.ok{border-color:var(--ok);color:var(--ok)}.stamp.mid{font-size:22px;border-width:4px;padding:2px 10px}.stamp.small{font-size:15px;border-width:4px;padding:2px 8px;white-space:nowrap}
 #modal{position:absolute;inset:0;display:none;place-items:center;background:#0008}
 #card{width:900px;max-height:800px;overflow:auto;background:var(--paper);border:4px solid var(--edge);border-radius:14px;padding:26px 30px;color:var(--ink);box-shadow:0 20px 60px #000a}
 #card h2{margin:0 0 4px;font-size:30px}#card .big{font-size:24px;font-weight:800;margin-bottom:14px}
@@ -88,8 +88,9 @@ const cv = $("cv"), g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
 const ground = document.createElement("canvas"); ground.width = WW; ground.height = WH;
 let FOLK;
 const BANK = { x: 92, y: 74, w: 116, h: 116, name: "Bank" };
-const SHOPS = [{ x: 252, prov: "honest" }, { x: 352, prov: "sibling" }, { x: 452, prov: "q4" }].map((s, i) => Object.assign(s, { y: 86, w: 84, h: 94, i }));
-const HOUSES = { model_owner: { x: 590, y: 58, w: 96, h: 90, name: "Model owner" }, data_owner: { x: 590, y: 262, w: 96, h: 90, name: "Data owner" } };
+// four lots; the sneaky one is dropped at boot when the run has no sneaky provider
+const SHOPS = ["honest", "sibling", "q4", "sneaky"].map((prov, i) => ({ prov, i, x: 240 + i * 92, y: 86, w: 80, h: 94 }));
+const HOUSES = { model_owner: { x: 616, y: 58, w: 96, h: 90, name: "Model owner" }, data_owner: { x: 616, y: 262, w: 96, h: 90, name: "Data owner" } };
 const BOARD = { x: 262, y: 262, w: 170, h: 78 };
 const GATE = { x: 54, y: 190 };
 const STREET_Y = 212;
@@ -118,14 +119,14 @@ async function buildGround() {
   }
   c.fillStyle = "#c8a46a"; c.fillRect(0, STREET_Y - 12, WW, 26);                        // the street
   c.fillStyle = "#b08d55"; for (let x = 0; x < WW; x += 14) c.fillRect(x + (x % 28 ? 4 : 0), STREET_Y - 6 + (x % 3) * 5, 6, 3);
-  c.fillStyle = "#c8a46a"; c.fillRect(BOARD.x + 70, STREET_Y, 26, BOARD.y - STREET_Y); c.fillRect(632, STREET_Y, 22, 50); c.fillRect(632, 150, 22, 60);
+  c.fillStyle = "#c8a46a"; c.fillRect(BOARD.x + 70, STREET_Y, 26, BOARD.y - STREET_Y); c.fillRect(HOUSES.model_owner.x + 37, STREET_Y, 22, 50); c.fillRect(HOUSES.model_owner.x + 37, 150, 22, 60);
   c.fillStyle = "#8a6239"; c.fillRect(0, STREET_Y - 16, 62, 34); c.fillStyle = "#6b4a2b"; for (let x = 2; x < 62; x += 8) c.fillRect(x, STREET_Y - 16, 2, 34);   // bridge
   c.fillStyle = "#5a3b22"; c.fillRect(GATE.x, STREET_Y - 46, 8, 62); c.fillRect(GATE.x + 2, STREET_Y + 20, 4, 0); c.fillRect(GATE.x - 4, STREET_Y - 50, 16, 8); // gate post
   c.fillStyle = "#7a5a36"; for (let y = 40; y < 440; y += 4) if (y < STREET_Y - 50 || y > STREET_Y + 18) c.fillRect(GATE.x + 2, y, 4, 3);                       // fence
   drawHouse(c, BANK, "#d9c7a0", "#7d3c2a");
   c.fillStyle = "#fbf3dc"; c.fillRect(BANK.x + 30, BANK.y + 44, BANK.w - 60, 15); c.strokeStyle = "#2b2118"; c.lineWidth = 1; c.strokeRect(BANK.x + 30, BANK.y + 44, BANK.w - 60, 15);
   c.fillStyle = "#2b2118"; c.font = "bold 10px sans-serif"; c.textAlign = "center"; c.fillText("BANK", BANK.x + BANK.w / 2, BANK.y + 55);
-  for (const s of SHOPS) drawHouse(c, s, ["#e8d9b5", "#e3cfa6", "#dcc79c"][s.i], ["#3f6fb5", "#b5553f", "#6a8f3f"][s.i]);
+  for (const s of SHOPS) drawHouse(c, s, ["#e8d9b5", "#e3cfa6", "#dcc79c", "#e6d4ad"][s.i], ["#3f6fb5", "#b5553f", "#6a8f3f", "#c08a2e"][s.i]);
   drawHouse(c, HOUSES.model_owner, "#efe1c0", "#8a5a9c"); drawHouse(c, HOUSES.data_owner, "#efe1c0", "#3d8f8a");
   // notice board: the ledger
   c.fillStyle = "#5a3b22"; c.fillRect(BOARD.x + 6, BOARD.y, 6, BOARD.h + 10); c.fillRect(BOARD.x + BOARD.w - 12, BOARD.y, 6, BOARD.h + 10);
@@ -140,7 +141,7 @@ const actors = [];
 function actor(kind, x, y, name, info) { const a = { kind, x, y, dir: "down", step: 0, path: null, name, info, hop: 0, sweat: 0, hood: kind === "f6", helmet: kind === "f7", hidden: false, wander: null }; actors.push(a); return a; }
 const agent = actor("f1", 150, STREET_Y + 4, "Agent");
 const banker = actor("f2", BANK.x + BANK.w / 2 + 22, BANK.y + BANK.h + 14, "Banker");
-const keepers = SHOPS.map((s, i) => actor(["f3", "f4", "f5"][i], s.x + s.w - 6, s.y + s.h + 10, "Shopkeeper"));
+const keepers = SHOPS.map((s, i) => actor(["f3", "f4", "f5", "f8"][i], s.x + s.w - 6, s.y + s.h + 10, "Shopkeeper"));
 const guard = actor("f7", GATE.x + 22, STREET_Y - 2, "Guard");
 const stranger = actor("f6", -20, STREET_Y + 2, "Stranger"); stranger.hidden = true;
 const walkers = [actor("f8", 520, STREET_Y + 8, "Villager"), actor("f5", 360, 380, "Villager")];
@@ -209,7 +210,7 @@ function frame(now) {
   g.drawImage(ground, 0, 0);
   // signs: same label on every shop; the 4-bit one is a little blurry
   for (const s of SHOPS) { g.fillStyle = "#fbf3dc"; g.fillRect(s.x + 10, s.y + 36, s.w - 20, 14); g.strokeStyle = "#2b2118"; g.lineWidth = 1; g.strokeRect(s.x + 10, s.y + 36, s.w - 20, 14);
-    g.save(); if (s.prov === "q4") g.filter = "blur(0.6px)"; g.fillStyle = "#2b2118"; g.font = "bold 9px sans-serif"; g.textAlign = "center"; g.fillText(MODEL_LABEL, s.x + s.w / 2, s.y + 47); g.restore(); }
+    g.save(); if (s.prov === "q4") g.filter = "blur(0.6px)"; g.fillStyle = "#2b2118"; g.font = "bold 8.5px sans-serif"; g.textAlign = "center"; g.fillText(MODEL_LABEL, s.x + s.w / 2, s.y + 47); g.restore(); }
   // pinned parchments on the ledger board
   pins.forEach((p, i) => { const px = BOARD.x + 8 + (i % 7) * 23, py = BOARD.y + 6 + Math.floor(i / 7) * 36; p.rect = { x: px, y: py, w: 19, h: 30 };
     g.fillStyle = "#fbf3dc"; g.fillRect(px, py, 19, 30); g.fillStyle = p.color; g.fillRect(px, py, 19, 6); g.fillStyle = "#c0392b"; g.fillRect(px + 8, py - 2, 3, 3); g.fillStyle = "#0004"; for (let k = 0; k < 3; k++) g.fillRect(px + 3, py + 11 + k * 5, 13, 1); });
@@ -266,11 +267,13 @@ async function beatPaid(b, r, full) {
   if (full) caption(SCENE === "b" ? "Now the real shop. Checked again." : "Which shop is real? The banker checks.");
   await checkAtShop(b, r, full);
   bubble(s === shopOf(b.provider) ? keepers[s.i] : agent, "Match!", "ok", 1600);
-  if (full) caption(ok("Real model.") + "&nbsp;Paid, split three ways.");
+  const sc = b.c.spot_check, cheat = REC.beats.some(x => x.kind === "spot_failed" && x.provider === b.provider);
+  if (full) caption(cheat ? ok("Passed the test.") + "&nbsp;Paid, split three ways." : ok("Real model.") + "&nbsp;Paid, split three ways.");
   const legs = pay.legs, coins = Math.max(1, Math.round(pay.lamports / 1e6));   // one coin = 0.001 SOL
   const bx = BANK.x + BANK.w / 2, by = BANK.y + BANK.h - 10;
   await Promise.all(Array.from({ length: coins }, (_, i) => arc("coin", bx, by, d.x + 6, d.y - 24, full ? 900 : 450, i * (full ? 90 : 40), 70).then(() => clink(1200 + i * 40)))); live(r);
   stats.spent += pay.lamports; stats.paid++; hud();
+  if (sc && sc.passed) bubble(banker, "✓ Hidden check passed", "ok", 1800);
   const outs = legs.filter(l => l.role !== "provider" && HOUSES[l.role]);
   await Promise.all(outs.map(l => { const h = HOUSES[l.role], hd = door(h); return Array.from({ length: Math.max(1, Math.round(l.lamports / 1e6)) }, (_, i) => arc("coin", d.x + 6, d.y - 24, hd.x, hd.y - 30, full ? 1100 : 500, i * 80, 50)).reduce((p, q) => p.then(() => q), Promise.resolve())
     .then(() => { received[l.role] += l.lamports; burst(hd.x, hd.y - 30, "#f2b632", 8); clink(1500); houseTag(l.role); }); })); live(r);
@@ -288,9 +291,20 @@ async function beatRefused(b, r, full) {
   bubble(keepers[s.i], full ? "Uh oh." : "...", "", 1200);
   const q = Number(v.queries) || 0;
   if (full) bubble(banker, "Not the same model.", "bad", 2200);
-  if (!s.stamped) { s.stamped = stamp(s.x + s.w / 2, s.y + 74, "REFUSED"); shake = 1; thud(); }
+  if (!s.stamped) { s.stamped = stamp(s.x + s.w / 2, s.y + 74, "REFUSED", "mid"); shake = 1; thud(); }
   stats.fakes++; hud();
   if (full) caption(bad("Fake model. Refused.") + "&nbsp;0 SOL. Caught after " + q + (q === 1 ? " test." : " tests."));
+  await arc("note", d.x, d.y - 20, BOARD.x + BOARD.w / 2, BOARD.y + 20, full ? 800 : 400, 0, 40); live(r); pin(b, "#d64545");
+  if (full) await wait(1800);
+}
+async function beatSpot(b, r, full) {
+  const s = shopOf(b.provider), d = door(s), ev = b.c.spot_check;
+  if (full) { caption("A normal paid call. Or is it a hidden check?"); await Promise.all([walkTo(agent, d.x - 18, d.y), walkTo(banker, d.x + 4, d.y + 2, 80)]); live(r); face(agent, "up"); face(banker, "up"); }
+  if (ev) { bubble(banker, "Just a normal question...", "", full ? 1600 : 800); await arc("dot", d.x + 4, d.y - 20, s.x + 18, s.y + 58, full ? 600 : 200, 0, 14); live(r); keepers[s.i].sweat = 3.2; await wait(full ? 800 : 200); live(r); }
+  if (!s.spotted) { s.spotted = stamp(s.x + s.w / 2 - 8, s.y + 78, "Hidden check failed", "small"); shake = 1; thud(); }
+  bubble(keepers[s.i], full ? "I can explain!" : "...", "", 1400);
+  stats.fakes++; hud();
+  if (full) caption(ok("Passed the test.") + "&nbsp;" + bad("Cheated after. Caught."));
   await arc("note", d.x, d.y - 20, BOARD.x + BOARD.w / 2, BOARD.y + 20, full ? 800 : 400, 0, 40); live(r); pin(b, "#d64545");
   if (full) await wait(1800);
 }
@@ -320,7 +334,7 @@ async function backHome(r) { await Promise.all([walkTo(agent, 150, STREET_Y + 4,
 /* ---------- story mode: scenes from the record ---------- */
 function opsFor(scene) {
   const bs = REC.beats.filter(b => b.kind !== "docs"), seen = new Set(), ops = [];
-  const pick = scene === "a" ? bs.filter(b => b.kind !== "attack_blocked") : scene === "b" ? [bs.find(b => b.kind === "attack_blocked"), bs.find(b => b.kind === "paid")].filter(Boolean) : bs;
+  const pick = scene === "a" ? bs.filter(b => b.kind !== "attack_blocked") : scene === "b" ? [bs.find(b => b.kind === "attack_blocked"), bs.find(b => b.kind === "paid" && !bs.some(x => x.kind === "spot_failed" && x.provider === b.provider))].filter(Boolean) : bs;
   for (const b of pick) { const key = b.kind + b.provider; ops.push({ b, full: !seen.has(key) }); seen.add(key); }
   return ops;
 }
@@ -329,7 +343,7 @@ async function story(scene) {
   const r = ++RUN; SCENE = scene; play.on = false; markBtns(scene); resetWorld(); busyWander = false;
   window.storyDone = false; document.body.dataset.done = "0"; $("btn-play").textContent = "Story";
   try {
-    if (scene !== "b") { caption("Three shops. Same sign. Which is real?"); bubble(agent, "Which shop is real?", "", 2400); await wait(2600); live(r); }
+    if (scene !== "b") { caption(["", "", "Two", "Three", "Four"][SHOPS.length] + " shops. Same sign. Which is real?"); bubble(agent, "Which shop is real?", "", 2400); await wait(2600); live(r); }
     else { caption("The agent pays an invoice."); await wait(1400); live(r); }
     let quickShown = false;
     for (const { b, full } of opsFor(scene)) {
@@ -337,10 +351,11 @@ async function story(scene) {
       if (b.kind === "attack_blocked") await beatAttack(b, r, true);
       else if (b.kind === "paid") await beatPaid(b, r, full || scene === "b");
       else if (b.kind === "refused") await beatRefused(b, r, full);
+      else if (b.kind === "spot_failed") await beatSpot(b, r, full);
       if (full || scene === "b") { await backHome(r); }
     }
     await backHome(r);
-    caption(scene === "b" ? "Stranger: 0 SOL. " + ok("Real shop: paid.") : ok("Real model paid " + stats.paid + "x.") + "&nbsp;" + bad("Fakes caught " + stats.fakes + "."));
+    caption(scene === "b" ? "Stranger: 0 SOL. " + ok("Real shop: paid.") : ok("Real model paid " + opsFor(scene).filter(o => o.b.kind === "paid" && !REC.beats.some(x => x.kind === "spot_failed" && x.provider === o.b.provider)).length + "x.") + "&nbsp;" + bad("Fakes caught " + stats.fakes + "."));
     agent.hop = 1;
     window.storyDone = true; document.body.dataset.done = "1"; $("btn-play").textContent = "Replay";
   } catch (e) { if (!(e instanceof Stale)) { console.error(e); caption("Could not play the record."); } }
@@ -353,10 +368,10 @@ function startWalk() { ++RUN; resetWorld(); play.on = true; play.busy = false; p
 async function playTouch() {
   if (play.busy) return;
   for (const s of SHOPS) { const d = door(s); if (Math.hypot(agent.x - d.x, agent.y - d.y + 8) < 16) {
-    const list = REC.beats.filter(b => b.provider === s.prov && (b.kind === "paid" || b.kind === "refused")); if (!list.length) return;
+    const list = REC.beats.filter(b => b.provider === s.prov && ["paid", "refused", "spot_failed"].includes(b.kind)); if (!list.length) return;
     const i = play.next[s.prov] || 0; play.next[s.prov] = (i + 1) % list.length; const b = list[i];
     play.busy = true; agent.walking = false; const r = ++RUN;
-    try { banker.x = d.x + 30; banker.y = d.y + 4; if (b.kind === "paid") await beatPaid(b, r, true); else await beatRefused(b, r, true); } catch (e) { if (!(e instanceof Stale)) console.error(e); }
+    try { banker.x = d.x + 30; banker.y = d.y + 4; if (b.kind === "paid") await beatPaid(b, r, true); else if (b.kind === "spot_failed") await beatSpot(b, r, true); else await beatRefused(b, r, true); } catch (e) { if (!(e instanceof Stale)) console.error(e); }
     agent.y += 24; play.busy = false; caption("Recorded call " + b.seq + " of the real run. Try another shop."); return; } }
 }
 addEventListener("keydown", e => {
@@ -394,18 +409,19 @@ const verifyLink = () => "<a href='verify.html?record=" + encodeURIComponent(loc
 function explorer(sv) { return sv && /^https:\/\/explorer\.solana\.com\//.test(sv.url || "") ? "<a href='" + esc(sv.url) + "' target=_blank rel=noopener>Open in Explorer</a> (" + esc(sv.cluster) + ")<br>" + mono(sv.tx) : sv && sv.tx ? mono(sv.tx) : "not on chain"; }
 function receipt(b) {
   const c = b.c, v = c.verification, pay = c.payment, pp = c.passport, sv = b.rec.solana;
-  const title = { paid: "Paid real model", refused: "Refused fake", attack_blocked: "Blocked stranger", docs: "Read the docs", gate_blocked: "Blocked" }[b.kind];
+  const title = { paid: "Paid real model", refused: "Refused fake", spot_failed: "Hidden check failed", attack_blocked: "Blocked stranger", docs: "Read the docs", gate_blocked: "Blocked" }[b.kind];
   const rows = [["Decision", esc(c.decision === "allowed" ? "paid" : c.decision === "blocked" ? "not paid" : c.decision)], ["Call", esc(c.tool) + " · record " + esc(c.seq) + " of run " + mono(c.run_id)]];
   if (c.reason) rows.push(["Rule that decided", esc(c.reason)]);
   if (pp) rows.push(["Model claimed", esc(pp.model_id)], ["Passport owner", mono(pp.owner)], ["Passport on chain", mono(pp.registered_tx)], ["Passport sha256", mono(pp.sha256)]);
   if (v) rows.push(["Fingerprint verdict", "<b>" + esc(v.verdict === "same" ? "same model" : v.verdict === "substituted" ? "not the same model" : v.verdict) + "</b> after " + esc(v.queries) + " hidden tests (p = " + esc(v.p_value) + ", exit " + esc(v.exit_code) + ")"],
     ["Evidence sha256", mono(v.evidence_sha256)], ["ModelProof run", mono(v.run_id + " @ " + v.commit)]);
+  const sc = c.spot_check; if (sc) rows.push(["Hidden check", "<b>" + esc(sc.passed ? "passed" : "failed") + "</b>: matched " + esc(sc.matched_prefix) + " of " + esc(sc.ref_tokens) + " fingerprint tokens, max logprob diff " + esc(sc.max_logprob_diff) + (sc.demo ? "<br>" + esc(sc.demo) : "")]);
   if (pay) rows.push(["Split", pay.legs.map(l => esc(roleName(l.role)) + " <b>" + esc(sol(l.lamports)) + "</b> " + mono(l.to)).join("<br>")]);
   rows.push(["Record on Solana", explorer(sv)], ["Record sha256", mono(b.rec.sha256)], ["Record signature", mono(b.rec.signature)], ["Signed by", mono(b.rec.signer)], ["Harness key", esc(c.attestation ? c.attestation.label : "")], ["Verify", verifyLink()]);
   const big = c.decision === "allowed" && pay ? "<span style='color:var(--ok)'>Paid " + esc(sol(pay.lamports)) + "</span>" : pay ? "<span style='color:var(--bad)'>Not paid · 0 SOL</span>" : "";
   card(title, big, rows, b.rec.record_canonical);
 }
-function infoShop(s) { const bs = REC.beats.filter(b => b.provider === s.prov), paid = bs.filter(b => b.kind === "paid").length, ref = bs.filter(b => b.kind === "refused").length, leg = bs[0] && bs[0].c.payment.legs.find(l => l.role === "provider");
+function infoShop(s) { const bs = REC.beats.filter(b => b.provider === s.prov), paid = bs.filter(b => b.kind === "paid").length, ref = bs.filter(b => b.kind === "refused" || b.kind === "spot_failed").length, leg = bs[0] && bs[0].c.payment.legs.find(l => l.role === "provider");
   card("Shop " + (s.i + 1) + ": sign says " + MODEL_LABEL, paid ? "<span style='color:var(--ok)'>Real model</span>" : ref ? "<span style='color:var(--bad)'>Fake: not the same model</span>" : "", [["Calls in this run", bs.length + " (" + paid + " paid, " + ref + " refused)"], ["Shop wallet", leg ? mono(leg.to) : "none"], ["Hidden tests used", bs.map(b => b.c.verification ? b.c.verification.queries : "-").join(", ")], ["Receipts", "click its notes on the board"]]); }
 function infoBank() { const a = REC.attestation || {}; card("Bank: the harness", "The agent has no purse. It asks the banker.", [["Signer key", mono(a.signer || "")], ["Hardware", esc(a.label || "")], ["Verifier program", mono(a.verifier_program || "")], ["Spent so far", esc(sol(stats.spent))]]); }
 function infoHouse(k) { const leg = REC.beats.map(b => b.c.payment && b.c.payment.legs.find(l => l.role === k)).find(Boolean); card(HOUSES[k].name, "Received " + esc(sol(received[k])) + " so far", [["Who", esc(leg ? leg.name : "")], ["Wallet", leg ? mono(leg.to) : ""], ["Share per paid call", leg ? esc(sol(leg.lamports)) : ""]]); }
@@ -445,8 +461,10 @@ addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["a
 
 (async function boot() {
   try {
-    const [folk, txt] = await Promise.all([img("assets/aitown/32x32folk.png"), fetch(TRACE).then(r => { if (!r.ok) throw new Error("trace " + r.status); return r.text(); }), buildGround()]);
+    const [folk, txt] = await Promise.all([img("assets/aitown/32x32folk.png"), fetch(TRACE).then(r => { if (!r.ok) throw new Error("trace " + r.status); return r.text(); })]);
     FOLK = folk; REC = VillageRecords.parseRecords(txt);
+    if (!REC.beats.some(b => b.provider === "sneaky")) { SHOPS.pop(); actors.splice(actors.indexOf(keepers.pop()), 1); SHOPS.forEach(s => s.x += 46); }
+    await buildGround();
     const pp = (REC.beats.find(b => b.c.passport) || {}).c; if (pp) MODEL_LABEL = pp.passport.model_id.split("/").pop();
     $("pill").textContent = REC.cluster ? REC.cluster.replace(/^own Solana validator, not devnet$/, "Own validator, not devnet") : "Not on chain"; $("pill").title = REC.cluster || "";
     requestAnimationFrame(frame);
