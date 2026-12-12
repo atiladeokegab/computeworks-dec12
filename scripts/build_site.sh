@@ -12,6 +12,7 @@ declare -A PIN=(
   [zeus/arena]=a89018fcce1c549623467d0f64e59e4626956b82   # main (round 27): autoplay, chip-wrap CSS ef76c46
   [zeus/town3d]=4d59f3b11fbbb36f6646860779a8eaec573548d5
   [zeus/deck]=73f642214a7dfba748e991e978d87b80a098262b   # main, with deck v12 7aab42f
+  [deck-v2]=c82b710299068b8d169dbca46564d4184c129be3   # main: docs/deck-v2 (36d8dc4)
   [zeus/verifyjs]=99ce5d37ac80aef492aa66994dfe34d4f6aade15
   [zeus/explorer]=67caece2cfa12599707b9d5e1bfae2fafbeb7423
   [zeus/attestview]=2382b5fe7c6e5d661af41eb1d6413312bcd72ea2
@@ -30,6 +31,7 @@ copy zeus/arena web site && cp -a site/web/. site/ && rm -rf site/web   # arena.
 copy zeus/town3d web/town3d.html site; copy zeus/town3d web/town3d site   # uses the arena's village-records.js
 rm -f site/demo.html         # needs the local intentlock-ui server
 copy zeus/deck docs/deck site
+copy deck-v2 docs/deck-v2 site
 copy zeus/verifyjs web/verify.html site   # works over plain http too (pure-JS SHA-256/Ed25519)
 sed -i 's|<a href="http://136.71.64.250:8080/">PaidModel home</a>|<a href="index.html">PaidModel home</a>|' site/verify.html   # on Pages, home is the Pages index
 grep -q '<a href="index.html">PaidModel home' site/verify.html || echo "WARNING: verify home link not rewritten" >&2
@@ -52,9 +54,11 @@ cp -a docs/film site/   # the demo film page and MP4 (this branch owns them)
 # evidence page: scroll its wide tables inside themselves on phones, and link back home
 sed -i -e '0,/<\/style>/s|</style>|@media(max-width:700px){body{margin:1em;overflow-wrap:anywhere}table{display:block;overflow-x:auto}td,th{overflow-wrap:normal;min-width:4em}}</style>|' -e '0,/<h1/s|<h1|<p><a href="../index.html">PaidModel home</a></p><h1|' site/evidence/solana.html
 grep -q 'PaidModel home' site/evidence/solana.html || echo "WARNING: evidence page has no home link" >&2
-rm -f site/deck/SCRIPT.md site/deck/STORY.md
-sed -i '0,/<body>/s|<body>|<body><a id="pm-home" href="../index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;font:13px system-ui,sans-serif;color:#7ee0a8;background:rgba(11,13,18,.7);padding:4px 8px;border-radius:6px">PaidModel home</a><script>if(new URLSearchParams(location.search).has("still"))document.getElementById("pm-home").remove()</script>|' site/deck/index.html
-grep -q 'PaidModel home' site/deck/index.html || echo "WARNING: deck has no home link" >&2   # speaker notes stay in the repo, not on the stage site
+for d in deck deck-v2; do
+  rm -f site/$d/SCRIPT.md site/$d/STORY.md
+  sed -i '0,/<body>/s|<body>|<body><a id="pm-home" href="../index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;font:13px system-ui,sans-serif;color:#7ee0a8;background:rgba(11,13,18,.7);padding:4px 8px;border-radius:6px">PaidModel home</a><script>if(new URLSearchParams(location.search).has("still"))document.getElementById("pm-home").remove()</script>|' site/$d/index.html
+  grep -q 'PaidModel home' site/$d/index.html || echo "WARNING: $d has no home link" >&2   # speaker notes stay in the repo, not on the stage site
+done
 touch site/.nojekyll
 # No favicon request (it 404s on github.io): an empty icon on every page that has none
 for f in $(find site -name '*.html'); do grep -q 'rel="icon"' "$f" || sed -i '0,/<title>/s|<title>|<link rel="icon" href="data:,"><title>|' "$f"; done
