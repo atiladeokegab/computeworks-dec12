@@ -1,16 +1,25 @@
-![PaidModel. Pay for the model you asked for.](docs/assets/banner.png)
+# PaidModel
+
+**Your agent only pays for the model it was sold.** ComputeWorks hackathon (Superteam Earn), Track 3: confidential compute on Solana.
+
+**The track's three asks, one click each on the live demo:**
+
+1. **The allowed paid call completes:** [record 3 of run 704707](http://136.71.64.250:8080/tx.html?sig=XZvwkkYdk1qmPPdGCXfGjNbuvbYv35DPqGkPFFXBJja8UWUQj8sj3VDQGkNamj5fg5FgignLKjdnnCJLwh9CLcr&run=20261212T140608Z-paidmodel-704707): the real Qwen3-1.7B shop is paid 0.008 SOL, the model owner 0.001 and the data owner 0.001, in one transaction.
+2. **An action outside the harness is blocked:** open the [live village](http://136.71.64.250:8080/arena.html), press **Try to trick it** and write your own hidden payment request; the real harness blocks the payee the task never named.
+3. **A record anyone can check:** [re-check all 15 signed records in your browser](http://136.71.64.250:8080/verify.html?record=/records/20261212T140608Z-paidmodel-704707.jsonl&rpc=/rpc&signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&run=20261212T140608Z-paidmodel-704707) (179 of 179 checks), or on any laptop with [uv](https://docs.astral.sh/uv/) (exit 0 means every check passed):
+
+```sh
+uvx --from git+https://github.com/atiladeokegab/computeworks-dec12@main intentlock-chain verify https://raw.githubusercontent.com/atiladeokegab/computeworks-dec12/main/records/20261212T140608Z-paidmodel-704707.jsonl --rpc http://136.71.64.250:8080/rpc --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707
+```
+
+- **On public devnet:** the run's records file is anchored by hash in [4QvNaM17…](https://explorer.solana.com/tx/4QvNaM17HhfZgSiAWGpHYBat2RXcDu5CmEBbdg16h4EyxH7ghYBMRbCa4SvcXWhASY1aHmKVpUYXRwFaZFLV8Kc?cluster=devnet), and one paid call with the same 0.008 / 0.001 / 0.001 split is [24pWRJTM…](https://explorer.solana.com/tx/24pWRJTM4uPe3xJbtB5qBCLwYjCHUesr7jN2cixfpviQk9GKrc4JF1hKo35SGcgwJ1gqrFdVRiUH3K6xHrfcr2vC?cluster=devnet), signed by a demo payer key, not the sealed signer ([evidence/devnet-anchor.json](evidence/devnet-anchor.json)).
+- **Enforced by a Solana program on our validator:** paygate pays only if the signer, payees, cap and pay-once rules hold (demo test signer; see [evidence/paygate.json](evidence/paygate.json)).
+- **Sealed signer:** Intel TDX on a Google Cloud C3 confidential VM (`pm-tdx`); its key `4DoTEm…` is registered on our own validator.
+- [Watch the 3-min demo film](https://github.com/atiladeokegab/computeworks-dec12/releases/tag/demo-film-2026-12-12) · [Architecture](http://136.71.64.250:8080/architecture.html) · [Live demo](http://136.71.64.250:8080/) · [Replay on GitHub Pages](https://atiladeokegab.github.io/computeworks-dec12/arena.html)
 
 ![A real Qwen3-1.7B shop passes the hidden tests and is paid, split three ways; a fake shop fails them and is refused, 0 SOL.](docs/assets/demo.gif)
 
-*The real shop is verified and paid, split three ways; a fake is refused for 0 SOL. Start at the [live demo](http://136.71.64.250:8080/), try it in the [live village](http://136.71.64.250:8080/arena) or watch the [replay on GitHub Pages](https://atiladeokegab.github.io/computeworks-dec12/arena.html) · [watch the 3-min demo film](https://github.com/atiladeokegab/computeworks-dec12/releases/tag/demo-film-2026-12-12).*
-
-# PaidModel
-
-**Your agent only pays for the model it was sold.**
-
 Why it matters: Moonshot's [K2 Vendor Verifier](https://github.com/MoonshotAI/K2-Vendor-Verifier) found some resellers at 85.8-87.1% of the official API on the same test.
-
-Superteam Earn, ComputeWorks hackathon, Track 3 (confidential compute on Solana).
 
 ## What we're doing
 
