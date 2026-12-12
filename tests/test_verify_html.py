@@ -68,7 +68,7 @@ RUN = "20261212T140608Z-paidmodel-704707"
 ACCOUNT = re.search(r'const DATA = "([^"]+)"', (ROOT / "tests" / "verify_attested_signer.vector.mjs").read_text()).group(1)
 
 
-def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts: int = 99):
+def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts: int = 99, then: str = ""):
     """Serve verify.html, the records and a fake read-only RPC on 127.0.0.1, drive the page in headless Chrome.
     The fake RPC answers getAccountInfo with the real 9arXR account for its first live_accounts calls, then with none."""
     import base64, http.server, threading, time
@@ -107,7 +107,7 @@ def run_page(tmp_path, records: str, query: str, clicks: int = 0, live_accounts:
                 break
             time.sleep(0.1)
         url = f"http://127.0.0.1:{srv.server_address[1]}/verify.html?record=/records/r.jsonl&{query}"
-        out = subprocess.run(["node", str(ROOT / "tests" / "verify_page_cdp.mjs"), port_file.read_text().split()[0], url, str(clicks)],
+        out = subprocess.run(["node", str(ROOT / "tests" / "verify_page_cdp.mjs"), port_file.read_text().split()[0], url, str(clicks), then],
                              capture_output=True, text=True, timeout=240)
         assert out.returncode == 0, out.stderr
         return json.loads(out.stdout), calls
@@ -147,6 +147,14 @@ def test_each_verify_run_looks_the_key_up_again_and_overlapping_clicks_wait_thei
     assert "not hardware-attested" in page["after"] and calls["getAccountInfo"] == 3, (page, calls)
     total = lambda t: re.search(r"of (\d+) checks", t).group(1)
     assert total(page["first"]) == total(page["after"]) and page["rows"] == 15, page
+
+
+@needs_chrome
+def test_a_queued_verify_keeps_the_expected_signer_and_run_it_was_queued_with(tmp_path):
+    # two Verify clicks, then the fields are edited before either job starts: both jobs keep the values they were queued with
+    page, _ = run_page(tmp_path, LOG.read_text(), f"rpc=/rpc&signer={SEALED}&run={RUN}", clicks=2,
+                       then='document.getElementById("signer").value = "7wKmugGZBbregk9K1GyzoMWPBjkpZZbrYVCmzuxeaNvA"; document.getElementById("run").value = "other";')
+    assert "Intel TDX sealed key" in page["after"] and f"Run {RUN}" in page["after"], page
 
 
 def test_presentation_only_links_reachable_pages():
