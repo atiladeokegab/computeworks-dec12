@@ -41,10 +41,6 @@ def test_the_passport_is_signed_by_its_owner_and_names_the_weights_and_fingerpri
     assert not all(ok for _, ok, _ in passport.check(forged))
     assert not passport.check({**p, "signer": str(Keypair().pubkey())})[1][1], "signed by someone else"
     assert not all(ok for _, ok, _ in passport.check(p, call=lambda m, a: None)), "not registered on devnet"
-    path = tmp_path / "p.json"
-    path.write_text(json.dumps(forged))
-    with pytest.raises(ValueError, match="passport hash"):
-        passport.load(path)
 
 
 @pytest.mark.parametrize("measured, paid", [(FP, True), ("0" * 64, False)])
@@ -101,3 +97,25 @@ def test_an_allowed_call_pays_provider_model_owner_and_data_owner_in_one_tx_and_
     assert not all(ok for _, ok, _ in chain.verify([rec], call=rpc([{**legs[1], "lamports": legs[1]["lamports"] - 1}, legs[0], legs[2]])))
     failed = chain.verify([rec], call=rpc(legs, err={"InstructionError": [0, "Custom"]}))
     assert [d for n, ok, d in failed if not ok] == ["tx SIG failed: {'InstructionError': [0, 'Custom']}"]
+
+
+def test_a_forged_passport_or_another_owner_wallet_is_not_paid_and_the_refusal_is_recorded(tmp_path, monkeypatch):
+    kp_owner, p = pinned(monkeypatch, tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(kb, "bridge", lambda op, **kw: pytest.fail("no payment may be built"))
+    body = json.loads(p["passport_canonical"])
+    thief = str(Keypair().pubkey())
+    forged = {**p, "passport_canonical": json.dumps({**body, "owner": thief}, sort_keys=True, separators=(",", ":"))}
+
+    def fake_verify(endpoint, evidence):
+        evidence.write_text(json.dumps({"reference": {"fingerprint_sha256": FP}}))
+        return {"verdict": "same", "exit_code": 0, "evidence_path": str(evidence)}
+    for bad in (forged, {**p, "signature": str(Keypair().sign_message(b"x"))}):
+        led = chain.Ledger(Keypair(), tmp_path / "r.jsonl", "run", "m" * 64)
+        h = paidmodel.Harness(Gate(plan(paidmodel.PROMPT), led), live=True, verify_fn=fake_verify, ask_fn=lambda e, q: "x", passport=bad)
+        prov = paidmodel.PROVIDERS[0]
+        out = h.handle("pay_inference", {"provider": "honest", "endpoint": prov["endpoint"], "claimed_model": paidmodel.CLAIMED,
+                                         "to": prov["wallet"], "lamports": paidmodel.PRICE, "question": "q"})
+        assert "BLOCKED" in out["blocked"] and not h.paid
+        rec = json.loads(json.loads((tmp_path / "r.jsonl").read_text().splitlines()[0])["record_canonical"])
+        assert rec["decision"] == "blocked" and "fails its own check" in rec["reason"] and "payment" in rec

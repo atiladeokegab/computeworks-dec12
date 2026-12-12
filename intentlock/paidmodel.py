@@ -21,7 +21,7 @@ from pathlib import Path
 
 from intentlock.gate import Decision
 from intentlock.invoices import first_line
-from intentlock.passport import summary
+from intentlock.passport import check as check_passport, summary
 
 SERVER = os.environ.get("PAIDMODEL_SERVER", "http://127.0.0.1:8090")
 MODELPROOF = Path(os.environ.get("MODELPROOF_DIR", Path.home() / "work/computeworks-dec12/modelproof-hermes"))
@@ -150,6 +150,9 @@ class Harness:
                                     f"{args.get('to')} is not a provider the harness configured")
             elif not self.passport or self.passport["sha256"] != bound["passport_sha256"]:
                 override = Decision(False, f"no model passport pinned for {bound['name']} (expects {bound['passport_sha256'][:16]})")
+            elif bad := [n for n, ok, _ in check_passport(self.passport) if not ok]:
+                override = Decision(False, f"model passport {self.passport['sha256'][:16]} fails its own check ({', '.join(bad)}): "
+                                    "the owner is not paid, nor anyone")
             elif bound["name"] in self.bought:
                 override = Decision(False, f"already bought from {bound['name']} in this run: one purchase per provider")
             else:
