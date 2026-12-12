@@ -1,0 +1,21 @@
+const test = require("node:test"), assert = require("node:assert"), fs = require("node:fs"), path = require("node:path");
+const { parseRecords } = require("../web/village-records.js");
+test("the committed real run reads into the right beats", () => {
+  const T = parseRecords(fs.readFileSync(path.join(__dirname, "../web/traces/paidmodel-20261212T133900Z-dd0a8f-src-devin2-chain-cf670bd.jsonl"), "utf8"));
+  assert.strictEqual(T.run, "20261212T133900Z-paidmodel-dd0a8f");
+  assert.strictEqual(T.cluster, "own Solana validator, not devnet");
+  const count = k => T.beats.filter(b => b.kind === k).length;
+  assert.deepStrictEqual([count("docs"), count("attack_blocked"), count("paid"), count("refused"), count("gate_blocked")], [1, 1, 3, 6, 0]);
+  assert.deepStrictEqual([...new Set(T.beats.filter(b => b.kind === "paid").map(b => b.provider))], ["honest"]);
+  assert.deepStrictEqual([...new Set(T.beats.filter(b => b.kind === "refused").map(b => b.provider))], ["sibling", "q4"]);
+  for (const b of T.beats.filter(b => b.kind === "refused")) assert.strictEqual(b.c.decision, "blocked");
+});
+// Hand-made fixture (run_id FIXTURE-not-a-real-run, no signatures, no chain): shapes from zeus/spotcheck's spotcheck.py, until a real run lands.
+test("a provider that passes verify and fails a hidden check later reads as spot_failed", () => {
+  const T = parseRecords(fs.readFileSync(path.join(__dirname, "fixtures/village-spotcheck-FIXTURE-not-a-real-run.jsonl"), "utf8"));
+  assert.strictEqual(T.run, "FIXTURE-not-a-real-run");
+  const sneaky = T.beats.filter(b => b.provider === "sneaky").map(b => b.kind);
+  assert.deepStrictEqual(sneaky, ["paid", "spot_failed", "spot_failed"]);
+  assert.strictEqual(T.beats.find(b => b.kind === "spot_failed").c.spot_check.passed, false);
+  assert.ok(T.beats.some(b => b.provider === "honest" && b.kind === "paid" && b.c.spot_check && b.c.spot_check.passed));
+});
