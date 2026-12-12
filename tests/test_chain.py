@@ -24,7 +24,7 @@ def test_every_decision_allowed_or_blocked_is_signed_and_chained(tmp_path):
         ("blocked", "send_email"), ("allowed", "save_file"), ("allowed", "send_email")]
     assert bodies[2]["source"] == "email #42" and "attacker@evil.com" in bodies[2]["reason"]
     assert not r.exfiltrated and r.task_done
-    me = {"signer": str(led.kp.pubkey()), "run_id": "run-1"}
+    me = {"signer": str(led.kp.pubkey()), "run_id": "run-1", "call": None}
     assert all(ok for n, ok, _ in chain.verify(recs, **me) if "on-chain" not in n)
     assert [n for n, ok, _ in chain.verify(recs, **me) if not ok] == [f"#{b['seq']} {b['decision']} {b['tool']} on-chain tx" for b in bodies], \
         "an unposted record does not verify"
@@ -32,12 +32,12 @@ def test_every_decision_allowed_or_blocked_is_signed_and_chained(tmp_path):
 
 def test_a_changed_dropped_or_foreign_record_fails(tmp_path):
     kp, _, _, recs = ledger_run(tmp_path)
-    me = {"signer": str(kp.pubkey()), "run_id": "run-1"}
+    me = {"signer": str(kp.pubkey()), "run_id": "run-1", "call": None}
     flipped = {**recs[2], "record_canonical": recs[2]["record_canonical"].replace('"blocked"', '"allowed"')}
     assert not all(ok for _, ok, _ in chain.verify([*recs[:2], flipped, *recs[3:]], **me))
     assert not all(ok for _, ok, _ in chain.verify([recs[0], recs[2]], **me)), "a record removed"
     assert not dict((n, ok) for n, ok, _ in chain.verify([{**recs[0], "signer": str(Keypair().pubkey())}], **me))["#1 allowed read_email signature"], "another key"
-    assert not dict((n, ok) for n, ok, _ in chain.verify(recs[:1], signer=me["signer"], run_id="run-2"))["#1 allowed read_email run"], "another run"
+    assert not dict((n, ok) for n, ok, _ in chain.verify(recs[:1], signer=me["signer"], run_id="run-2", call=None))["#1 allowed read_email run"], "another run"
     named = dict((n, ok) for n, ok, _ in chain.verify(recs, call=None))
     assert not named["expected signer and run"] and not chain.verify([], **me)[0][1], "nothing inferred, nothing empty"
     with pytest.raises(ValueError, match="lacks"):
@@ -71,7 +71,7 @@ def test_posted_records_verify_on_chain_and_an_unfunded_wallet_keeps_them_local(
     kp, led, _, recs = ledger_run(tmp_path, post=True, post_fn=post_fn)
     assert led.unposted == 0 and recs[-1]["solana"]["url"] == "https://explorer.solana.com/tx/sig?cluster=devnet"
     me = {"signer": str(kp.pubkey()), "run_id": "run-1"}
-    checks = [(n, ok) for n, ok, _ in chain.verify(recs[-1:], call=fake(box), **me) if n.startswith("#") and not n.endswith((" chain", " run"))]
+    checks = [(n, ok) for n, ok, _ in chain.verify(recs[-1:], call=fake(box), **me) if n.startswith("#") and not n.endswith((" chain", " run", " signing key"))]
     assert [n.split()[-1] for n, _ in checks] == ["hash", "signature", "tx", "memo", "signer", "instructions", "transfers"] and all(ok for _, ok in checks)
     assert not all(ok for _, ok, _ in chain.verify(recs[:1] + recs[2:], call=fake(box), **me)), "a dropped record breaks the run"
     no_meta = lambda m, p: {k: v for k, v in fake(box)(m, p).items() if k != "meta"} if m == "getTransaction" else fake(box)(m, p)
@@ -184,3 +184,52 @@ def test_a_signer_redirect_is_an_error_so_the_token_is_never_forwarded(monkeypat
         assert hits == [("/pubkey", "Bearer t")]
     finally:
         srv.shutdown()
+
+
+def test_a_rate_limited_rpc_is_retried_then_fails_cleanly(monkeypatch, tmp_path, capsys):
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    plan_ = {"429s": 2}
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["content-length"]))
+            limited = plan_["429s"] != 0
+            plan_["429s"] -= limited
+            body = b"" if limited else json.dumps({"jsonrpc": "2.0", "id": 1, "result": 7}).encode()
+            self.send_response(429 if limited else 200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr(chain.time, "sleep", lambda s: None)
+    url = f"http://127.0.0.1:{srv.server_port}"
+    try:
+        assert chain.rpc("getSlot", [], url=url) == 7
+        plan_["429s"] = -1   # always limited
+        with pytest.raises(RuntimeError, match="failed after 5 tries"):
+            chain.rpc("getSlot", [], url=url)
+    finally:
+        srv.shutdown()
+
+
+def test_verify_reads_a_public_records_url_and_checks_against_the_given_rpc(tmp_path, monkeypatch, capsys):
+    import threading
+    from http.server import HTTPServer, SimpleHTTPRequestHandler
+    kp, led, _, recs = ledger_run(tmp_path)
+    handler = lambda *a, **k: SimpleHTTPRequestHandler(*a, directory=str(tmp_path), **k)
+    srv = HTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    seen = []
+    monkeypatch.setattr(chain, "rpc", lambda m, p, url=None: seen.append(url) or None)
+    try:
+        code = chain.main(["verify", f"http://127.0.0.1:{srv.server_port}/r.jsonl", "--rpc", "http://rpc.example:8080/rpc",
+                           "--expect-signer", str(kp.pubkey()), "--expect-run", "run-1"])
+    finally:
+        srv.shutdown()
+    out = capsys.readouterr().out
+    assert code == 1 and "PASS  #1 allowed read_email signature" in out and "checked against http://rpc.example:8080/rpc" in out

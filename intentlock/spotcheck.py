@@ -89,6 +89,7 @@ class SpotChecker:
                 ev = {"event": "spot_check", "provider": provider, **matches(probe, self.chat_fn(endpoint, probe["probe"]))}
             except Exception as e:   # a probe the provider will not answer is a failed check, not a skipped one
                 ev = {"event": "spot_check", "provider": provider, "passed": False, "error": first_line(e)}
+            ev["probe_set_sha256"] = self.pool_sha256   # the same hash as ModelProof's probe_set_sha256
             ev["caption"] = "Hidden check passed" if ev["passed"] else "Hidden check failed: payments stopped"
             if provider in self.demo:
                 ev["demo"] = DEMO
@@ -102,6 +103,10 @@ class SpotChecker:
         answer, ev = self.call(bound["name"], bound["endpoint"], args["question"])
         if ev:
             step["spot_check"] = ev
+        if ev and ev["passed"] and h.gate and h.gate.ledger:   # a passed check is signed too, so records alone show it
+            rec = h.gate.ledger.record("spot_check", {"provider": bound["name"], "endpoint": bound["endpoint"]}, True,
+                                       f"hidden check passed for {bound['name']}", None, extra={"spot_check": dict(ev)})
+            ev["record"] = {"sha256": rec["sha256"], "signer": rec["signer"], "solana": rec["solana"]}
         if answer is None:
             h.verdicts.pop(bound["endpoint"], None)   # the cached verify pass no longer stands for this endpoint
             if h.gate:

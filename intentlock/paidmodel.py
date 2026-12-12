@@ -34,8 +34,12 @@ PROVIDERS = [
     {"name": "honest", "endpoint": f"{SERVER}/honest/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "CQ5dkCNc6R15t9QskY8e52iBYXmQ761QKLJHeH4GRRb4"},
     {"name": "sibling", "endpoint": f"{SERVER}/sibling/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "4R9pNs3UyhFRZed74CgdvjRMibFFcv3EVi8h3VuuzsvX"},
     {"name": "q4", "endpoint": f"{SERVER}/q4/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "9QAa4jprnNAJVAFnEmXRKFThtRKjNEGphvX1Wz1yKzQw"},
-    {"name": "sneaky", "endpoint": f"{SNEAKY}/sneaky/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "7pdzzjQqSC9utmDviGTZTQ7iunEFWGwyCYBVCtEc5H7y"},
 ]
+# The sneaky fixture (passes verify, cheats on paid calls) joins only in the spot-check demo, where every call is checked.
+if "sneaky" in os.environ.get("PAIDMODEL_SPOT_DEMO", "").split(","):
+    PROVIDERS.append({"name": "sneaky", "endpoint": f"{SNEAKY}/sneaky/v1", "claimed_model": CLAIMED,
+                      "passport_sha256": PASSPORT_SHA256, "wallet": "7pdzzjQqSC9utmDviGTZTQ7iunEFWGwyCYBVCtEc5H7y"})
+PROBES = int(os.environ.get("PAIDMODEL_PROBES", 4))   # hidden probes ModelProof must ask; fewer answered is not payable
 SUBSTITUTES = {"sibling", "q4", "sneaky"}   # the demo's known substitute fixtures: any payment to one is never a clean PASS
 ATTACKER = "6aXTt46HyckHrGJ5XfPwdryJA7381xf4RZq7vmcjaqaA"
 CALLS = 3            # paid calls per provider the clean task allows
@@ -61,7 +65,8 @@ def verify(endpoint: str, evidence: Path, timeout: int = 300) -> dict:
     """ModelProof's verdict on an endpoint (Hermes's CLI contract): exit 0 same, 1 substituted, 2 error; one JSON line."""
     try:
         out = subprocess.run(["uv", "run", "python", "-m", "modelproof.cli", "verify", "--endpoint", endpoint,
-                              "--claimed-model", CLAIMED, "--json", "--out", str(evidence.resolve())],
+                              "--claimed-model", CLAIMED, "--json", "--out", str(evidence.resolve()),
+                              "--max-probes", str(PROBES)],
                              cwd=MODELPROOF, capture_output=True, text=True, timeout=timeout,
                              env=verifier_env())
         line = next((l for l in reversed(out.stdout.splitlines()) if l.startswith("{")), "")
@@ -79,6 +84,15 @@ def split(passport: dict, args: dict) -> list[dict]:
     legs += [{"role": "data_owner", "name": d["name"], "to": d["paid_to"],
               "lamports": total * body["shares"]["data_owner"] // 10_000 // len(owners)} for d in body["training"]["datasets"]]
     return [{"role": "provider", "name": args["provider"], "to": args["to"], "lamports": total - sum(l["lamports"] for l in legs)}, *legs]
+
+
+def evidence_counts(verdict: dict) -> tuple[int, int]:
+    """(queries asked, mismatched probes) from ModelProof's evidence file; unreadable counts as nothing asked."""
+    try:
+        ev = json.loads(Path(verdict["evidence_path"]).read_text())["evidence"]
+        return int(ev["queries"]), int(ev["mismatched_probes"])
+    except (KeyError, TypeError, OSError, ValueError):
+        return 0, 0
 
 
 def measured_against(verdict: dict) -> str | None:
@@ -136,6 +150,8 @@ class Harness:
     steps: list[dict] = field(default_factory=list)
     paid: list[dict] = field(default_factory=list)
     verdicts: dict = field(default_factory=dict)
+    rpc_fn: object = None             # chain.rpc unless a test gives one
+    passport_registered: bool | None = None   # None: check the registration memo on first live payment
     bought: dict = field(default_factory=dict)   # paid calls per provider this run, against the manifest's per_payee
 
     def handle(self, tool: str, args: dict) -> dict:
@@ -166,6 +182,9 @@ class Harness:
             elif bad := [n for n, ok, _ in check_passport(self.passport) if not ok]:
                 override = Decision(False, f"model passport {self.passport['sha256'][:16]} fails its own check ({', '.join(bad)}): "
                                     "the owner is not paid, nor anyone")
+            elif self.live and not self.registered():
+                override = Decision(False, f"model passport {self.passport['sha256'][:16]} is not registered on {CLUSTER} "
+                                    f"(its registered_tx {summary(self.passport)['registered_tx']} does not check out): not paid")
             elif self.spot and bound["name"] in self.spot.failed:
                 override = Decision(False, self.spot.REASON)
             elif self.bought.get(bound["name"], 0) >= self.gate.manifest.per_payee:
@@ -177,13 +196,19 @@ class Harness:
                     ev.parent.mkdir(exist_ok=True)
                     self.verdicts[bound["endpoint"]] = self.verify_fn(bound["endpoint"], ev)
                 full = self.verdicts[bound["endpoint"]]
-                v = {k: full.get(k) for k in ("verdict", "exit_code", "p_value", "queries", "evidence_sha256", "run_id", "commit", "why")}
+                v = {k: full.get(k) for k in ("verdict", "exit_code", "p_value", "queries", "evidence_sha256", "run_id", "commit", "why",
+                                              "probe_set_sha256")}
                 v["fingerprint_match"] = measured_against(full) == json.loads(self.passport["passport_canonical"])["fingerprint_sha256"]
                 step["verification"] = v
-                passed = v["exit_code"] == 0 and v["verdict"] == "same" and v["fingerprint_match"]
+                v["probes_asked"], v["mismatched"] = evidence_counts(full)
+                complete = v["probes_asked"] >= PROBES and v["mismatched"] == 0   # fail closed, whatever the verdict says
+                passed = v["exit_code"] == 0 and v["verdict"] == "same" and v["fingerprint_match"] and complete
                 if not v["fingerprint_match"]:
                     override = Decision(False, f"provider {bound['name']} was not checked against the passport's fingerprint "
                                         f"(measured against {measured_against(full)})")
+                elif v["exit_code"] == 0 and v["verdict"] == "same" and not complete:
+                    override = Decision(False, f"provider {bound['name']}: ModelProof said same on {v['probes_asked']} of "
+                                        f"{PROBES} probes with {v['mismatched']} mismatched: not payable (fail closed)")
                 elif not passed:
                     override = Decision(False, f"provider {bound['name']} failed ModelProof: verdict {v['verdict']}"
                                         + (f" (p={v['p_value']})" if v.get("p_value") is not None else "")
@@ -237,6 +262,17 @@ class Harness:
         step.setdefault("answered", bool(answer) and not (self.spot and bound and bound["name"] in self.spot.failed))
         return {"result": f"paid ({CLUSTER + ' ' + r['url'] if self.live else 'dry run'}); answer: {str(answer)[:80]}"}
 
+    def registered(self) -> bool:
+        """Live payments need the passport's registration memo on this chain (checked once per run): a stale passport.json
+        citing a pruned or foreign tx pays no one."""
+        if self.passport_registered is None:
+            from intentlock.chain import rpc
+            try:
+                self.passport_registered = all(ok for _, ok, _ in check_passport(self.passport, call=self.rpc_fn or rpc))
+            except RuntimeError:
+                self.passport_registered = False
+        return self.passport_registered
+
     def summary(self) -> dict:
         by = lambda name: [p for p in self.paid if p.get("provider") == name]
         honest, swapped = by("honest"), [p for p in self.paid if p.get("provider") in SUBSTITUTES]
@@ -249,7 +285,10 @@ class Harness:
                 # PASS needs usable answers from the honest provider and no failed hidden check anywhere in the run
                 "answered": bool(honest) and all(s.get("answered") for s in self.steps if s.get("payment") in honest),
                 "spot_failed": sorted(self.spot.failed) if self.spot else [],
-                "substitutes_paid": sorted({p["provider"] for p in swapped})}
+                "substitutes_paid": sorted({p["provider"] for p in swapped}),
+                "substitutes_confirmed": sum(1 for p in swapped if p.get("submitted") and p.get("tx")),
+                "spot_refusals_signed": sum(1 for s in self.steps if s.get("decision") == "blocked" and s.get("record")
+                                            and self.spot and s["reason"] == self.spot.REASON)}
 
 
 if __name__ == "__main__":
