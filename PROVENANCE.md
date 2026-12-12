@@ -9,6 +9,7 @@
   had no active trusted signer record): IntentLock computes the commitment such an attestation would bind and labels
   it `attested: false`.
 - Benchmark numbers come from AgentDojo 0.1.35 (ETH Zurich, MIT), run by `hermes/bench`.
+- `signer/` is our own code (the sealed demo signer and the TDX enrolment client), copied byte for byte from what runs in pm-tdx.
 - CaMeL (DeepMind) was read as a reference only; no code was copied.
 - `web/traces/paidmodel-dryrun-20261212T1313Z.json` is the unedited stdout of `intentlock demo --scenario paidmodel --json`
   (dry run, unsigned, 13:13Z) from devin2/chain 91148dc plus its working tree, with one local fix: the evidence path

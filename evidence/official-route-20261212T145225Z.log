@@ -1,0 +1,30 @@
+== sync cc.py to pm-tdx
+== sync cc.py to pm-tdx exit=0
+workload 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 devnet balance: 100000000 lamports
+== 1 issue_tdx_challenge on EKfH
+issue_tdx_challenge: 51Hc8NEqXAK4fRnKjU9QGLT4acpRu4JGoQ2Rba21NZKremd3xzXJAK2BmmGp6Gsmv8uH2pKAGiq8oGsGxnMqo7tr (350 bytes)
+{
+  "program": "EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh",
+  "challenge_pda": "2ZdSFG5Awwc9bbwTa8hwnJD3e7fSCdcGmSusa8x9PvhU",
+  "challenge_slot": 532299019,
+  "slot_hash": "d6581a4ec33df4e00371d1fb79eb6171a0e8ad0b7296a773da824e8e365499dd",
+  "nonce": "3a6f1f40d174171d946766488b832c71d2dd30a2254e2e32cf0b52d818c0eafa",
+  "expires_slot": 532300525
+}
+== 1 issue_tdx_challenge on EKfH exit=0
+== 2 A5cS execute_session_action (expected fail-closed: placeholder consumer accepts no real workload)
+consumer execute_session_action: DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe landed and was rejected: {'InstructionError': [0, 'IncorrectProgramId']}
+{
+  "consumer": "A5cSGHXvQmAejZSVu3D1HwMuaVBJnrt2khz7GVy4cUZZ",
+  "attested_signer_pda": "6WuFBsqbbFr7foPzK7hDWa4iXar7SEvYYFcvsydnwAgC",
+  "tx": "DDpLvr1Ron3NdCV4hc4pZNZsHfDvFYGZ2vKZAFeBeKhSFJkyG3oDDrKr6in14FkuLHfUsgUBnVdZTQeMhq7LnQe",
+  "err": {
+    "InstructionError": [
+      0,
+      "IncorrectProgramId"
+    ]
+  }
+}
+== 2 A5cS execute_session_action (expected fail-closed: placeholder consumer accepts no real workload) exit=0
+TDX BackendPolicy 2bo7bPrmegUuxdK9wXzWdeD8yLR721nBVHfGe2xYmVaN exists: False
+no policy yet: verify_tdx_quote cannot pass; stop here
