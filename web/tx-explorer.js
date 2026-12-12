@@ -64,6 +64,8 @@
       feePayer: keys[0] && keys[0].pubkey, signers: keys.filter(k => k.signer).map(k => ({ pubkey: k.pubkey, label: name(k.pubkey) })),
       signatures: tx.transaction.signatures || [], programs, changes, transfers,
       memos: memos.map(text => ({ text, meaning: memoMeaning(text, bySha) })),
+      // a blocked decision's record still lands on chain: memo only, no transfer
+      refused: !transfers.length && memos.some(t => { const m = /^intentlock:v1:([0-9a-f]{64})$/.exec(t), r = m && bySha && bySha[m[1]]; return !!r && r.decision === "blocked"; }),
     };
   }
 
