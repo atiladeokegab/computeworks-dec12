@@ -82,3 +82,15 @@ def test_a_verifier_that_cannot_decide_blocks_the_payment(monkeypatch, tmp_path)
     h.verify_fn = lambda e, ev: {"verdict": "error", "exit_code": 2, "why": "endpoint unreachable"}
     out = buy(h, "honest")
     assert "failed ModelProof: verdict error" in out["blocked"] and not h.paid
+
+
+def test_the_verifier_gets_an_absolute_evidence_path_because_it_runs_in_its_own_project(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    seen = {}
+
+    def run(cmd, cwd, **kw):
+        seen.update(out=cmd[cmd.index("--out") + 1], cwd=cwd)
+        return type("R", (), {"returncode": 0, "stdout": '{"verdict": "same"}', "stderr": ""})()
+    monkeypatch.setattr(paidmodel.subprocess, "run", run)
+    assert paidmodel.verify("http://x/honest/v1", paidmodel.Path("records") / "e.json")["verdict"] == "same"
+    assert seen["out"] == str(tmp_path / "records" / "e.json") and seen["cwd"] != tmp_path

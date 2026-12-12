@@ -89,7 +89,8 @@ def test_tdx_mode_binds_the_key_and_the_challenge_into_the_quote(tmp_path, monke
     challenge = bytes(8) + bytes([5]) + bytes(8) + SLOT_HASH + NONCE + bytes(9)
     kp = Keypair()
     att = enclave.attestation(kp.pubkey(), lambda m, p: account(challenge), tmp_path / "q.bin")
-    rd = enclave.report_data(bytes(kp.pubkey()), SLOT_HASH, NONCE)
+    rd = enclave.report_data(bytes(kp.pubkey()), SLOT_HASH, NONCE, bytes.fromhex(enclave.NO_GPU))
+    assert att["gpu_rim"] == enclave.NO_GPU != "00" * 32
     assert seen == [{"report_data": rd.hex()}] and att["report_data"] == rd.hex() and (tmp_path / "q.bin").read_bytes() == QUOTE
     assert att["mode"] == "tdx" and att["attested_signer_pda"] == str(enclave.signer_pda(kp.pubkey()))
     assert rd != enclave.report_data(bytes(Keypair().pubkey()), SLOT_HASH, NONCE) != enclave.report_data(bytes(kp.pubkey()), SLOT_HASH, NONCE[::-1])
