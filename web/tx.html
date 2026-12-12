@@ -29,7 +29,8 @@
 const X = TxExplorer, Q = new URLSearchParams(location.search);
 const RPC = "/rpc";   // the box's read-only proxy to the validator (getTransaction, getAccountInfo, getSignaturesForAddress)
 const NET = "Own Solana validator (not devnet)";
-const DEFAULT_RUN = "20261212T140608Z-paidmodel-704707";
+// The run the box replays now, from /api/run (the first run with defence and records), else null: no run is hard-coded.
+const latestRun = () => fetch("/api/run").then(r => r.ok ? r.json() : null).then(d => ((d && d.runs || []).find(x => x.defence && x.records && x.records.run_id) || { records: {} }).records.run_id || null).catch(() => null);
 const out = document.getElementById("out");
 
 // DOM built with textContent only: nothing from the chain or the records is parsed as HTML
@@ -57,11 +58,12 @@ async function loadRun(run) {
 async function showTx(sig, run) {
   document.getElementById("title").textContent = "Transaction";
   if (!X.SIG.test(sig)) return note("That is not a Solana transaction signature.", "bad");
-  const R = await loadRun(run || DEFAULT_RUN);
+  run = run || await latestRun();
+  const R = await loadRun(run);
   let tx = null, source = "Live from the box's RPC (" + NET + ").", down = "";
   try { tx = await rpc("getTransaction", [sig, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]); } catch (e) { down = "The box's RPC did not answer (" + e.message + "). "; }
   if (!tx) {
-    const ex = await exportFor((R && R.run) || run || DEFAULT_RUN);
+    const ex = (R && R.run) || run ? await exportFor((R && R.run) || run) : null;
     if (ex && ex.body[sig] && ex.body[sig].transaction) { tx = ex.body[sig]; source = (down || "Not on the live validator now (it may have been reset). ") + "Shown from the committed getTransaction export " + ex.url.replace(/^\.*\//, "") + ", fetched from the same validator during the run."; }
   }
   if (!tx) return note("Transaction not found on " + NET + " or in the run's committed export.", "bad");
@@ -109,9 +111,11 @@ async function showRun(run) {
   }
 }
 
-function showIndex() {
+async function showIndex() {
   document.getElementById("title").textContent = "Runs";
-  add(out, add(el("p"), "Default run: ", el("a", DEFAULT_RUN, { href: "?run=" + DEFAULT_RUN })));
+  const run = await latestRun();
+  add(out, run ? add(el("p"), "Latest run: ", el("a", run, { href: "?run=" + encodeURIComponent(run) }))
+               : el("p", "Enter a transaction signature or a run id above."));
 }
 
 document.getElementById("find").addEventListener("submit", e => { e.preventDefault(); const v = e.target.sig.value.trim(); location.search = X.SIG.test(v) ? "?sig=" + encodeURIComponent(v) : "?run=" + encodeURIComponent(v); });
