@@ -44,7 +44,7 @@
 "use strict";
 const SIGNER = "4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62";     // the sealed machine's key (the run's claim)
 const FALLBACK_RUN = "20261212T140608Z-paidmodel-704707";              // committed sealed run, if /api/run is down
-const REF = "devin2/chain";   // verify takes a URL and --rpc only from 861f1b3 (devin2/chain); switch to "main" once main has it
+const REF = "main";   // verify takes a URL and --rpc from 861f1b3, which main has
 const $ = id => document.getElementById(id);
 function show(run, signer) {
   const rec = location.origin + "/records/" + run + ".jsonl";
