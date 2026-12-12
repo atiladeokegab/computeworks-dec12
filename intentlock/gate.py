@@ -47,7 +47,10 @@ class Gate:
             self.writes += 1
         self.log.append((tool, dict(args), d))
         if self.ledger:
-            self.ledger.record(tool, args, d.allowed, d.reason, d.source)
+            pay = PAYMENTS.get(tool)
+            payment = {"to": str(args.get(pay[0], "")), "lamports": args.get(pay[1])} if pay else None
+            # An allowed payment's record goes on chain inside the payment's own transaction (the harness commits it).
+            self.ledger.record(tool, args, d.allowed, d.reason, d.source, payment, defer=bool(pay and d.allowed))
         return d
 
     def _decide(self, tool: str, args: dict) -> Decision:

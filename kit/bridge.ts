@@ -1,7 +1,8 @@
 // IntentLock's harness-side bridge to ComputeWorks_SolanaKit (vendored in ./vendor at ccee555, MIT / Apache-2.0).
 // Only the harness runs this: it reads the wallet from INTENTLOCK_KEY, which the agent process never has.
 // stdin: one JSON request; stdout: one JSON reply. Ops: address, pay, memo, inspect.
-import { address, getBase64Encoder } from '@solana/kit';
+import { address, appendTransactionMessageInstruction, getBase64Encoder } from '@solana/kit';
+import { getAddMemoInstruction } from '@solana-program/memo';
 import { readFileSync } from 'node:fs';
 import {
   buildMemo,
@@ -29,8 +30,11 @@ async function main(): Promise<unknown> {
   if (!keyPath) throw new Error('INTENTLOCK_KEY is not set: only the harness holds the wallet');
   const signer = await loadKeypairFile(keyPath);
   if (req.op === 'address') return { address: signer.address, lamports: (await getSolBalance(rpc, signer.address)) };
-  const message = req.op === 'pay'
-    ? await buildSolTransfer(rpc, signer, req.to, String(req.lamports))
+  // A payment carries its decision record's hash as a memo in the same transaction, so the transfer and the signed
+  // decision that allowed it land (or fail) together; the memo lists the signer, so the Memo program logs who approved it.
+  const transfer = req.op === 'pay' ? await buildSolTransfer(rpc, signer, req.to, String(req.lamports)) : null;
+  const message = transfer
+    ? (req.memo ? appendTransactionMessageInstruction(getAddMemoInstruction({ memo: String(req.memo), signers: [signer] }), transfer) : transfer)
     : await buildMemo(rpc, signer, req.memo);
   const signed = await signTransaction(message);
   // The commitment a Mode B attestation would bind for this exact action: SHA-256(slot hash || action hash || program).

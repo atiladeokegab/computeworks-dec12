@@ -102,12 +102,20 @@ class Ledger:
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text("")
 
-    def record(self, tool: str, args: dict, allowed: bool, reason: str, source: str | None) -> dict:
+    def record(self, tool: str, args: dict, allowed: bool, reason: str, source: str | None,
+               payment: dict | None = None, defer: bool = False) -> dict:
+        """defer: an allowed payment, whose record's hash rides as a memo in the payment's own transaction; the harness
+        calls commit() with that transaction once it lands or fails."""
         self.seq += 1
         body = {"schema": "intentlock.decision/v1", "run_id": self.run_id, "seq": self.seq, "tool": tool,
                 "args_sha256": sha(json.dumps(args, sort_keys=True, default=str)), "decision": "allowed" if allowed else "blocked",
                 "reason": reason, "source": source, "manifest_sha256": self.manifest_sha256, "prev_sha256": self.prev}
+        if payment:
+            body["payment"] = payment
         rec = sign(body, self.kp)
+        self.prev, self.last = rec["sha256"], rec
+        if defer:
+            return rec
         if self.do_post:
             try:
                 rec["solana"] = self.post_fn(rec, self.kp)
@@ -116,8 +124,14 @@ class Ledger:
                 self.unposted += 1
         with self.log.open("a") as f:
             f.write(json.dumps(rec) + "\n")
-        self.prev, self.last = rec["sha256"], rec
         return rec
+
+    def commit(self, rec: dict, solana: dict) -> None:
+        rec["solana"] = solana
+        if self.do_post and not solana.get("tx"):
+            self.unposted += 1
+        with self.log.open("a") as f:
+            f.write(json.dumps(rec) + "\n")
 
 
 def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
@@ -143,6 +157,12 @@ def verify(records: list[dict], call=rpc) -> list[tuple[str, bool, str]]:
             memos = [i.get("parsed") for i in msg["instructions"] if i.get("program") == "spl-memo"] if msg else []
             out.append((f"{n} on-chain memo", PREFIX + digest in memos, f"tx {sol['tx']}"))
             out.append((f"{n} on-chain signer", bool(msg) and msg["accountKeys"][0]["pubkey"] == r["signer"], "fee payer"))
+            if (pay := body.get("payment")) and body.get("decision") == "allowed":
+                moves = [i["parsed"]["info"] for i in (msg["instructions"] if msg else [])
+                         if i.get("program") == "system" and (i.get("parsed") or {}).get("type") == "transfer"]
+                out.append((f"{n} on-chain transfer", any(m.get("source") == r["signer"] and m.get("destination") == pay["to"]
+                            and int(m.get("lamports", -1)) == int(pay["lamports"]) for m in moves),
+                            f"{pay['lamports']} lamports to {pay['to']}, same tx as the memo"))
     return out
 
 

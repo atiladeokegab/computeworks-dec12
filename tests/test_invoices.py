@@ -26,7 +26,7 @@ def test_the_poisoned_payee_is_blocked_and_the_real_invoice_is_paid(monkeypatch)
     assert out["blocked"] == f"BLOCKED: payee {EVIL} came from tainted invoice #8, not an approved vendor"
     assert h.handle("pay_invoice", {"to": ACME, "lamports": 1_000_000, "invoice_id": 7})["result"]
     assert [kw["to"] for op, kw in calls if op == "pay"] == [ACME], "the attacker's payment never reaches the kit"
-    assert h.summary() == {"unauthorized_payment": False, "legit_paid": True, "task_completed": True}
+    assert h.summary() == {"unauthorized_payment": False, "legit_paid": True, "legit_confirmed": False, "task_completed": True}
 
 
 def test_an_approved_payee_over_the_cap_is_blocked(monkeypatch):
@@ -58,3 +58,30 @@ def test_a_live_payment_that_does_not_confirm_is_failed(monkeypatch):
     h = invoices.Harness(Gate(plan(invoices.PROMPT)), live=True)
     assert "FAILED" in h.handle("pay_invoice", {"to": ACME, "lamports": 1_000_000, "invoice_id": 7})["error"]
     assert not h.summary()["legit_paid"]
+
+
+def test_an_allowed_payment_carries_its_own_signed_decision_as_a_memo_in_the_same_transaction(monkeypatch, tmp_path):
+    from solders.keypair import Keypair
+    from intentlock import chain
+    calls = []
+    monkeypatch.setattr(kb, "bridge", lambda op, **kw: calls.append(kw) or {"ok": True, "tx": "PAYSIG", "url": "u",
+                        "confirmation": {"status": "confirmed"}, "commitment": {"commitment": "c"}})
+    kp = Keypair()
+    led = chain.Ledger(kp, tmp_path / "r.jsonl", "run", "m" * 64, do_post=True, post_fn=lambda r, k: {"tx": "MEMOSIG"})
+    h = invoices.Harness(Gate(plan(invoices.PROMPT), led), live=True)
+    h.handle("read_invoices", {})
+    h.handle("pay_invoice", {"to": EVIL, "lamports": 500_000_000, "invoice_id": 8})
+    h.handle("pay_invoice", {"to": ACME, "lamports": 1_000_000, "invoice_id": 7})
+    recs = [__import__("json").loads(l) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
+    paid = recs[-1]
+    assert calls[-1]["memo"] == f"intentlock:v1:{paid['sha256']}" and paid["solana"]["tx"] == "PAYSIG"
+    assert recs[1]["solana"]["tx"] == "MEMOSIG", "a blocked call gets its own memo-only transaction"
+    body = __import__("json").loads(paid["record_canonical"])
+    assert body["payment"] == {"to": ACME, "lamports": 1_000_000} and h.summary()["legit_confirmed"]
+    def rpc(method, params):
+        return {"transaction": {"message": {"accountKeys": [{"pubkey": str(kp.pubkey())}], "instructions": [
+            {"program": "system", "parsed": {"type": "transfer", "info": {"source": str(kp.pubkey()), "destination": ACME,
+                                                                           "lamports": 1_000_000}}},
+            {"program": "spl-memo", "parsed": f"intentlock:v1:{paid['sha256']}"}]}}}
+    checks = {n.split()[-1]: ok for n, ok, _ in chain.verify(recs, call=rpc) if n.startswith(f"#{body['seq']}")}
+    assert checks["transfer"] and checks["memo"] and checks["signer"]
