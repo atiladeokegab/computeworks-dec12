@@ -16,9 +16,9 @@ Deck.scene({
   l2_refused() {},
   l2_receipt(t) {
     t('#s4-pair', { opacity: 0 }, { dur: 300 });
-    coinTo(t, 420, 930);
-    t('#coin-b', { opacity: 1, transform: 'translate(780px, 930px)' }, { dur: 300 });
-    t('#coin-c', { opacity: 1, transform: 'translate(1240px, 930px)' }, { dur: 300 });
+    coinTo(t, 150, 930);
+    t('#coin-b', { opacity: 1, transform: 'translate(510px, 930px)' }, { dur: 300 });
+    t('#coin-c', { opacity: 1, transform: 'translate(970px, 930px)' }, { dur: 300 });
     t('#coin-labels', { opacity: 1 }, { dur: 200, delay: 200 });
   },
 
