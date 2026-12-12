@@ -20,9 +20,11 @@ def ensure_kit() -> None:
             raise RuntimeError(f"kit setup failed (cd kit && npm ci): {out.stderr[-300:]}")
 
 
-def bridge(op: str, key: Path | None = None, timeout: int = 120, **request) -> dict:
+def bridge(op: str, key: Path | None = None, timeout: int = 120, sealed: bool = True, **request) -> dict:
+    """sealed=False keeps the sealed machine's signer out of this call: the kit signs with the local key file instead."""
     ensure_kit()
-    env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "INTENTLOCK_RPC", "INTENTLOCK_SIGNER_URL", "INTENTLOCK_SIGNER_PUBKEY", "INTENTLOCK_SIGNER_TOKEN")}
+    allowed = ("PATH", "HOME", "INTENTLOCK_RPC") + (("INTENTLOCK_SIGNER_URL", "INTENTLOCK_SIGNER_PUBKEY", "INTENTLOCK_SIGNER_TOKEN") if sealed else ())
+    env = {k: v for k, v in os.environ.items() if k in allowed}
     from intentlock.chain import RPC
     env["INTENTLOCK_RPC"] = RPC
     if key:
