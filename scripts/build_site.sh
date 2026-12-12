@@ -9,7 +9,8 @@ git fetch -q "$REMOTE"
 # Every source is pinned to a reviewed commit that is on main (lead's rule, 12 Dec 15:01Z): never a branch tip.
 # Change a pin only when the lead names the new reviewed commit.
 declare -A PIN=(
-  [zeus/arena]=ef7fe6372b24b7d80aac22c2e6f4af666c15a95a
+  [zeus/arena]=867dab9e8848616eddbd86d8e2f6a4b9cf12b1c0
+  [zeus/town3d]=6b576a711d40bf959d540dd1d66aa812232d3af2
   [zeus/deck]=f7533d721de76e82ab4d6b0c5be11900aec2b1ef
   [zeus/verifyjs]=0201e478bbe79ce12b3c3d11e0ed7628886453f0
   [zeus/explorer]=67930d340e808a39d4b888aa91d78a35d2765791
@@ -24,6 +25,7 @@ copy() { local r=${PIN[$1]}; git merge-base --is-ancestor "$r" "$REMOTE/main" ||
 rm -rf site && mkdir -p site
 : > site/SOURCES.txt
 copy zeus/arena web site && cp -a site/web/. site/ && rm -rf site/web   # arena.html with its assets/, scripts and traces/; verify.html is replaced below
+copy zeus/town3d web/town3d.html site; copy zeus/town3d web/town3d site   # uses the arena's village-records.js
 rm -f site/demo.html         # needs the local intentlock-ui server
 copy zeus/deck docs/deck site
 copy zeus/verifyjs web/verify.html site   # works over plain http too (pure-JS SHA-256/Ed25519)
@@ -31,7 +33,7 @@ copy zeus/explorer web/tx.html site; copy zeus/explorer web/tx-explorer.js site 
 copy zeus/attestview web/attest.html site
 # On Pages (https) the arena cannot reach our validator; make its message link to the live box.
 sed -i -e 's|On the live box this row|On the <a href=\\"http://136.71.64.250:8080/arena\\">live box</a> this row|' -e 's/\.textContent = NO_RPC/.innerHTML = NO_RPC/g' site/arena.html
-sed -i 's|<div class="brand">PaidModel</div>|<div class="brand"><a href="index.html" style="color:inherit;text-decoration:none" title="PaidModel home">PaidModel</a></div>|' site/arena.html   # back to the Pages index
+sed -i 's|<a class="brand" href="http://136.71.64.250:8080/"|<a class="brand" href="index.html"|' site/arena.html   # on Pages the brand goes back to the Pages index
 grep -q 'href="index.html"' site/arena.html || echo "WARNING: arena has no link back to the index" >&2
 grep -q '8080/arena\\">live box' site/arena.html || echo "WARNING: arena's cannot-reach message is not linked to the live box" >&2
 copy devin2/chain records site
@@ -41,7 +43,7 @@ cp docs/paidmodel.html site/   # this branch owns it
 sed -i -e '0,/<\/style>/s|</style>|@media(max-width:700px){body{margin:1em;overflow-wrap:anywhere}table{display:block;overflow-x:auto}td,th{overflow-wrap:normal;min-width:4em}}</style>|' -e '0,/<h1/s|<h1|<p><a href="../index.html">PaidModel home</a></p><h1|' site/evidence/solana.html
 grep -q 'PaidModel home' site/evidence/solana.html || echo "WARNING: evidence page has no home link" >&2
 rm -f site/deck/SCRIPT.md site/deck/STORY.md
-sed -i '0,/<body>/s|<body>|<body><a href="../index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;font:13px system-ui,sans-serif;color:#7ee0a8;background:rgba(11,13,18,.7);padding:4px 8px;border-radius:6px">PaidModel home</a>|' site/deck/index.html
+sed -i '0,/<body>/s|<body>|<body><a id="pm-home" href="../index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;font:13px system-ui,sans-serif;color:#7ee0a8;background:rgba(11,13,18,.7);padding:4px 8px;border-radius:6px">PaidModel home</a><script>if(new URLSearchParams(location.search).has("still"))document.getElementById("pm-home").remove()</script>|' site/deck/index.html
 grep -q 'PaidModel home' site/deck/index.html || echo "WARNING: deck has no home link" >&2   # speaker notes stay in the repo, not on the stage site
 touch site/.nojekyll
 # No favicon request (it 404s on github.io): an empty icon on every page that has none
@@ -62,6 +64,7 @@ cat > site/index.html <<EOF
 <ul>
 <li><a href="http://136.71.64.250:8080/"><b>Start here: the live demo box</b></a>: the judges' landing page, with the village, transactions, attestation and verify (live until 18:30 today; own Solana validator, not devnet).</li>
 <li><a href="http://136.71.64.250:8080/arena">Live village</a>: the village arena running against our harness. The real model is paid; the fakes and the poisoned payee get 0 SOL (live until 18:30 today; own Solana validator, not devnet).</li>
+<li><a href="town3d.html">3D town</a>: the same village in 3D, playing the recorded run.</li>
 <li><a href="arena.html">Arena replay</a>: the same village playing a real recorded, signed run, always online.</li>
 </ul>
 <h2>Attestation on the official devnet programs</h2>

@@ -1,4 +1,6 @@
-zeus/arena -> ef7fe63 web
+zeus/arena -> 867dab9 web
+zeus/town3d -> 6b576a7 web/town3d.html
+zeus/town3d -> 6b576a7 web/town3d
 zeus/deck -> f7533d7 docs/deck
 zeus/verifyjs -> 0201e47 web/verify.html
 zeus/explorer -> 67930d3 web/tx.html
