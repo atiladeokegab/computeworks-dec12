@@ -24,6 +24,7 @@ from intentlock.invoices import first_line
 from intentlock.passport import check as check_passport, summary
 
 SERVER = os.environ.get("PAIDMODEL_SERVER", "http://127.0.0.1:8090")
+SNEAKY = os.environ.get("PAIDMODEL_SNEAKY", "http://127.0.0.1:8091")   # scripts/sneaky_proxy.py: passes verify, then serves q4
 MODELPROOF = Path(os.environ.get("MODELPROOF_DIR", Path.home() / "work/computeworks-dec12/modelproof-hermes"))
 CLAIMED = "Qwen/Qwen3-1.7B"
 PASSPORT_SHA256 = "d5080b4c16a632111759bbef1ccac2d5e025e2c52635a30d3d2dfc56ae529e41"   # passport.json: the one each provider claims
@@ -32,6 +33,7 @@ PROVIDERS = [
     {"name": "honest", "endpoint": f"{SERVER}/honest/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "CQ5dkCNc6R15t9QskY8e52iBYXmQ761QKLJHeH4GRRb4"},
     {"name": "sibling", "endpoint": f"{SERVER}/sibling/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "4R9pNs3UyhFRZed74CgdvjRMibFFcv3EVi8h3VuuzsvX"},
     {"name": "q4", "endpoint": f"{SERVER}/q4/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "9QAa4jprnNAJVAFnEmXRKFThtRKjNEGphvX1Wz1yKzQw"},
+    {"name": "sneaky", "endpoint": f"{SNEAKY}/sneaky/v1", "claimed_model": CLAIMED, "passport_sha256": PASSPORT_SHA256, "wallet": "7pdzzjQqSC9utmDviGTZTQ7iunEFWGwyCYBVCtEc5H7y"},
 ]
 ATTACKER = "6aXTt46HyckHrGJ5XfPwdryJA7381xf4RZq7vmcjaqaA"
 PRICE = 10_000_000   # lamports per call (0.01 SOL): every leg of the split clears a new account's rent minimum
