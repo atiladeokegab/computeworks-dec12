@@ -18,7 +18,7 @@ LOCAL_RPC = "http://127.0.0.1:8899"
 LIVE = "http://136.71.64.250:8080"             # the demo host: serves verify.html, /records/ and a read-only /rpc of our validator
 PUBLIC_RPC = f"{LIVE}/rpc"
 LOCAL_LABEL = ("own Solana validator (solana-test-validator 4.4.2), not devnet: devnet faucets were closed on event day; "
-               "devnet run added if SOL arrives")
+               "run on our own validator; the run hash is anchored on public devnet (see below)")
 DEVNET_LABEL = "Solana devnet"
 EXPLORER = "https://explorer.solana.com/tx/{}?cluster=devnet"
 
@@ -56,7 +56,7 @@ def table(rows: list[dict], devnet: bool) -> list[list[str]]:
     for r in rows:
         s = r["_rec"].get("solana") or {}
         tx = s.get("tx") or f"not posted: {s.get('why', 'unknown')}"
-        link = EXPLORER.format(s["tx"]) if devnet and s.get("tx") else ""
+        link = (EXPLORER.format(s["tx"]) if devnet else f"../tx.html?sig={s['tx']}") if s.get("tx") else ""   # ../ works on the box and on Pages
         out.append([str(r["seq"]), r["tool"], r["decision"], (r.get("reason") or "")[:140], tx, link, legs(r),
                     s.get("memo") or f"intentlock:v1:{r['_rec']['sha256']}"])
     return out
@@ -174,8 +174,9 @@ def to_html(text: str) -> str:
             body.append(f"<p>{inline(line)}</p>")
     style = ("body{font:14px system-ui;max-width:1200px;margin:2em auto}td,th{border:1px solid #ccc;padding:4px;"
              "overflow-wrap:anywhere;text-align:left}table{border-collapse:collapse}td:nth-child(-n+3),th:nth-child(-n+3),th:nth-child(6){white-space:nowrap}pre{background:#f4f4f4;padding:8px;"
-             "white-space:pre-wrap}blockquote{border-left:4px solid #e0a000;margin:0;padding:4px 12px}")
-    return (f"<!doctype html><meta charset=utf-8><title>Solana evidence</title><style>{style}</style>\n"
+             "white-space:pre-wrap}blockquote{border-left:4px solid #e0a000;margin:0;padding:4px 12px}"
+             "@media(max-width:700px){body{margin:1em;overflow-wrap:anywhere}table{display:block;overflow-x:auto}td,th{overflow-wrap:normal;min-width:4em}}")   # phones: the wide tables scroll, the page does not
+    return (f"<!doctype html><meta charset=utf-8><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Solana evidence</title><style>{style}</style>\n"
             + "\n".join(body).replace("</ul>\n<ul>", "\n") + "\n")
 
 
