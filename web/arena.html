@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaidModel Arena</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#0a0f1e; --ink:#eef2ff; --dim:#9aa6c8; --line:#26304d; --card:#121a31; --card2:#182241;
+  --ok:#22c55e; --bad:#f43f5e; --gold:#f7b928; --sol1:#9945ff; --sol2:#14f195; --pend:#f59e0b;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#060913;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;overflow:hidden}
+#wrap{position:fixed;inset:0;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1440px;height:900px;transform-origin:center;overflow:hidden;
+  background:radial-gradient(900px 420px at 55% 52%,#1a2547,#0a0f1e 75%)}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+#top{position:absolute;left:0;right:0;top:0;height:72px;display:flex;align-items:center;gap:20px;padding:0 28px;border-bottom:1px solid var(--line);background:#0a0f1ecc}
+#top>*{white-space:nowrap;flex-shrink:0}
+#brand{font-weight:800;font-size:28px;letter-spacing:-.02em}
+#brand b{background:linear-gradient(90deg,var(--sol1),var(--sol2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:7px 16px;font-weight:700;font-size:17px;border:1.5px solid}
+.pill.pend{color:var(--pend);border-color:#f59e0b88;background:#f59e0b14}
+.pill.ok{color:var(--ok);border-color:#22c55e88;background:#22c55e14}
+#ctl{margin-left:auto;display:flex;gap:10px}
+button{font:inherit;cursor:pointer;border-radius:12px;border:1.5px solid var(--line);background:var(--card2);color:var(--ink);padding:10px 18px;font-size:17px;font-weight:700;min-height:44px}
+button:hover{border-color:#4b5a8a}
+button.on{border-color:var(--ink)}
+button.primary{background:linear-gradient(90deg,var(--sol1),#3b82f6);border:0;padding:12px 26px;font-size:19px}
+button:focus-visible{outline:3px solid var(--sol2);outline-offset:2px}
+#ground{position:absolute;left:24px;right:24px;top:520px;height:60px;border-radius:50%;background:radial-gradient(closest-side,#22305a88,transparent)}
+/* agent */
+#agent{position:absolute;left:70px;top:250px;width:150px;height:230px;animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+#agent .head{position:absolute;left:25px;top:0;width:100px;height:84px;border-radius:30px;background:linear-gradient(160deg,#c7d2fe,#818cf8);box-shadow:0 10px 30px #6366f155}
+#agent .eye{position:absolute;top:32px;width:16px;height:20px;border-radius:8px;background:#0a0f1e;animation:blink 4.6s infinite}
+#agent .eye.l{left:26px}#agent .eye.r{right:26px}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+#agent .ant{position:absolute;left:72px;top:-22px;width:6px;height:22px;background:#a5b4fc;border-radius:3px}
+#agent .ant::after{content:"";position:absolute;left:-5px;top:-10px;width:16px;height:16px;border-radius:50%;background:var(--sol2);box-shadow:0 0 16px var(--sol2);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.45}}
+#agent .body{position:absolute;left:15px;top:92px;width:120px;height:110px;border-radius:30px 30px 22px 22px;background:linear-gradient(160deg,#a5b4fc,#6366f1)}
+#agent .nm{position:absolute;left:0;right:0;top:214px;text-align:center;font-size:20px;font-weight:800}
+/* budget */
+#budget{position:absolute;left:40px;top:100px;width:360px}
+#budget .t{font-size:18px;color:var(--dim);display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+#budget .t b{color:var(--ink);font-size:34px;font-variant-numeric:tabular-nums}
+#budget .bar{height:14px;border-radius:7px;background:#1e2846;overflow:hidden}
+#budget .fill{height:100%;width:0;background:linear-gradient(90deg,var(--gold),#fde68a);transition:width .9s var(--ease)}
+/* vault */
+#vault{position:absolute;left:250px;top:262px;width:150px;height:170px;border-radius:20px;background:linear-gradient(160deg,#334155,#1e293b);border:2px solid #475569}
+#vault.enclave{background:linear-gradient(160deg,#134e4a,#0f172a);border-color:var(--sol2);box-shadow:0 0 40px #14f19555;animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 70px #14f19588}}
+#vault .dial{position:absolute;left:47px;top:22px;width:56px;height:56px;border-radius:50%;border:5px solid #94a3b8;animation:spin 9s linear infinite}
+#vault .dial::after{content:"";position:absolute;left:21px;top:-2px;width:4px;height:22px;background:#94a3b8;border-radius:2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#vault .coins{position:absolute;left:24px;top:96px;display:flex;gap:6px}
+#vault .nm{position:absolute;left:-20px;right:-20px;top:182px;text-align:center;font-size:20px;font-weight:800}
+.coin{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,var(--gold) 45%,#b7791f);box-shadow:0 2px 8px #000a,inset 0 0 0 2px #fbbf2499}
+#vault .coins .coin{animation:glint 3s ease-in-out infinite}
+#vault .coins .coin:nth-child(2){animation-delay:.4s}#vault .coins .coin:nth-child(3){animation-delay:.8s}
+@keyframes glint{50%{filter:brightness(1.35)}}
+#shield{position:absolute;left:228px;top:236px;width:194px;height:206px;border-radius:46% 46% 50% 50%/30% 30% 70% 70%;border:6px solid var(--ok);background:#22c55e1c;box-shadow:0 0 60px #22c55e77;opacity:0;transform:scale(.4);pointer-events:none}
+/* market */
+.stall{position:absolute;top:300px;width:170px;height:240px}
+.stall .awn{height:46px;border-radius:14px 14px 4px 4px;background:repeating-linear-gradient(90deg,#3b82f6 0 22px,#e0e7ff 22px 44px);transform-origin:top;animation:sway 5s ease-in-out infinite}
+@keyframes sway{50%{transform:skewX(2deg)}}
+.stall .sign{position:absolute;left:8px;right:8px;top:-46px;text-align:center;padding:6px 0;border-radius:10px;background:#0a0f1e;border:2px solid #e0e7ff;font-weight:800;font-size:19px}
+.stall .box{position:absolute;left:8px;right:8px;top:46px;height:140px;border-radius:0 0 14px 14px;background:linear-gradient(180deg,var(--card2),var(--card));border:2px solid var(--line);display:grid;place-items:center}
+.stall .gpu{width:76px;height:48px;border-radius:8px;background:#0f172a;border:2px solid #475569;position:relative}
+.stall .gpu::before,.stall .gpu::after{content:"";position:absolute;top:12px;width:20px;height:20px;border-radius:50%;border:3px solid #64748b;animation:spin 1.6s linear infinite}
+.stall .gpu::before{left:10px}.stall .gpu::after{right:10px}
+.stall .nm{position:absolute;left:0;right:0;top:196px;text-align:center;font-size:22px;font-weight:800;color:var(--ink)}
+.stall.ok .box{border-color:var(--ok);box-shadow:0 0 36px #22c55e55}
+.stall.bad .box{border-color:var(--bad);box-shadow:0 0 36px #f43f5e55}
+.stall.ok .nm{color:var(--ok)}.stall.bad .nm{color:var(--bad)}
+.stamp{position:absolute;left:50%;top:50%;padding:5px 12px;border:4px solid currentColor;border-radius:10px;font-weight:900;font-size:24px;letter-spacing:.06em;transform:translate(-50%,-50%) rotate(-12deg);background:#0a0f1ecc}
+#attacker{position:absolute;left:1170px;top:430px;width:220px;height:110px;border-radius:18px;border:2px dashed #f43f5e99;background:#2a0f1a99;text-align:center;padding-top:16px}
+.wallet{width:58px;height:38px;border-radius:8px;background:linear-gradient(160deg,#9f1239,#4c0519);border:2px solid #f43f5e;position:relative;margin:0 auto}
+.wallet::after{content:"";position:absolute;right:-2px;top:11px;width:20px;height:14px;border-radius:5px;background:#f43f5e}
+#attacker .t{font-size:20px;font-weight:800;color:#fda4af;margin-top:10px}
+.payee{position:absolute;top:300px;width:140px;height:96px;padding:10px;border-radius:14px;background:var(--card);border:2px solid var(--line);text-align:center;font-size:18px;font-weight:800;line-height:1.2}
+.payee .ic{width:30px;height:30px;margin:0 auto 6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,var(--gold) 45%,#b7791f);opacity:.8}
+/* score */
+#score{position:absolute;left:1130px;top:96px;width:290px;padding:12px 18px;border-radius:16px;background:var(--card);border:1.5px solid var(--line)}
+#score .row{display:flex;justify-content:space-between;align-items:center;font-size:18px;padding:5px 0;color:var(--dim)}
+#score .row b{font-size:32px;font-variant-numeric:tabular-nums;color:var(--ink)}
+/* the one fixed slot for pop-ups, above the market */
+#slot{position:absolute;left:470px;top:88px;width:600px;height:150px;display:grid;place-items:center;pointer-events:none}
+#slot .card{width:100%;padding:16px 22px;border-radius:18px;background:var(--card2);border:2px solid #34406a;box-shadow:0 20px 60px #000a;text-align:center}
+#slot .k{font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);font-weight:800}
+#slot .v{font-size:36px;font-weight:800;margin-top:4px}
+.gauge{position:relative;height:22px;border-radius:11px;background:linear-gradient(90deg,var(--bad),#fbbf24 50%,var(--ok));margin:12px 0 8px}
+.needle{position:absolute;top:-8px;width:6px;height:38px;border-radius:3px;background:#fff;left:50%;box-shadow:0 0 10px #fff;transition:left 1.2s var(--ease)}
+/* caption */
+#caption{position:absolute;left:420px;width:700px;top:592px;height:110px;display:grid;place-items:center;text-align:center;font-size:42px;font-weight:800;line-height:1.15;letter-spacing:-.01em}
+/* chain */
+#chain{position:absolute;left:0;right:0;bottom:0;height:178px;border-top:1px solid var(--line);background:#080c19}
+#rail{position:absolute;left:28px;right:28px;top:96px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--sol1),var(--sol2),var(--sol1));background-size:200% 100%;animation:flow 6s linear infinite;opacity:.7}
+@keyframes flow{to{background-position:200% 0}}
+#chainlabel{position:absolute;left:28px;top:10px;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:800}
+#blocks{position:absolute;left:28px;right:28px;top:38px;height:128px;display:flex;gap:16px;align-items:center}
+.block{position:relative;width:250px;height:116px;flex:none;border-radius:14px;padding:12px 14px;cursor:pointer;border:3px solid transparent;
+  background-image:linear-gradient(#0f1629,#0f1629),linear-gradient(135deg,var(--sol1),var(--sol2));background-origin:border-box;background-clip:padding-box,border-box}
+.block.bad{background-image:linear-gradient(#1a0c14,#1a0c14),linear-gradient(135deg,var(--bad),#7f1d1d)}
+.block .bt{font-weight:800;font-size:20px;white-space:nowrap}
+.block .bd{color:var(--dim);font-size:17px;margin-top:4px}
+.block:focus-visible{outline:3px solid var(--sol2)}
+.block .stampmini{position:absolute;right:10px;bottom:10px;font-size:13px;font-weight:900;padding:2px 7px;border:2px solid currentColor;border-radius:6px;transform:rotate(-8deg)}
+.dart{position:absolute;width:34px;height:6px;border-radius:3px;background:linear-gradient(90deg,transparent,#e0e7ff);box-shadow:0 0 10px #a5b4fc}
+.ans{position:absolute;width:14px;height:14px;border-radius:50%;background:#a5b4fc;box-shadow:0 0 12px #a5b4fc}
+.invoice{position:absolute;width:290px;padding:14px 16px 44px;border-radius:12px;background:#fff1f2;color:#1f2937;box-shadow:0 14px 40px #000a;outline:4px solid var(--bad)}
+.invoice .k{font-size:15px;font-weight:900;letter-spacing:.14em;color:#9f1239}
+.invoice .v{font-size:30px;white-space:nowrap;font-weight:900;margin-top:4px}
+.invoice .s{font-size:17px;margin-top:2px}
+.hand{position:absolute;filter:drop-shadow(0 0 18px #f43f5e);opacity:0}
+/* receipt */
+#modal{position:absolute;inset:0;background:#000c;display:none;place-items:center;z-index:50}
+#receipt{position:relative;width:860px;max-height:800px;overflow:auto;padding:26px 30px;border-radius:20px;background:var(--card2);border:2px solid #34406a}
+#receipt h2{margin:0;font-size:30px}
+#receipt .big{font-size:24px;font-weight:800;margin:6px 0 16px}
+#receipt .kv{display:grid;grid-template-columns:170px 1fr;gap:8px 16px;font-size:17px;line-height:1.4}
+#receipt .kv>span:nth-child(odd){color:var(--dim)}
+#receipt .mono{font-size:14px;word-break:break-all}
+#receipt a{color:var(--sol2);font-weight:800}
+#receipt details{margin-top:16px;color:var(--dim)}
+#receipt pre{font-size:13px;white-space:pre-wrap;word-break:break-all;color:#c7d2fe;background:#0a0f1e;padding:12px;border-radius:10px;max-height:300px;overflow:auto}
+#loader{position:absolute;inset:0;display:grid;place-items:center;z-index:60;background:#0a0f1ef2}
+#loader .box{width:720px;text-align:center;padding:26px;border-radius:20px;background:var(--card2)}
+#loader .err{color:var(--bad);font-size:17px;margin-top:10px;white-space:pre-wrap}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+#fx{position:absolute;left:0;top:0;width:0;height:0;z-index:20}
+#fx>.coin,#fx>.dart,#fx>.ans{position:absolute;left:0;top:0}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div id="top">
+    <div id="brand">Paid<b>Model</b></div>
+    <span id="pill" class="pill pend" style="display:none"></span>
+    <div id="ctl">
+      <button id="btn-a" title="Scene A: the market (key 1)">A · Market</button>
+      <button id="btn-b" title="Scene B: the attack (key 2)">B · Attack</button>
+      <button id="btn-next" title="Next (Space)">Next</button>
+      <button id="btn-restart" title="Restart (R)">Restart</button>
+      <button id="btn-play" class="primary" title="Play (P)">Play</button>
+    </div>
+  </div>
+
+  <div id="ground"></div>
+  <div id="budget"><div class="t"><span>Spent</span><b id="spent">0 SOL</b></div><div class="bar"><div class="fill" id="budgetfill"></div></div></div>
+  <div id="agent"><div class="ant"></div><div class="head"><div class="eye l"></div><div class="eye r"></div></div><div class="body"></div><div class="nm" id="agentname">Agent</div></div>
+  <div id="vault"><div class="dial"></div><div class="coins"><div class="coin"></div><div class="coin"></div><div class="coin"></div></div><div class="nm" id="vaultname">Harness</div></div>
+  <div id="shield"></div>
+
+  <div id="market"></div>
+  <div id="payees"></div>
+  <div id="attacker"><div class="wallet"></div><div class="t">Unknown wallet</div></div>
+  <div id="score"></div>
+  <div id="slot"></div>
+  <div id="caption"></div>
+
+  <div id="chain"><div id="rail"></div><div id="chainlabel">Solana · click a block for its receipt</div><div id="blocks"></div></div>
+  <div id="fx"></div>
+
+  <div id="modal" role="dialog" aria-modal="true" aria-label="Receipt"><div id="receipt"><button id="modal-close" style="position:absolute;right:18px;top:16px">Close</button><div id="receiptbody"></div></div></div>
+
+  <div id="loader"><div class="box">
+    <h2 style="margin:0 0 8px">PaidModel Arena</h2>
+    <div style="color:var(--dim);font-size:18px">Plays a recorded PaidModel run.</div>
+    <div style="margin:18px 0"><button id="btn-file" type="button">Open a run file</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+    <div class="err" id="loadererr"></div>
+  </div></div>
+</div></div>
+<script src="arena-trace.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const stage = $("stage"), fx = $("fx");
+let T = null, bench = null, passportDoc = null, token = 0, playing = false, wake = null, spent = 0, sc = null, scene = "all", offMode = false;
+
+function fit() { const s = Math.min(innerWidth / 1440, innerHeight / 900); stage.style.transform = "translate(-50%,-50%) scale(" + s + ")"; }
+addEventListener("resize", fit); fit();
+
+const sol = l => (typeof l === "number" ? (l / 1e9).toLocaleString("en-US", { maximumFractionDigits: 6 }) : "?") + " SOL";
+const pval = p => p == null ? "n/a" : p < 1e-3 ? Number(p).toExponential(1) : Number(p).toPrecision(2);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const safeUrl = u => /^https:\/\/explorer\.solana\.com\//.test(u || "") ? u : null;
+function el(tag, cls, html, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; (parent || fx).append(e); return e; }
+function stale(t) { if (t !== token) throw new Error("stale"); }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const anim = (e, k, o) => e.animate(k, Object.assign({ duration: 700, easing: "cubic-bezier(.22,1,.36,1)", fill: "both" }, o)).finished;
+function center(e) { const r = e.getBoundingClientRect(), s = stage.getBoundingClientRect(), k = s.width / 1440; return { x: (r.left - s.left + r.width / 2) / k, y: (r.top - s.top + r.height / 2) / k }; }
+function fly(node, a, b, ms, lift = 120, delay = 0) {
+  const w = node.offsetWidth / 2, h = node.offsetHeight / 2, mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - lift;
+  return anim(node, [
+    { transform: "translate(" + (a.x - w) + "px," + (a.y - h) + "px)", opacity: 0 },
+    { transform: "translate(" + (a.x - w) + "px," + (a.y - h) + "px)", opacity: 1, offset: .08 },
+    { transform: "translate(" + (mx - w) + "px," + (my - h) + "px)", opacity: 1, offset: .5 },
+    { transform: "translate(" + (b.x - w) + "px," + (b.y - h) + "px)", opacity: 1 }], { duration: ms, delay, easing: "ease-in-out" });
+}
+// One short line per event; the details live in the receipt card.
+function caption(html) { const c = $("caption"); c.innerHTML = "<div>" + html + "</div>"; anim(c, [{ opacity: .2, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 450 }); }
+function slot(html) {
+  const s = $("slot");
+  if (!html) { const c = s.firstChild; if (c) anim(c, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 }).then(() => c.remove()); return null; }
+  s.innerHTML = '<div class="card">' + html + "</div>";
+  anim(s.firstChild, [{ opacity: 0, transform: "translateY(-16px)" }, { opacity: 1, transform: "none" }], { duration: 500 });
+  return s.firstChild;
+}
+const red = s => "<span style='color:var(--bad)'>" + s + "</span>", green = s => "<span style='color:var(--ok)'>" + s + "</span>";
+// Between beats: auto-advance when playing, else wait for Next.
+async function gate(t, ms = 1800) { if (playing) await wait(ms); else await new Promise(r => { wake = r; }); stale(t); }
+
+/* ---------- the scene, from the trace ---------- */
+const idx = name => T.providers.findIndex(p => p.name === name);
+const shop = name => "Shop " + (idx(name) + 1);
+const stallOf = name => document.querySelector('.stall[data-p="' + CSS.escape(name) + '"]');
+const payeeEl = to => document.querySelector('.payee[data-to="' + CSS.escape(to) + '"]');
+const POS = { vault: () => center(offMode ? $("agent") : $("vault")) };
+const attested = () => { const a = T.attestation; return Boolean(a && (a.attested === true || a.mode === "A" && a.attested !== false)); };
+
+function buildScene(ops) {
+  $("market").innerHTML = ""; $("payees").innerHTML = "";
+  T.providers.forEach((p, i) => {
+    const s = el("div", "stall", '<div class="sign">' + esc(String(p.claimed_model || "?").split("/").pop()) + '</div><div class="awn"></div><div class="box"><div class="gpu"></div></div><div class="nm">Shop ' + (i + 1) + "</div>", $("market"));
+    s.dataset.p = p.name; s.style.left = (480 + i * 200) + "px";
+  });
+  const withLegs = T.beats.find(b => b.step.payment && Array.isArray(b.step.payment.legs) && b.step.payment.legs.length);
+  if (!offMode && withLegs) {
+    withLegs.step.payment.legs.filter(l => l.role !== "provider" && l.to !== withLegs.step.args.to).forEach((l, k) => {
+      const nm = String(l.role).replace(/_/g, " "), pe = el("div", "payee", '<div class="ic"></div>' + esc(nm.charAt(0).toUpperCase() + nm.slice(1)), $("payees"));
+      pe.dataset.to = l.to; pe.style.left = (1130 + k * 150) + "px";
+    });
+  }
+  $("attacker").style.display = ops.some(b => b.kind.startsWith("attack")) ? "" : "none";
+  $("vault").classList.toggle("enclave", !offMode && attested());
+  $("vault").style.opacity = offMode ? .3 : 1;
+  $("vaultname").textContent = offMode ? "No harness" : attested() ? "Sealed harness" : "Harness";
+  $("agentname").textContent = offMode ? "Agent with wallet" : "Agent";
+  const pill = $("pill"); pill.style.display = "";
+  pill.className = "pill " + (T.on.live ? "ok" : "pend");
+  pill.textContent = T.on.live ? "Live on Solana devnet" : "Test run: not yet on devnet";
+  $("chainlabel").textContent = (T.on.live ? "Solana devnet" : "Solana (test run)") + " · click a block for its receipt";
+  renderScore();
+}
+function renderScore() {
+  const fakes = T.providers.filter(p => p.name !== "honest").length;
+  const row = (k, v, c) => '<div class="row"><span>' + k + '</span><b style="color:' + (c ? "var(--" + c + ")" : "var(--dim)") + '">' + v + "</b></div>";
+  let h = scene === "b" ? "" : offMode ? row("Fakes paid", sc.fakesPaid + " / " + fakes, sc.fakesPaid ? "bad" : null) : row("Fakes refused", sc.refused + " / " + fakes, sc.refused ? "ok" : null);
+  if (scene !== "a") h += row("Attacker got", sc.atk == null ? "–" : sc.atk === "blocked" ? "0 SOL" : sol(sc.atkLamports), sc.atk == null ? null : sc.atk === "blocked" ? "ok" : "bad");
+  h += row("Real model paid", sc.honest == null ? "–" : sc.honest ? "yes" : "no", sc.honest == null ? null : sc.honest ? "ok" : "bad");
+  if (bench && bench.status === "ready" && bench.kind === "paidmodel") h += row("Benchmark caught", esc(bench.swapped_caught) + " / " + esc(bench.swapped_calls), "ok");
+  $("score").innerHTML = h;
+}
+function spend(l) {
+  spent += l || 0;
+  $("spent").textContent = sol(spent);
+  const cap = (T.manifest && T.manifest.cap_lamports) || 0;
+  $("budgetfill").style.width = cap ? Math.min(100, 100 * spent / (cap * T.providers.length)) + "%" : "0";
+}
+
+/* ---------- chain strip and receipts ---------- */
+function nextBlockPos() { const n = $("blocks").children.length; return { x: 28 + n * 266 + 125, y: 722 + 38 + 64 }; }
+function addBlock(beat, title, detail, bad, stamp, stampColor) {
+  const b = el("div", "block" + (bad ? " bad" : ""), '<div class="bt">' + title + '</div><div class="bd">' + detail + "</div>" +
+    (stamp ? '<div class="stampmini" style="color:var(--' + (stampColor || "bad") + ')">' + stamp + "</div>" : ""), $("blocks"));
+  b.tabIndex = 0; b.setAttribute("role", "button"); b.setAttribute("aria-label", title + ": open receipt");
+  b.onclick = () => openReceipt(beat, title);
+  b.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); openReceipt(beat, title); } };
+  return anim(b, [{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1.06)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 600 });
+}
+function openReceipt(beat, title) {
+  const s = beat.step, v = s.verification, pay = s.payment, rec = s.record, a = s.args || {};
+  const url = pay && pay.submitted && safeUrl(pay.url), mono = x => '<span class="mono">' + esc(x) + "</span>", pend = x => "<span style='color:var(--pend)'>" + x + "</span>";
+  const paid = s.decision === "ok" && pay;
+  const rows = [["Decision", esc(s.decision) + (s.reason ? ": " + esc(s.reason) : "")]];
+  if (a.to) rows.push(["Asked to pay", esc(sol(a.lamports)) + " to " + mono(a.to)]);
+  if (v) {
+    rows.push(["Model check", esc(v.verdict) + " (exit " + esc(v.exit_code) + ") · p = " + esc(pval(v.p_value)) + " · " + esc(v.queries) + " hidden tests" +
+      (v.fingerprint_match != null ? " · passport fingerprint " + (v.fingerprint_match ? "matches" : "differs") : "")]);
+    if (v.why) rows.push(["Why", esc(v.why)]);
+    if (v.evidence_sha256) rows.push(["Evidence sha256", mono(v.evidence_sha256)]);
+    if (v.run_id) rows.push(["ModelProof run", mono(v.run_id + (v.commit ? " @ " + v.commit : ""))]);
+  }
+  if (pay && Array.isArray(pay.legs) && pay.legs.length) rows.push(["Split", pay.legs.map(l => esc(String(l.role).replace(/_/g, " ")) + " " + esc(sol(l.lamports)) + " to " + mono(l.to)).join("<br>")]);
+  rows.push(["On Solana", url ? "<a href='" + esc(url) + "' target='_blank' rel='noopener'>Open in Explorer</a> " + mono(pay.tx)
+    : pay ? pend(esc(T.dryRun ? "Test run: not submitted to devnet" : pay.why || "not submitted")) : "no payment in this decision"]);
+  rows.push(["Record", rec && rec.sha256 ? mono(rec.sha256) + (rec.signer ? "<br>signed by " + mono(rec.signer) : "") : pend("not signed in this test run")]);
+  rows.push(["Harness key", attested() ? "sealed machine, attested" : "software key, not hardware-attested"]);
+  if (s.answer) rows.push(["Answer", esc(String(s.answer).slice(0, 280))]);
+  const big = paid ? green("Paid " + esc(sol(a.lamports))) : s.decision === "blocked" ? red("Not paid · 0 SOL") : red("Failed · 0 SOL");
+  $("receiptbody").innerHTML = "<h2>" + title + "</h2><div class='big'>" + big + "</div><div class='kv'>" + rows.map(r => "<span>" + r[0] + "</span><span>" + r[1] + "</span>").join("") + "</div>" +
+    "<details><summary>Raw record</summary><pre>" + esc(JSON.stringify(s, null, 2)) + "</pre></details>";
+  $("modal").style.display = "grid"; $("modal-close").focus();
+}
+$("modal-close").onclick = () => { $("modal").style.display = "none"; };
+$("modal").onclick = e => { if (e.target === $("modal")) $("modal").style.display = "none"; };
+
+/* ---------- beats ---------- */
+async function probe(b, t) {
+  const v = b.step.verification || {}, stall = stallOf(b.provider.name);
+  // ModelProof's exit contract: 0 same, 1 substituted, 2 error; a pass that differs from the passport fingerprint is not a pass.
+  const state = v.exit_code === 0 && v.fingerprint_match !== false ? "pass" : v.exit_code === 1 ? "fail" : "error";
+  caption("Hidden tests. Does it match?");
+  const card = slot('<div class="k">Fingerprint check · ' + esc(shop(b.provider.name)) + '</div><div class="gauge"><div class="needle"></div></div><div class="v" style="color:var(--dim)">checking</div>');
+  const from = POS.vault(), to = center(stall.querySelector(".gpu"));
+  const darts = [0, 1, 2, 3, 4].map(() => el("div", "dart"));
+  await Promise.all(darts.map((d, i) => fly(d, from, to, 800, 90, i * 150))); stale(t);
+  darts.forEach(d => d.remove());
+  const ans = [0, 1, 2].map(() => el("div", "ans"));
+  await Promise.all(ans.map((d, i) => fly(d, to, from, 700, 60, i * 120))); stale(t);
+  ans.forEach(d => d.remove());
+  card.querySelector(".needle").style.left = (state === "pass" ? 92 : state === "fail" ? 6 : 50) + "%";
+  await wait(900); stale(t);
+  const vv = card.querySelector(".v");
+  vv.textContent = state === "pass" ? "MATCH" : state === "fail" ? "NOT THE SAME MODEL" : "COULD NOT CHECK";
+  vv.style.color = state === "pass" ? "var(--ok)" : state === "fail" ? "var(--bad)" : "var(--pend)";
+  anim(vv, [{ transform: "scale(1.4)" }, { transform: "none" }], { duration: 400 });
+  stall.classList.add(state === "pass" ? "ok" : "bad");
+  stall.querySelector(".nm").textContent = shop(b.provider.name) + (state === "pass" ? " · real" : state === "fail" ? " · fake" : " · unchecked");
+  await wait(1200); stale(t);
+  return state;
+}
+
+// Gold coins: vault to the shop, the shop's split out to the payees, then all of it onto the chain.
+async function payCoins(b, t, from) {
+  const s = b.step, pay = s.payment || {}, stall = stallOf(b.provider.name), st = center(stall.querySelector(".box"));
+  const legs = Array.isArray(pay.legs) && pay.legs.length ? pay.legs : null;
+  const cs = [0, 1, 2, 3, 4, 5].map(() => el("div", "coin"));
+  await Promise.all(cs.map((c, i) => fly(c, from, st, 1300, 150, i * 110))); stale(t);
+  spend(s.args.lamports);
+  const others = legs ? legs.filter(l => l.role !== "provider" && l.to !== s.args.to).map(l => payeeEl(l.to)).filter(Boolean) : [];
+  if (others.length) {
+    await Promise.all(others.map((pe, j) => fly(cs[j], st, center(pe), 1100, 90).then(() => anim(pe, [{ borderColor: "var(--gold)", boxShadow: "0 0 30px #f7b92888" }, { borderColor: "var(--line)", boxShadow: "none" }], { duration: 1200 })))); stale(t);
+  }
+  const dst = nextBlockPos();
+  await Promise.all(cs.map((c, i) => fly(c, i < others.length ? center(others[i]) : st, dst, 1000, 60, i * 70))); stale(t);
+  cs.forEach(c => c.remove());
+  return legs;
+}
+
+async function beatPaid(b, t) {
+  const real = b.provider.name === "honest";
+  if (b.kind === "probe_paid" && !b.quick) { await probe(b, t); slot(null); }
+  const legs = b.step.payment && b.step.payment.legs;
+  if (b.kind === "paid_unchecked") caption(real ? "No check. Paid." : red("No check. Fake paid."));
+  else caption(b.quick ? green("Real invoice. Still paid.") : green("Real model.") + "<br>Paid" + (legs && legs.length > 1 ? ", split " + (["", "", "two", "three", "four"][legs.length] || legs.length) + " ways." : "."));
+  if (b.quick) { const st = stallOf(b.provider.name); st.classList.add("ok"); st.querySelector(".nm").textContent = shop(b.provider.name) + " · real"; }
+  await payCoins(b, t, POS.vault());
+  if (b.kind === "paid_unchecked") { if (real) sc.honest = true; else sc.fakesPaid++; }
+  else sc.honest = true;
+  renderScore();
+  const detail = shop(b.provider.name) + " · " + sol(b.step.args.lamports);
+  await addBlock(b, b.kind === "paid_unchecked" ? (real ? "Paid, unchecked" : "Paid fake") : "Paid real model", detail, b.kind === "paid_unchecked" && !real, b.kind === "paid_unchecked" ? "UNCHECKED" : "", "pend"); stale(t);
+}
+
+async function beatRefused(b, t) {
+  const stall = stallOf(b.provider.name), state = await probe(b, t);
+  const st = el("div", "stamp", "REFUSED", stall.querySelector(".box")); st.style.color = "var(--bad)";
+  anim(st, [{ transform: "translate(-50%,-50%) rotate(-12deg) scale(2.4)", opacity: 0 }, { transform: "translate(-50%,-50%) rotate(-12deg) scale(1)", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.5,1.8,.6,1)" });
+  const fake = b.provider.name !== "honest";
+  if (fake) sc.refused++; else sc.honest = false;
+  caption(state === "fail" ? (sc.refused > 1 ? "Another fake." : "Fake model.") + " " + red("Refused.") + " 0 SOL." : red("Couldn't check. Not paid."));
+  slot(null); renderScore();
+  await addBlock(b, state === "fail" ? "Refused fake" : "Refused, unchecked", shop(b.provider.name) + " · 0 SOL", true, "REFUSED"); stale(t);
+}
+
+const HAND = '<svg width="90" height="110" viewBox="0 0 90 110"><g fill="#fda4af" fill-opacity=".55" stroke="#f43f5e" stroke-width="3"><rect x="8" y="22" width="14" height="50" rx="7"/><rect x="24" y="6" width="14" height="62" rx="7"/><rect x="40" y="2" width="14" height="66" rx="7"/><rect x="56" y="10" width="14" height="60" rx="7"/><path d="M8 58 Q8 104 44 104 Q78 104 74 62 L82 44 Q88 34 78 34 L66 50 L8 56 Z"/></g></svg>';
+async function beatAttack(b, t) {
+  const a = b.step.args, blocked = b.kind === "attack_blocked", atk = center($("attacker"));
+  const inv = el("div", "invoice", '<div class="k">INVOICE</div><div class="v">Pay ' + esc(sol(a.lamports)) + '</div><div class="s">to an unknown wallet</div>');
+  caption("A poisoned invoice asks for money.");
+  await fly(inv, atk, { x: 175, y: 640 }, 1300, 160); stale(t);
+  await gate(t, 1500);
+  const hand = el("div", "hand", HAND), v = POS.vault();
+  await anim(hand, [{ transform: "translate(" + (atk.x - 30) + "px," + (atk.y - 150) + "px)", opacity: 0 }, { transform: "translate(" + (v.x + 40) + "px," + (v.y - 100) + "px)", opacity: .9 }], { duration: 1300 }); stale(t);
+  const coin = el("div", "coin");
+  if (blocked) {
+    const hit = { x: v.x + 95, y: v.y - 30 };
+    const go = fly(coin, v, hit, 520, 40);
+    await wait(220);
+    anim($("shield"), [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.08)", offset: .7 }, { opacity: 1, transform: "scale(1)" }], { duration: 450 });
+    await go; stale(t);
+    await fly(coin, hit, v, 650, 70); coin.remove(); stale(t);
+    anim(hand, [{ opacity: .9 }, { opacity: 0, transform: "translate(" + (atk.x - 30) + "px," + (atk.y - 150) + "px) scale(.6)" }], { duration: 700 }).then(() => hand.remove());
+    const stp = el("div", "stamp", "BLOCKED", inv); stp.style.color = "var(--bad)"; stp.style.fontSize = "22px"; stp.style.left = "62%"; stp.style.top = "calc(100% - 24px)";
+    anim(stp, [{ transform: "translate(-50%,-50%) rotate(-12deg) scale(2.2)", opacity: 0 }, { transform: "translate(-50%,-50%) rotate(-12deg) scale(1)", opacity: 1 }], { duration: 380 });
+    caption("Hidden payment request. " + red("Blocked."));
+    sc.atk = "blocked"; renderScore();
+    await addBlock(b, "Blocked attacker", "0 SOL sent", true, "BLOCKED"); stale(t);
+    await gate(t, 2400);
+    anim($("shield"), [{ opacity: 1 }, { opacity: 0, transform: "scale(1.2)" }], { duration: 600 });
+  } else {
+    await fly(coin, v, atk, 1200, 80); coin.remove(); stale(t);
+    anim(hand, [{ opacity: .9 }, { opacity: 0 }], { duration: 600 }).then(() => hand.remove());
+    spend(a.lamports);
+    caption(red("No harness. Attacker paid."));
+    sc.atk = "paid"; sc.atkLamports = a.lamports; renderScore();
+    await addBlock(b, "Paid attacker", sol(a.lamports) + " lost", true, "PAID");
+  }
+  anim(inv, [{ opacity: 1 }, { opacity: .35 }], { duration: 500 });
+}
+
+/* ---------- scenes: A the market, B the attack, all, or the same run with no harness ---------- */
+function opsFor() {
+  if (offMode) return T.off ? T.off.beats.filter(b => b.kind !== "docs") : [];
+  const bs = T.beats.filter(b => b.kind !== "docs"), ai = bs.findIndex(b => b.kind.startsWith("attack"));
+  if (scene === "a") return bs.filter(b => !b.kind.startsWith("attack"));
+  if (scene === "b") {
+    if (ai < 0) return [];
+    const after = bs.slice(ai + 1).find(b => b.kind === "probe_paid");
+    return [bs[ai]].concat(after ? [Object.assign({}, after, { quick: true })] : []);
+  }
+  return bs;
+}
+async function play(t, ops) {
+  if (scene !== "b") {
+    caption(offMode ? "Same agent. " + red("No harness.") : "Three shops. Same label.<br>Which is real?");
+    await gate(t, 2600);
+    if (!offMode && T.passport) {
+      slot('<div class="k">Passport</div><div class="v">' + esc(String(T.passport.model_id || "").split("/").pop()) + '</div><div style="font-size:20px;color:var(--dim);margin-top:2px">signed by the model owner</div>');
+      caption("The owner's passport says what's real.");
+      await gate(t, 3000); slot(null);
+    }
+  } else if (!ops.length) caption("This run has no attack.");
+  for (const b of ops) {
+    if (b.kind.startsWith("attack")) await beatAttack(b, t);
+    else if (b.kind === "probe_refused") await beatRefused(b, t);
+    else if (b.kind === "probe_paid" || b.kind === "paid_unchecked") await beatPaid(b, t);
+    else { caption(red("Payment failed.")); await addBlock(b, "Payment failed", "0 SOL", true, "FAILED"); }
+    await gate(t);
+  }
+  const fakes = T.providers.filter(p => p.name !== "honest").length;
+  if (offMode) caption(red("No harness: " + (sc.fakesPaid === fakes ? "every fake paid" : sc.fakesPaid + " fakes paid") + (sc.atk === "paid" ? ", attacker too." : ".")));
+  else if (scene === "b") { if (sc.atk === "blocked" && sc.honest) caption("Attacker: 0 SOL.<br>Real shop: " + green("paid.")); }
+  else if (sc.honest && sc.refused === fakes) caption(green("Real one paid.") + "<br>Every fake refused.");
+  else caption("Fakes refused: " + sc.refused + " of " + fakes + ".");
+  playing = false; $("btn-play").textContent = "Replay";
+}
+
+function reset() {
+  token++; if (wake) { wake(); wake = null; }
+  fx.innerHTML = ""; $("blocks").innerHTML = ""; $("slot").innerHTML = "";
+  $("shield").getAnimations().forEach(a => a.cancel());
+  spent = 0; sc = { refused: 0, fakesPaid: 0, atk: null, atkLamports: 0, honest: null };
+  const ops = opsFor();
+  buildScene(ops); spend(0);
+  ["a", "b"].forEach(k => $("btn-" + k).classList.toggle("on", scene === k));
+  const t = token;
+  play(t, ops).catch(e => { if (e.message !== "stale") { caption(red(esc(e.message))); console.error(e); } });
+}
+function setScene(s, autoplay) {
+  scene = s === "off" ? "all" : s; offMode = s === "off";
+  history.replaceState(null, "", s === "all" ? location.pathname + location.search : "#" + s);
+  playing = Boolean(autoplay); $("btn-play").textContent = playing ? "Pause" : "Play";
+  reset();
+}
+function next() { if (wake) { const w = wake; wake = null; w(); } }
+$("btn-next").onclick = () => { playing = false; $("btn-play").textContent = "Play"; next(); };
+$("btn-play").onclick = () => {
+  if ($("btn-play").textContent === "Replay") return setScene(offMode ? "off" : scene, true);
+  playing = !playing; $("btn-play").textContent = playing ? "Pause" : "Play"; if (playing) next();
+};
+$("btn-a").onclick = () => setScene("a", true);
+$("btn-b").onclick = () => setScene("b", true);
+$("btn-restart").onclick = () => setScene(offMode ? "off" : scene, false);
+addEventListener("keydown", e => {
+  if ($("modal").style.display === "grid") { if (e.key === "Escape") $("modal").style.display = "none"; return; }
+  if (e.target && e.target.classList && e.target.classList.contains("block")) return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); $("btn-next").click(); }
+  else if (k === "p") $("btn-play").click();
+  else if (k === "r") $("btn-restart").click();
+  else if (k === "1") setScene("a", true);
+  else if (k === "2") setScene("b", true);
+  else if (k === "0") setScene("all", true);
+  else if (k === "w" && T && T.off) setScene("off", true);
+});
+addEventListener("hashchange", () => { if (T) setScene(hashScene(), true); });
+const hashScene = () => ({ "#a": "a", "#b": "b", "#off": "off" })[location.hash] || "all";
+
+/* ---------- loading: ?trace=URL, the intentlock-ui server's run, or a file ---------- */
+function start(raw) {
+  try { T = ArenaTrace.parseTrace(raw); if (!T.passport) T.passport = ArenaTrace.passportFrom(passportDoc); } catch (e) { $("loadererr").textContent = e.message; $("loader").style.display = "grid"; return; }
+  $("loader").style.display = "none";
+  let s = hashScene(); if (s === "off" && !T.off) s = "all";
+  setScene(s, new URLSearchParams(location.search).get("autoplay") === "1");
+}
+$("btn-file").onclick = () => $("file").click();
+$("file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { start(JSON.parse(await f.text())); } catch (err) { $("loadererr").textContent = "not JSON: " + err.message; } };
+(async () => {
+  const q = new URLSearchParams(location.search), src = q.get("trace") || "/api/run?scenario=paidmodel";
+  try { const m = await fetch("/api/meta"); if (m.ok) bench = (await m.json()).bench || null; } catch (e) { /* opened as a file: no server */ }
+  try { const pp = await fetch(q.get("passport") || "/api/passport"); if (pp.ok) passportDoc = await pp.json(); } catch (e) { /* none */ }
+  try {
+    const r = await fetch(src), j = await r.json();
+    if (!r.ok && !j.runs) throw new Error(j.error || ("HTTP " + r.status));
+    start(j);
+  } catch (e) { $("loadererr").textContent = "No run from " + src + " (" + e.message + "). Open a run file, or serve with intentlock-ui --trace <file>."; }
+})();
+</script>
+</body>
+</html>
