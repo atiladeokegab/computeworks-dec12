@@ -10,6 +10,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import platform
 import random
 import subprocess
@@ -41,8 +42,9 @@ def cmd_fingerprint(args) -> int:
     torch.set_num_threads(2)  # same thread count as serve.py, so float reductions match
     tok = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32).eval()
-    fp = [{"probe": p, **generate(model, tok, p)} for p in PROBES]
-    ref = {"model": args.model, "probe_set_sha256": probe_set_sha256(), "max_new_tokens": MAX_NEW_TOKENS,
+    probes = [l.strip() for l in open(args.probes) if l.strip()] if args.probes else PROBES
+    fp = [{"probe": p, **generate(model, tok, p)} for p in probes]
+    ref = {"model": args.model, "probe_set_sha256": probe_set_sha256(probes), "max_new_tokens": MAX_NEW_TOKENS,
            "fingerprint_sha256": fingerprint_sha256(fp), "created_at": datetime.now(timezone.utc).isoformat(), "probes": fp}
     Path(args.out).write_text(json.dumps(ref, indent=1))
     print(f"reference {args.out}: {len(fp)} probes, fingerprint {ref['fingerprint_sha256'][:16]}")
@@ -61,8 +63,8 @@ def cmd_verify(args) -> int:
     import httpx
 
     ref = json.loads(Path(args.reference).read_text())
-    if ref["probe_set_sha256"] != probe_set_sha256():
-        print("reference was made with a different probe set", file=sys.stderr)
+    if ref["probe_set_sha256"] != probe_set_sha256([p["probe"] for p in ref["probes"]]):  # public or private pool
+        print("reference probes do not match its probe_set_sha256", file=sys.stderr)
         return 2
     run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:6]
     rows, caught_at = [], None
@@ -102,7 +104,7 @@ def cmd_verify(args) -> int:
     Path(args.out).write_text(body)
     if args.json:
         print(json.dumps({"verdict": verdict["verdict"], "claimed_model": args.claimed, "endpoint": args.endpoint,
-                          "queries": n, "p_value": p_value, "evidence_sha256": hashlib.sha256(body.encode()).hexdigest(),
+                          "queries": n, "p_value": p_value, "probe_set_sha256": ref["probe_set_sha256"], "evidence_sha256": hashlib.sha256(body.encode()).hexdigest(),
                           "evidence_path": str(Path(args.out).resolve()), "run_id": run_id, "commit": verdict["commit"]}))
         return 1 if substituted else 2 if k else 0
     print(f"\nVERDICT: {verdict['verdict'].upper()}  ({n} queries, {k} mismatched, p={p_value:.2e}, "
@@ -178,9 +180,11 @@ def main() -> int:
     f = sub.add_parser("fingerprint")
     f.add_argument("--model", default=MODEL_ID)
     f.add_argument("--out", default="reference.json")
+    f.add_argument("--probes", help="private pool: one secret prompt per line (default: the public set)")
     v = sub.add_parser("verify")
     v.add_argument("--endpoint", required=True, help="OpenAI-style base URL, e.g. http://127.0.0.1:8090/cheat/v1")
-    v.add_argument("--reference", default="reference.json")
+    v.add_argument("--reference", default=os.environ.get("MODELPROOF_REFERENCE", "reference.json"),
+                   help="default $MODELPROOF_REFERENCE: a private pool kept only on the checker host")
     v.add_argument("--claimed", "--claimed-model", dest="claimed", default=MODEL_ID)
     v.add_argument("--max-probes", type=int, default=4, help="hidden probes drawn at random per check")
     v.add_argument("--all", action="store_true", help="run every drawn probe instead of stopping at the first mismatch")

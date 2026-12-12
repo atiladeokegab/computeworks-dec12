@@ -81,8 +81,9 @@ PROBES = [
 ]
 
 
-def probe_set_sha256() -> str:
-    return hashlib.sha256(json.dumps(PROBES, separators=(",", ":")).encode()).hexdigest()
+def probe_set_sha256(probes: list[str] | None = None) -> str:
+    """Hash of a probe list (default: the public set). A private pool publishes only this."""
+    return hashlib.sha256(json.dumps(PROBES if probes is None else probes, separators=(",", ":")).encode()).hexdigest()
 
 
 def fingerprint_sha256(fp: list[dict]) -> str:
