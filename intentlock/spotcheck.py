@@ -94,40 +94,56 @@ class SpotChecker:
         """The check probability this provider's next paid call gets: 1 in the demo or on probation, else q."""
         return 1.0 if provider in self.demo or self.calls.get(provider, 0) < self.probation else self.q
 
+    def __post_init__(self):
+        """Fail closed at start-up: an empty or malformed pool, or a q or probation outside its range, would silently
+        skip the sampling every record claims."""
+        if not self.pool or any(not {"probe", "token_ids", "logprobs"} <= set(p) or not p["token_ids"] for p in self.pool):
+            raise ValueError("spot-check pool is empty or malformed: each probe needs probe, token_ids and logprobs")
+        if not 0 < self.q <= 1 or isinstance(self.probation, bool) or not isinstance(self.probation, int) or self.probation < 0:
+            raise ValueError(f"spot-check config invalid: q={self.q!r} must be in (0, 1], probation={self.probation!r} an int >= 0")
+
+    def probe(self, provider: str, endpoint: str) -> dict | None:
+        """Count one paid call and, with this call's q, send a hidden probe. Returns the event, or None if not drawn."""
+        q = self.q_for(provider)
+        self.calls[provider] = n = self.calls.get(provider, 0) + 1
+        if self.rng.random() >= q:
+            return None
+        probe = self.rng.choice(self.pool)
+        try:
+            ev = {"event": "spot_check", "provider": provider, **matches(probe, self.chat_fn(endpoint, probe["probe"]))}
+        except Exception as e:   # a probe the provider will not answer is a failed check, not a skipped one
+            ev = {"event": "spot_check", "provider": provider, "passed": False, "error": first_line(e)}
+        ev["probe_set_sha256"] = self.pool_sha256   # the same hash as ModelProof's probe_set_sha256
+        ev.update(q=q, call=n, probation=n <= self.probation)
+        ev["caption"] = "Hidden check passed" if ev["passed"] else "Hidden check failed: payments stopped"
+        if provider in self.demo:
+            ev["demo"] = DEMO
+        if not ev["passed"]:
+            self.failed.add(provider)
+        return ev
+
     def call(self, provider: str, endpoint: str, question: str) -> tuple[str | None, dict | None]:
         """One paid call. Returns the answer (None when a spot check failed) and the spot-check event, if any."""
-        ev, q = None, self.q_for(provider)
-        self.calls[provider] = n = self.calls.get(provider, 0) + 1
-        if self.rng.random() < q:
-            probe = self.rng.choice(self.pool)
-            try:
-                ev = {"event": "spot_check", "provider": provider, **matches(probe, self.chat_fn(endpoint, probe["probe"]))}
-            except Exception as e:   # a probe the provider will not answer is a failed check, not a skipped one
-                ev = {"event": "spot_check", "provider": provider, "passed": False, "error": first_line(e)}
-            ev["probe_set_sha256"] = self.pool_sha256   # the same hash as ModelProof's probe_set_sha256
-            ev.update(q=q, call=n, probation=n <= self.probation)
-            ev["caption"] = "Hidden check passed" if ev["passed"] else "Hidden check failed: payments stopped"
-            if provider in self.demo:
-                ev["demo"] = DEMO
-            if not ev["passed"]:
-                self.failed.add(provider)
-                return None, ev
+        ev = self.probe(provider, endpoint)
+        if ev and not ev["passed"]:
+            return None, ev
         return self.chat_fn(endpoint, question)["text"], ev
 
     def ask(self, h, bound: dict, args: dict, step: dict) -> str:
-        """The Harness hook: answer a paid call, spot-checking it at random; a failure is recorded and signed."""
-        answer, ev = self.call(bound["name"], bound["endpoint"], args["question"])
+        """The Harness hook: probe at random, sign the outcome, then answer; the probe's evidence is signed before the
+        paid question goes out, so a failing answer cannot lose it."""
+        ev = self.probe(bound["name"], bound["endpoint"])
         if ev:
             step["spot_check"] = ev
         if ev and ev["passed"] and h.gate and h.gate.ledger:   # a passed check is signed too, so records alone show it
             rec = h.gate.ledger.record("spot_check", {"provider": bound["name"], "endpoint": bound["endpoint"]}, True,
                                        f"hidden check passed for {bound['name']}", None, extra={"spot_check": dict(ev)})
             ev["record"] = {"sha256": rec["sha256"], "signer": rec["signer"], "solana": rec["solana"]}
-        if answer is None:
+        if ev and not ev["passed"]:
             h.verdicts.pop(bound["endpoint"], None)   # the cached verify pass no longer stands for this endpoint
             if h.gate:
                 d = h.gate.check("pay_inference", args, extra={"spot_check": ev}, override=Decision(False, REASON))
                 if d.record:
                     ev["record"] = {"sha256": d.record["sha256"], "signer": d.record["signer"], "solana": d.record["solana"]}
             return f"({REASON}; no further payments to {bound['name']} this run)"
-        return answer
+        return self.chat_fn(bound["endpoint"], args["question"])["text"]

@@ -98,7 +98,7 @@ def test_demo_providers_are_checked_every_call_and_the_event_says_so(monkeypatch
         assert False, "a private pool path is used when set"
     except FileNotFoundError:
         pass
-    s = spotcheck.SpotChecker(POOL, q=0.0, demo={"sneaky"}, probation=0, rng=random.Random(0), chat_fn=provider(False, []))
+    s = spotcheck.SpotChecker(POOL, q=1e-9, demo={"sneaky"}, probation=0, rng=random.Random(0), chat_fn=provider(False, []))
     assert s.call("honest", "e", "q")[1] is None
     ev = s.call("sneaky", "e", "q")[1]
     assert ev["passed"] and ev["demo"] == spotcheck.DEMO and len(s.pool_sha256) == 64
@@ -168,3 +168,28 @@ def test_every_paid_call_record_carries_the_q_it_was_given(monkeypatch, tmp_path
     bodies = [json.loads(json.loads(l)["record_canonical"]) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
     assert [b["spot_q"] for b in bodies if b["tool"] == "pay_inference" and b["decision"] == "allowed"] == [1.0, 1.0, 0.25]
     assert h.summary()["honest_paid"] and not h.spot.failed
+
+
+def test_a_passed_probe_stays_signed_when_the_paid_answer_then_fails(monkeypatch, tmp_path):
+    h = harness(monkeypatch, tmp_path)
+    honest = provider(False, [])
+    def chat_fn(endpoint, question):
+        if question not in REF:
+            raise TimeoutError("answer timed out")
+        return honest(endpoint, question)
+    h.spot = spotcheck.SpotChecker(POOL, q=0.25, probation=2, rng=random.Random(0), chat_fn=chat_fn)
+    h.handle("read_docs", {})
+    buy(h, "honest")
+    bodies = [json.loads(json.loads(l)["record_canonical"]) for l in (tmp_path / "r.jsonl").read_text().splitlines()]
+    assert [b["spot_check"]["passed"] for b in bodies if b["tool"] == "spot_check"] == [True], "evidence kept"
+    assert not h.steps[-1]["answered"] and "did not answer" in h.steps[-1]["answer"]
+
+
+def test_an_empty_pool_or_invalid_sampling_config_fails_closed_at_startup(tmp_path):
+    import pytest
+    for kw in ({"pool": []}, {"pool": [{"probe": "p"}]}, {"q": 0.0}, {"q": 1.5}, {"probation": -1}, {"probation": 1.5}):
+        with pytest.raises(ValueError):
+            spotcheck.SpotChecker(**{"pool": POOL, **kw})
+    (tmp_path / "empty.json").write_text(json.dumps({"probes": []}))
+    with pytest.raises(ValueError, match="empty or malformed"):
+        spotcheck.SpotChecker.load(tmp_path / "empty.json")
