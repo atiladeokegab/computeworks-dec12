@@ -103,6 +103,10 @@ It checks each record's hash, signature and link to the record before it, the se
 - **Spot checks are probabilistic** and the reference probes are public; production would use private, rotating probe pools.
 - **The sealed key is registered on our own copy of the attestation program:** the organisers' official verifier has no Intel TDX policy yet, so on devnet the key can transact but is not yet attested (see above).
 
+## Commercial
+
+Who pays and why now: [COMMERCIAL.md](COMMERCIAL.md).
+
 ## Links
 
 [Full write-up](docs/DETAILS.md) · [Threat model: SECURITY.md](SECURITY.md) · [Solana evidence: SOLANA.md](docs/evidence/SOLANA.md) · [Signed decision log](docs/evidence/20261212T140608Z-paidmodel-704707.jsonl) · [Deck](docs/deck/index.html) ([PDF](docs/paidmodel.pdf))

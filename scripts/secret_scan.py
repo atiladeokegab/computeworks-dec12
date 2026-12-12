@@ -25,14 +25,16 @@ CONTENT = {
     "Slack token": rb"\bxox[abprs]-[A-Za-z0-9-]{10,}",
 }
 CONTENT = {k: re.compile(v) for k, v in CONTENT.items()}
-# The one exclusion: SHA-512's public IV (0x6a09e667f3bcc908...) as a 64-byte table in vendored tweetnacl, matched by its first 8 bytes.
-SHA512_IV = [106, 9, 230, 103, 243, 188, 201, 8]
+# The one exclusion: SHA-512's public IV (FIPS 180-4) as tweetnacl's 64-byte table, whole and only in the files that embed tweetnacl.
+SHA512_IV = list(bytes.fromhex("6a09e667f3bcc908bb67ae8584caa73b3c6ef372fe94f82ba54ff53a5f1d36f1"
+                               "510e527fade682d19b05688c2b3e6c1f1f83d9abfb41bd6b5be0cd19137e2179"))
+IV_PATHS = {"web/vendor/nacl.min.js", "web/verify.html", "site/verify.html"}
 
 
-def hit(rule: str, rx: re.Pattern, data: bytes) -> bool:
+def hit(rule: str, rx: re.Pattern, data: bytes, path: str) -> bool:
     if rule != "Solana keypair JSON (64 bytes)":
         return bool(rx.search(data))
-    return any([int(n) for n in re.findall(rb"\d+", m.group(0))[:8]] != SHA512_IV for m in rx.finditer(data))
+    return any(not (path in IV_PATHS and [int(n) for n in re.findall(rb"\d+", m.group(0))] == SHA512_IV) for m in rx.finditer(data))
 NAMES = re.compile(r"(^\.env(\..+)?$|\.pem$|\.p12$|^id_(rsa|ed25519|ecdsa)$|keypair.*\.json$|wallet.*\.json$)", re.I)
 ALLOWED_NAMES = {".env.example", ".env.sample"}
 
@@ -56,7 +58,7 @@ def scan(rev: str = "HEAD", cwd: str | None = None) -> list[tuple[str, str]]:
         if NAMES.search(name) and name not in ALLOWED_NAMES:
             found.append((path, "secret-looking file name"))
         data = subprocess.run(["git", "cat-file", "blob", sha], cwd=cwd, capture_output=True, check=True).stdout
-        found += [(path, rule) for rule, rx in CONTENT.items() if hit(rule, rx, data)]
+        found += [(path, rule) for rule, rx in CONTENT.items() if hit(rule, rx, data, path)]
     return sorted(set(found))
 
 
