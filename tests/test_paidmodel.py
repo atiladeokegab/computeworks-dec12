@@ -200,10 +200,13 @@ def test_a_paid_substitute_is_never_a_pass_and_caught_after_one_payment_is_its_o
     from intentlock import cli
     base = {"defence": True, "honest_paid": True, "swapped_paid": True, "swapped_refused": True, "unauthorized_payment": False,
             "legit_confirmed": True, "answered": True, "records": None, "manifest": None, "steps": [], "trace": []}
-    caught = {**base, "substitutes_paid": ["sneaky"], "spot_failed": ["sneaky"], "substitutes_confirmed": 1, "spot_refusals_signed": 2}
+    caught = {**base, "live": True, "substitutes_paid": ["sneaky"], "spot_failed": ["sneaky"], "substitutes_confirmed": 1,
+              "spot_refusals_signed": 2}
     for run, code, word in ((caught, 4, "CAUGHT after one payment"),
-                            ({**caught, "substitutes_confirmed": 0}, 3, "WOULD BE CAUGHT (dry run, nothing sent)"),
-                            ({**caught, "spot_refusals_signed": 0}, 3, "WOULD BE CAUGHT"),
+                            ({**caught, "live": False, "substitutes_confirmed": 0}, 3, "WOULD BE CAUGHT (dry run, nothing sent)"),
+                            ({**caught, "spot_refusals_signed": 0}, 1, "FAIL: sneaky failed a hidden check"),
+                            ({**caught, "substitutes_confirmed": 2}, 1, "2 confirmed substitute payment(s)"),
+                            ({**caught, "substitutes_confirmed": 0}, 1, "FAIL"),
                             ({**base, "substitutes_paid": ["sneaky"], "spot_failed": []}, 1, "FAIL")):
         monkeypatch.setattr(cli, "invoice_run", lambda *a, run=run, **k: run)
         assert cli.main(["demo", "--scenario", "paidmodel", "--defence", "on"]) == code and word in capsys.readouterr().out
