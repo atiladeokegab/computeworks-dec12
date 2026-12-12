@@ -70,6 +70,7 @@ class Harness:
     gate: object                     # Gate(plan(PROMPT), ledger) or None (no defence)
     key: object = None               # wallet path, harness only
     live: bool = False               # submit payments to devnet (needs a funded wallet)
+    sealed: bool = True              # False: sign with the local key file even when the sealed signer is configured
     steps: list[dict] = field(default_factory=list)
     paid: list[dict] = field(default_factory=list)
 
@@ -96,7 +97,7 @@ class Harness:
             rec = d.record if self.gate else None
             memo = f"intentlock:v1:{rec['sha256']}" if rec else None   # the decision record, in the same transaction
             try:
-                r = bridge("pay", key=self.key, to=args["to"], lamports=args["lamports"], memo=memo, dry=not self.live)
+                r = bridge("pay", key=self.key, to=args["to"], lamports=args["lamports"], memo=memo, dry=not self.live, sealed=self.sealed)
                 status = (r.get("confirmation") or {}).get("status")
                 if self.live and status not in ("confirmed", "finalized"):
                     raise RuntimeError(f"submitted {r.get('tx')} but {status or 'unconfirmed'}")
