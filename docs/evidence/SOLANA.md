@@ -2,8 +2,6 @@
 
 **Chain: own Solana validator (solana-test-validator 4.4.2), not devnet: devnet faucets were closed on event day; devnet run added if SOL arrives.**
 
-> **Note:** the model passport's registration transaction listed below was sent before the validator was restarted to keep its history, and has since been pruned, so it no longer looks up; every record below carries the passport itself, and the verify command checks those records and their transactions, not that registration.
-
 Every decision the harness made is signed by `4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62` and recorded on chain: an allowed payment is one transaction carrying the three transfer legs and the record's hash as a memo; a refusal is a memo-only transaction (nothing transferred). Log: [`docs/evidence/20261212T140608Z-paidmodel-704707.jsonl`](20261212T140608Z-paidmodel-704707.jsonl).
 
 Signer attestation (tdx): Intel TDX: key born in the sealed machine and enrolled; verify reads its AttestedSignerAccount; AttestedSignerAccount `9arXRaJKRLrzWufW9UxDbwNgGvT8sxzuHmzQ9cNunB8R`, verifier program `JfLiYaRD5cAuuXkhwqfRi65BkYvMCnsEkPUY25KESvi`.
@@ -11,7 +9,7 @@ Signer attestation (tdx): Intel TDX: key born in the sealed machine and enrolled
 ## Model passport
 
 - model `Qwen/Qwen3-1.7B`, owner `EwkAvnvLGdZ53Kgp9XUw96RG6uGpCuFYcxPz3fVYEfoF`, passport sha256 `d5080b4c16a632111759bbef1ccac2d5e025e2c52635a30d3d2dfc56ae529e41`
-- registration tx: `SnZ4rFjwPaLb7LyjqGSUSogGZJZeAMMobpheCHgnKFFZdmDSxQn5oEsGSBzmbTzyCTFx2HrujrirVjeJnApYbmV`
+- registration tx: `4rXiL2xE5a9ieA1jgaa51okFgvydCeV8WUPV3tc3PVGRWHYQAKysp1goAKCXyn4Qs3WzrT8bc8Czq1JtHUF9h88p` (re-registered on the current ledger; the records name the first registration, since pruned)
 
 ## On-chain actions
 
@@ -43,7 +41,9 @@ INTENTLOCK_RPC=http://136.71.64.250:8080/rpc uv run intentlock-chain verify docs
 INTENTLOCK_RPC=http://127.0.0.1:8899 uv run intentlock-chain verify docs/evidence/20261212T140608Z-paidmodel-704707.jsonl --expect-signer 4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62 --expect-run 20261212T140608Z-paidmodel-704707   # exit 0: every record signed, chained and on chain
 ```
 
-The transactions live on our own validator, so Explorer links open only against it (Explorer → custom RPC `http://127.0.0.1:8899`); the verify command above is the check.
+**Verify in your browser:** [the live demo's verify page](http://136.71.64.250:8080/verify.html?record=/records/20261212T140608Z-paidmodel-704707.jsonl&rpc=/rpc&signer=4DoTEmkigW3ZT4w64M87pUnEfc6rjGQz3pSyLPqUSk62&run=20261212T140608Z-paidmodel-704707) re-checks every record, its signature and its transaction against the same read-only RPC.
+
+**If the validator is ever pruned or lost:** [`20261212T140608Z-paidmodel-704707-transactions.json`](20261212T140608Z-paidmodel-704707-transactions.json) holds the saved getTransaction answer for every transaction cited here, the passport registration, the attested-signer account and the validator's genesis hash.
 
 ## Devnet Explorer links
 

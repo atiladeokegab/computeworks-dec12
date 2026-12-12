@@ -15,7 +15,8 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "evidence"
 LOCAL_RPC = "http://127.0.0.1:8899"
-PUBLIC_RPC = "http://136.71.64.250:8080/rpc"   # read-only JSON-RPC proxy of the same validator, on the demo host
+LIVE = "http://136.71.64.250:8080"             # the demo host: serves verify.html, /records/ and a read-only /rpc of our validator
+PUBLIC_RPC = f"{LIVE}/rpc"
 LOCAL_LABEL = ("own Solana validator (solana-test-validator 4.4.2), not devnet: devnet faucets were closed on event day; "
                "devnet run added if SOL arrives")
 DEVNET_LABEL = "Solana devnet"
@@ -70,7 +71,8 @@ def verify_cmd(rows: list[dict], log: Path, devnet: bool, rpc_url: str = LOCAL_R
             f"--expect-run {rows[0]['run_id']}   # exit 0: every record signed, chained and on chain")
 
 
-def md(rows, log, dev_rows, dev_log, note: str | None = None) -> str:
+def md(rows, log, dev_rows, dev_log, note: str | None = None, passport_tx: str | None = None,
+       insurance: Path | None = None) -> str:
     devnet = is_devnet(rows)
     pp = next((r["passport"] for r in rows if r.get("passport")), None)
     lines = [f"# Solana verification evidence: run `{rows[0]['run_id']}`", "",
@@ -86,7 +88,9 @@ def md(rows, log, dev_rows, dev_log, note: str | None = None) -> str:
     if pp:
         lines += ["## Model passport", "",
                   f"- model `{pp['model_id']}`, owner `{pp['owner']}`, passport sha256 `{pp['sha256']}`",
-                  f"- registration tx: `{pp.get('registered_tx') or 'not registered'}`", ""]
+                  f"- registration tx: `{passport_tx or pp.get('registered_tx') or 'not registered'}`"
+                  + (" (re-registered on the current ledger; the records name the first registration, since pruned)"
+                     if passport_tx and passport_tx != pp.get("registered_tx") else ""), ""]
     lines += ["## On-chain actions", "", "| " + " | ".join(HEAD) + " |", "|" + "---|" * len(HEAD)]
     lines += ["| " + " | ".join(c.replace("|", "\\|") if i != 5 or not c else f"[open]({c})" for i, c in enumerate(row)) + " |"
               for row in table(rows, devnet)]
@@ -96,8 +100,14 @@ def md(rows, log, dev_rows, dev_log, note: str | None = None) -> str:
                   "# on the validator's own machine:"]
     lines += [verify_cmd(rows, log, devnet), "```", ""]
     if not devnet:
-        lines += ["The transactions live on our own validator, so Explorer links open only against it "
-                  f"(Explorer → custom RPC `{LOCAL_RPC}`); the verify command above is the check.", ""]
+        run, signer = rows[0]["run_id"], rows[0]["_rec"]["signer"]
+        lines += ["**Verify in your browser:** [the live demo's verify page]"
+                  f"({LIVE}/verify.html?record=/records/{run}.jsonl&rpc=/rpc&signer={signer}&run={run}) re-checks every record, "
+                  "its signature and its transaction against the same read-only RPC.", ""]
+        if insurance:
+            lines += [f"**If the validator is ever pruned or lost:** [`{insurance.name}`]({insurance.name}) holds the saved "
+                      "getTransaction answer for every transaction cited here, the passport registration, the attested-signer "
+                      "account and the validator's genesis hash.", ""]
         lines += ["## Devnet Explorer links", ""]
         if dev_rows:
             lines += ["| " + " | ".join(HEAD) + " |", "|" + "---|" * len(HEAD)]
@@ -171,9 +181,11 @@ def main(argv=None) -> int:
     ap.add_argument("--devnet", type=Path)
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--note", help="one line shown under the chain label (e.g. why the txs no longer verify)")
+    ap.add_argument("--passport-tx", help="the passport's current registration tx, when it was re-registered after the run")
+    ap.add_argument("--insurance", type=Path, help="saved getTransaction answers for the cited txs (linked from the page)")
     a = ap.parse_args(argv)
     dev = load(a.devnet) if a.devnet else None
-    text = md(load(a.log), a.log, dev, a.devnet, a.note)
+    text = md(load(a.log), a.log, dev, a.devnet, a.note, a.passport_tx, a.insurance)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "SOLANA.md").write_text(text)
     (a.out / "solana.html").write_text(to_html(text))
