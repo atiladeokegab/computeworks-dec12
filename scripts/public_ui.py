@@ -95,7 +95,7 @@ RPC_READS = {"getTransaction", "getSignatureStatuses", "getAccountInfo", "getSlo
 STATIC = {"/": "index.html", "/index.html": "index.html", "/attest": "attest.html", "/attest.html": "attest.html",
           "/tx": "tx.html", "/tx.html": "tx.html", "/tx-explorer.js": "tx-explorer.js", "/town3d.html": "town3d.html",
           "/town3d/town.js": "town3d/town.js", "/town3d/three.module.min.js": "town3d/three.module.min.js",
-          "/evidence/solana.html": "evidence/solana.html", "/walk-shots.js": "walk-shots.js", "/walk-shots-chain.js": "walk-shots-chain.js", "/architecture.html": "architecture.html"}   # static copy of main 873fe70 site/evidence/solana.html, links made box-relative
+          "/evidence/solana.html": "evidence/solana.html", "/evidence/paygate.html": "evidence/paygate.html", "/walk-shots.js": "walk-shots.js", "/walk-shots-chain.js": "walk-shots-chain.js", "/architecture.html": "architecture.html"}   # static copy of main 873fe70 site/evidence/solana.html, links made box-relative
 OWN_TX = re.compile(r"https://explorer\.solana\.com/tx/([1-9A-HJ-NP-Za-km-z]{32,90})\?cluster=custom&customUrl=[%\w.\-]*")
 
 
