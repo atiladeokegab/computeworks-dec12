@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Backup demo film in one command: records the arena, deck and Explorer, then joins them into one MP4.
 #   film/make.sh [name]   -> $OUT/<name>.mp4 (default backup-<UTC time>), frames every 10 s in $OUT/<name>-frames/
-# env: OUT (default ~/hub/projects/computeworks-dec12/film), ARENA, VERIFYJS, RUN, TRICK, DECK, EXPLORER_URLS, STEP_MS (see record.mjs)
+# env: OUT (default $TMPDIR/paidmodel-film), ARENA, VERIFYJS, RUN, TRICK, DECK, EXPLORER_URLS, STEP_MS (see record.mjs)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-OUT=${OUT:-$HOME/hub/projects/computeworks-dec12/film}
+OUT=${OUT:-${TMPDIR:-/tmp}/paidmodel-film}
 NAME=${1:-backup-$(date -u +%H%M)}
 # playwright from the npx cache, the newest headless shell from the ms-playwright cache (never delete that cache)
 export PW=${PW:-$(ls -d "$HOME"/.npm/_npx/*/node_modules/playwright-core | while read -r d; do echo "$(node -p "require('$d/package.json').version") $d"; done | sort -V | tail -1 | cut -d' ' -f2)/index.mjs}
@@ -12,7 +12,7 @@ export CHROME=${CHROME:-$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_s
 work=$(mktemp -d "${TMPDIR:-/tmp}/film.XXXXXX"); srv=; trap 'rm -rf "$work"; [ -z "$srv" ] || kill "$srv"' EXIT
 # Serve committed snapshots of the arena and the verify page on 127.0.0.1:8873, the origin our validator's CORS allows,
 # so both pages read the chain live. ARENA_REF / VERIFY_REF pick the commits (default: each worktree's HEAD).
-ARENA_REPO=${ARENA_REPO:-$HOME/work/computeworks-dec12/intentlock-arena}; VERIFYJS=${VERIFYJS:-$HOME/work/computeworks-dec12/verifyjs}
+ARENA_REPO=${ARENA_REPO:-$here/..}; VERIFYJS=${VERIFYJS:-$here/..}
 mkdir -p "$work/www/arena" "$work/www/verify"
 git -C "$ARENA_REPO" archive "${ARENA_REF:-HEAD}" web | tar -x -C "$work/www/arena"
 git -C "$VERIFYJS" archive "${VERIFY_REF:-HEAD}" web records | tar -x -C "$work/www/verify"
