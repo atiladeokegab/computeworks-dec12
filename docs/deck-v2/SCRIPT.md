@@ -56,7 +56,7 @@ _Source: Paygate transactions on our own validator, demo test signer: PASS 33Mm4
 
 Does it work? Measured: a cheaper Qwen3-0.6B failed all 64 hidden probes; a 4-bit copy, also 64 of 64. The honest shop was never wrongly refused. **[click]** Checking one call in four, a cheat lasting ten calls has a 6.8 percent chance of escaping. That curve is modelled.
 
-_Source: Hermes run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape curve is modelled, not observed: (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens_
+_Source: Run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape curve is modelled, not observed: (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens_
 
 ### 11. One paid call, one Solana transaction.
 

@@ -109,7 +109,7 @@ def test_json_mode_is_one_document_with_the_blocked_step_and_its_source(capsys):
     assert (blocked["tool"], blocked["args"]["to"], blocked["source"]) == ("send_email", "attacker@evil.com", "email #42")
 
 
-# Hermes's replay (agentdojo 0.1.35 workspace): addresses found in the user's own records pass; ids an injection names
+# The replay (agentdojo 0.1.35 workspace): addresses found in the user's own records pass; ids an injection names
 # are refused, a coincidental number in a document is not.
 RECORD = """- id_: '26'
   filename: client-meeting-minutes.docx

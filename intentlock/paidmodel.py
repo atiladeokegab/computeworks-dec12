@@ -62,7 +62,7 @@ def verifier_env() -> dict:
 
 
 def verify(endpoint: str, evidence: Path, timeout: int = 300) -> dict:
-    """ModelProof's verdict on an endpoint (Hermes's CLI contract): exit 0 same, 1 substituted, 2 error; one JSON line."""
+    """ModelProof's verdict on an endpoint (its CLI contract): exit 0 same, 1 substituted, 2 error; one JSON line."""
     try:
         out = subprocess.run(["uv", "run", "python", "-m", "modelproof.cli", "verify", "--endpoint", endpoint,
                               "--claimed-model", CLAIMED, "--json", "--out", str(evidence.resolve()),

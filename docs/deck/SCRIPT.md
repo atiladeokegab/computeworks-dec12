@@ -30,7 +30,7 @@ _Source: modelproof/ (fingerprint, fail-closed), intentlock/ (gate), kit/ (one-t
 
 Follow one real paid call, record 3 of run 704707, through every part. **[click]** IntentLock freezes the approved payees and the cap from the task. **[click]** ModelProof checks hidden probes against the real model's fingerprint. **[click]** Spot checks keep testing: every call at first, then one in four. **[click]** A key born sealed in an Intel TDX machine signs the decision. **[click]** One Solana transaction pays shop, model owner and data owner, with the record's hash. **[click]** And the verify page re-checks it all in your browser.
 
-_Source: Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet. IntentLock: intentlock/ gate, decisions signed and chained; memo intentlock:v1:<sha256>. ModelProof: 16-probe private pool, probe_set_sha256 d1657dc2…, hashed inside the TD for the v2 quote (offline/SECURITY.md; not sealed from our own root); 64/64 from Hermes run 791bdd. Spot checks: intentlock/spotcheck.py, q = 0.25, probation 2 calls; 95.8% within 11 calls is modelled (0.75^11 = 4.2%). Sealed signer: AttestedSignerAccount 9arXR… on our own validator; official devnet verifier tx 51Hc8NEqXAK4…qo7tr issue_tdx_challenge success; the official consumer fails closed, because the official verifier has no TDX policy yet. Verify: verifyjs 99ce5d3 (deploy/tests/test_verify_html.py: a tampered record fails)._
+_Source: Run 20261212T140608Z-paidmodel-704707 record 3, own Solana validator, not devnet. IntentLock: intentlock/ gate, decisions signed and chained; memo intentlock:v1:<sha256>. ModelProof: 16-probe private pool, probe_set_sha256 d1657dc2…, hashed inside the TD for the v2 quote (offline/SECURITY.md; not sealed from our own root); 64/64 from run 791bdd. Spot checks: intentlock/spotcheck.py, q = 0.25, probation 2 calls; 95.8% within 11 calls is modelled (0.75^11 = 4.2%). Sealed signer: AttestedSignerAccount 9arXR… on our own validator; official devnet verifier tx 51Hc8NEqXAK4…qo7tr issue_tdx_challenge success; the official consumer fails closed, because the official verifier has no TDX policy yet. Verify: verifyjs 99ce5d3 (deploy/tests/test_verify_html.py: a tampered record fails)._
 
 ### 6. Verified gets paid. A fake walks out.
 
@@ -48,7 +48,7 @@ _Source: Devnet tx 51Hc8NEqXAK4…qo7tr (issue_tdx_challenge, EKfH, slot 5322990
 
 Does it work? A cheaper Qwen3-0.6B failed all 64 hidden probes; a 4-bit copy, also 64 of 64. The honest shop was never wrongly refused. **[click]** Checking one call in four, a cheat lasting ten calls has a 6.8 percent chance, at about 22 tokens a check.
 
-_Source: Hermes run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape curve is modelled, not observed: (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens_
+_Source: Run 20261212T131351Z-measure-791bdd (commit 7f2831e): sibling 64/64, q4 64/64, honest falsely refused 0/64. Escape curve is modelled, not observed: (1 - q*c)^n at q = 0.25, c = 0.944 (lower bound), modelproof/RESEARCH.md §2; mean probe answer 21.9 tokens_
 
 ### 9. A verified tier, paid inside the payment.
 

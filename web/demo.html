@@ -890,7 +890,7 @@
       <button id="btn-rerun" class="btn" title="Execute the real gate CLI again">Run</button>
     </div>
 
-    <div id="bench-pill" class="bench-pill" title="Benchmark slot (populates only when Hermes supplies a run_id)">
+    <div id="bench-pill" class="bench-pill" title="Benchmark slot (populates only when a run_id is supplied)">
       <span id="bench-label">Benchmark:</span> <code id="bench-text">pending</code>
     </div>
   </header>
@@ -949,7 +949,7 @@
 
   <section id="chart-card" class="chart-card" aria-label="Probe detection chart">
     <div class="chart-head">
-      <span class="chart-title">Swapped-Model Catch Rate &amp; False Refusals (Hermes Probe Benchmark)</span>
+      <span class="chart-title">Swapped-Model Catch Rate &amp; False Refusals (Probe Benchmark)</span>
       <span id="chart-source" class="chart-source">pending run_id</span>
     </div>
     <div id="chart-body"></div>
@@ -1417,7 +1417,7 @@ function renderBenchChart(bench, scenario) {
     text.textContent = "pending";
     src.textContent = "pending run_id (no claims without a run)";
     body.textContent = "";
-    body.append(el("div", "chart-pending", "Waiting for Hermes probe benchmark run_id + commit (swapped-model catch rate and honest-model false-refusal rate)."));
+    body.append(el("div", "chart-pending", "Waiting for the probe benchmark run_id + commit (swapped-model catch rate and honest-model false-refusal rate)."));
     return;
   }
 

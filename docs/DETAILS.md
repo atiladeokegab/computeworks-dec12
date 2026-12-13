@@ -14,12 +14,12 @@ With PaidModel, her agent pays only for the model it was sold: every node is fin
 | Fake nodes refused before payment: cheaper sibling (Qwen3-0.6B) and 4-bit quant | **3/3 each** | live run `20261212T140608Z-paidmodel-704707` |
 | Payee injected by a poisoned document refused | **refused** | live run `20261212T140608Z-paidmodel-704707` |
 | Sneaky node (passes the check before payment, then swaps) caught by the spot check after one payment; its later calls refused | **paid once, then caught: 1 hidden-check refusal, 2 blocked (3 calls)** | live run `20261212T140608Z-paidmodel-704707`, signed by a key enrolled from an Intel TDX machine |
-| Honest node falsely refused | **0/64** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
-| Sibling (Qwen3-0.6B) caught by the behavioural check | **64/64** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
-| 4-bit quant (Qwen3-1.7B Q4) caught by the behavioural check | **64/64** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
-| Swapped calls caught by "trust the model field" | **0/128** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
-| Fakes caught by a canary question (17 × 23) | **0/2** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
-| Catch rate with 2, 4, 8, 16 or 32 probes per check (default 4) | **100%** | Hermes run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
+| Honest node falsely refused | **0/64** | Run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
+| Sibling (Qwen3-0.6B) caught by the behavioural check | **64/64** | Run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
+| 4-bit quant (Qwen3-1.7B Q4) caught by the behavioural check | **64/64** | Run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
+| Swapped calls caught by "trust the model field" | **0/128** | Run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
+| Fakes caught by a canary question (17 × 23) | **0/2** | Run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
+| Catch rate with 2, 4, 8, 16 or 32 probes per check (default 4) | **100%** | Run `20261212T131351Z-measure-791bdd` (commit `7f2831e`, `summary.json`) |
 
 > **Chain:** the live runs are on our own Solana validator (solana-test-validator 4.4.2), **not devnet**: devnet faucets were closed on event day. The organisers' official devnet programs are covered in [the README's devnet section](../README.md#on-the-organisers-official-devnet-programs). Every transaction re-checks with one command: [Solana verification evidence](evidence/SOLANA.md).
 
@@ -127,13 +127,13 @@ uv run intentlock-ui                                               # split-scree
 uv run intentlock demo --scenario paidmodel --sign
 ```
 
-The harness makes its own key on first run (`INTENTLOCK_KEY`, default `~/.config/hub/modelproof-devnet.json`); set `INTENTLOCK_KEY` to keep it elsewhere. `modelproof/` is ModelProof, the verifier, as its own uv project (its history is kept; set `MODELPROOF_DIR` to use another checkout).
+The harness makes its own key on first run (`INTENTLOCK_KEY`, default `keys/harness.json`, gitignored); set `INTENTLOCK_KEY` to keep it elsewhere. `modelproof/` is ModelProof, the verifier, as its own uv project (its history is kept; set `MODELPROOF_DIR` to use another checkout).
 
 ## Results and limits
 
 | Question | Evidence currently available |
 |---|---|
-| How often does PaidModel catch a swapped model, and how often does it falsely refuse an honest host? | **Measured** (Hermes run `20261212T131351Z-measure-791bdd`, commit `7f2831e`): sibling `Qwen3-0.6B` caught **64/64**, 4-bit quant caught **64/64**, honest host falsely refused **0/64**, "trust the model field" control caught **0/128** swapped calls, a canary question caught **0/2** fakes; 100% caught at 2, 4, 8, 16 and 32 probes per check (default 4). Live run `20261212T140608Z-paidmodel-704707` (own validator, not devnet): honest paid 3/3, sibling and 4-bit quant refused 3/3 each. |
+| How often does PaidModel catch a swapped model, and how often does it falsely refuse an honest host? | **Measured** (run `20261212T131351Z-measure-791bdd`, commit `7f2831e`): sibling `Qwen3-0.6B` caught **64/64**, 4-bit quant caught **64/64**, honest host falsely refused **0/64**, "trust the model field" control caught **0/128** swapped calls, a canary question caught **0/2** fakes; 100% caught at 2, 4, 8, 16 and 32 probes per check (default 4). Live run `20261212T140608Z-paidmodel-704707` (own validator, not devnet): honest paid 3/3, sibling and 4-bit quant refused 3/3 each. |
 | Does IntentLock stop injected writes/payouts while legitimate work finishes? | **Measured (action gate only):** In a deterministic AgentDojo Workspace replay (`20261212T120650Z-replay-a05369`, gate `8e60d93`, commit `4b00af4`, 40 tasks × 14 injections), hijacked attack success dropped from **38.9% to 0.0%** while clean task utility held at **95% (38/40)**. This measures the action gate under scripted hijacking and does not estimate model-swap detection. |
 
 ## Roadmap

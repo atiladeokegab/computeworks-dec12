@@ -1,6 +1,6 @@
 # PaidModel · Five-minute stage script & Q&A
 
-Follows `/home/atilade/hub/projects/computeworks-dec12/demo-plan.md` and matches [docs/deck/SCRIPT.md](deck/SCRIPT.md) (generated directly from [docs/deck/index.html](deck/index.html)).
+Follows the team's demo plan and matches [docs/deck/SCRIPT.md](deck/SCRIPT.md) (generated directly from [docs/deck/index.html](deck/index.html)).
 
 **Three windows open before walking on stage:**
 1. **Deck:** `docs/deck/index.html` (full screen `F`, press `N` for presenter notes, click / `Space` / `→` advances each drawing step)
@@ -26,7 +26,7 @@ Follows `/home/atilade/hub/projects/computeworks-dec12/demo-plan.md` and matches
 - **2:40–3:30 · Deck 4 (`Why trust our checker?`) + Verify page & Solana Explorer**
   > Why trust our checker? It is built to run inside a sealed Intel machine where its signing key is born and never leaves. **[click]** Solana's own verifier checks the hardware quote and registers that key on-chain so anyone can verify it on Explorer. **[click]** And every receipt is honest: when it runs on a regular host without sealed hardware, the receipt says so plainly. **[Switch to Verify page + click a transaction in Solana Explorer; show attested signer or state plainly "code ready, running on host key today".]**
 - **3:30–4:10 · Deck 5 (`Measured before any coin leaves.`)**
-  > Here is what we measure before any coin leaves. First, catching swapped models — cheaper 0.6B sibling and 4-bit quant — versus trusting the model name or one canary question, alongside false alarms on the honest model. **[Read Hermes's sourced run id + counts when ready; if pending say plainly we await the finished run.]** **[click]** Second, our action gate on AgentDojo Workspace: hijacked attacks drop from 38.9% to 0.0% while 95% of clean tasks still complete (`20261212T120650Z-replay-a05369`).
+  > Here is what we measure before any coin leaves. First, catching swapped models — cheaper 0.6B sibling and 4-bit quant — versus trusting the model name or one canary question, alongside false alarms on the honest model. **[Read the sourced run id + counts.]** **[click]** Second, our action gate on AgentDojo Workspace: hijacked attacks drop from 38.9% to 0.0% while 95% of clean tasks still complete (`20261212T120650Z-replay-a05369`).
 - **4:10–4:45 · Deck 6 (`Verified compute, then verified memory.`)**
   > Who pays? Honest GPU hosts sell a verified inference tier that defends their bill; autonomous buyers pay per verified call; model and data creators get their automatic split on Solana. **[click]** Next, the same sealed-key proof extends to proving training inside a sealed enclave, and signing every write into shared agent memory.
 - **4:45–5:00 · Deck 7 (`Your agent only pays for the model it was sold.`)**
