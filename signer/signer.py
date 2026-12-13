@@ -1,6 +1,6 @@
 """DEMO SIGNER, not production custody. Runs inside pm-tdx and signs with the workload key that was born there and
 enrolled as an AttestedSignerAccount, so the payer on chain is the attested key. Bound to 127.0.0.1; reach it from
-hub-host only over an SSH tunnel.
+the demo host only over an SSH tunnel.
 
   GET  /pubkey                         -> {"pubkey": "<base58>"}
   POST /sign {"message_b64": "<b64>"}  -> {"signature": "<base58>"}
