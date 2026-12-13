@@ -2,6 +2,8 @@
 
 **Your agent only pays for the model it was sold.** ComputeWorks hackathon (Superteam Earn), Track 3: confidential compute on Solana.
 
+🏅 **Honourable mention, Track 3 (Verifiable AI Agents), ComputeWorks London, 12 Dec 2026.**
+
 **The track's three asks, one click each on the live demo:**
 
 1. **The allowed paid call completes:** [record 3 of run 704707](http://136.71.64.250:8080/tx.html?sig=XZvwkkYdk1qmPPdGCXfGjNbuvbYv35DPqGkPFFXBJja8UWUQj8sj3VDQGkNamj5fg5FgignLKjdnnCJLwh9CLcr&run=20261212T140608Z-paidmodel-704707): the real Qwen3-1.7B shop is paid 0.008 SOL, the model owner 0.001 and the data owner 0.001, in one transaction.
