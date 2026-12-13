@@ -1,6 +1,6 @@
 # PaidModel · Five-minute stage script & Q&A
 
-Follows `/home/atilade/hub/projects/computeworks-dec12/demo-plan.md` and matches [docs/deck/SCRIPT.md](deck/SCRIPT.md) (generated directly from [docs/deck/index.html](deck/index.html)).
+Follows the team's demo plan and matches [docs/deck/SCRIPT.md](deck/SCRIPT.md) (generated directly from [docs/deck/index.html](deck/index.html)).
 
 **Three windows open before walking on stage:**
 1. **Deck:** `docs/deck/index.html` (full screen `F`, press `N` for presenter notes, click / `Space` / `→` advances each drawing step)
