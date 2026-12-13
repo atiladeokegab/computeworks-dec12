@@ -1,6 +1,6 @@
 # PaidModel — Story Spine & Linking Plan (`docs/deck/`)
 
-Follows `/home/atilade/hub/projects/computeworks-dec12/demo-plan.md` (7 click-cued slides; Arena plays live between Slides 1→2 and Slides 3→4; Verify page + Solana Explorer live during Slide 4).
+Follows the team's demo plan (7 click-cued slides; Arena plays live between Slides 1→2 and Slides 3→4; Verify page + Solana Explorer live during Slide 4).
 
 ## Story Spine (Ethos → Logos → Pathos)
 
